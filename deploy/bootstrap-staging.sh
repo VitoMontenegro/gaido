@@ -44,6 +44,7 @@ SELECT 'CREATE DATABASE tourister_staging OWNER tourister_staging'
 SQL
 
 sudo -u postgres psql -d tourister_staging -v ON_ERROR_STOP=1 <<'SQL'
+CREATE EXTENSION IF NOT EXISTS postgis;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT ALL ON SCHEMA public TO tourister_staging;
 ALTER DATABASE tourister_staging SET search_path TO public;

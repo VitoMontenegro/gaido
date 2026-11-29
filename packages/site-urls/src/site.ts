@@ -58,22 +58,20 @@ export function isSectionSite(): boolean {
   return mode === 'transport' || mode === 'services'
 }
 
-function isLocalDevHost(): boolean {
-  if (typeof window === 'undefined') return false
-  const h = window.location.hostname.toLowerCase()
-  return h === 'localhost' || h === '127.0.0.1'
+/** Same-origin path for in-app links (staging + prod). Hubs keep a trailing slash. */
+function sectionHref(prefix: string, path = '/'): string {
+  const normalized = path.startsWith('/') ? path : `/${path}`
+  if (!prefix) return normalized || '/'
+  if (normalized === '/') return `${prefix}/`
+  return `${prefix}${normalized}`
 }
 
-function sectionOrigin(prefix: string, legacyHost: string, envKey: string): string {
+function sectionOrigin(prefix: string, _legacyHost: string, envKey: string): string {
   const fromEnv = getPublicEnv(envKey)?.replace(/\/$/, '')
   if (fromEnv) return fromEnv
+  // Any browser host (apex, staging.*, localhost) — same Next origin + prefix.
   if (typeof window !== 'undefined') {
-    const hostname = window.location.hostname.toLowerCase()
-    if (hostname === legacyHost) return `${window.location.origin}${prefix}`
-    // Unified Next (and same-origin apex): all sections share one origin + path prefix.
-    if (isLocalDevHost() || hostname === PORTAL_HOST || hostname === `www.${PORTAL_HOST}`) {
-      return `${window.location.origin}${prefix}`
-    }
+    return `${window.location.origin}${prefix}`
   }
   return `https://${PORTAL_HOST}${prefix}`
 }
@@ -155,23 +153,19 @@ export function absoluteSiteUrl(host: string, path = '/'): string {
 }
 
 export function guidesUrl(path = '/'): string {
-  const normalized = path.startsWith('/') ? path : `/${path}`
-  return `${guidesOrigin()}${normalized}`
+  return sectionHref(GUIDES_PREFIX, path)
 }
 
 export function portalUrl(path = '/'): string {
-  const normalized = path.startsWith('/') ? path : `/${path}`
-  return `${portalOrigin()}${normalized}`
+  return sectionHref('', path)
 }
 
 export function transportUrl(path = '/'): string {
-  const normalized = path.startsWith('/') ? path : `/${path}`
-  return `${transportOrigin()}${normalized}`
+  return sectionHref(TRANSPORT_PREFIX, path)
 }
 
 export function servicesUrl(path = '/'): string {
-  const normalized = path.startsWith('/') ? path : `/${path}`
-  return `${servicesOrigin()}${normalized}`
+  return sectionHref(SERVICES_PREFIX, path)
 }
 
 export function isGuidePath(pathname: string): boolean {
@@ -230,7 +224,7 @@ export function portalPostLoginUrl(from: unknown, roles: string[]): string {
 }
 
 export function followPostLoginUrl(target: string, navigate: (path: string) => void): void {
-  if (/^https?:\/\//.test(target)) {
+  if (/^https?:\/\//.test(target) || /^\/(svit|servis|vezu)(\/|$)/.test(target)) {
     window.location.assign(target)
     return
   }

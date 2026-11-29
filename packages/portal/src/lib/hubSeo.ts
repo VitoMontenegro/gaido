@@ -2,7 +2,7 @@ import { resolveMediaUrl } from '@gaido/api-client/api/http'
 import type { PublicGuide, Excursion, CountryWithGuides } from '@gaido/api-client/api/types/catalog'
 import type { PortalHubCardId, PortalHubContent } from '@gaido/api-client/api/types/site'
 import { pageTitle } from '@gaido/site-urls/brand'
-import { guidesUrl, portalUrl, servicesUrl, transportUrl } from '@gaido/site-urls/site'
+import { guidesUrl, portalUrl, publicOrigin, servicesUrl, transportUrl } from '@gaido/site-urls/site'
 import { staticAssetUrl } from '@gaido/site-urls/staticAsset'
 
 export const PORTAL_HOME_SEO_TITLE = 'Україномовні гіди, перевезення та послуги за кордоном'
@@ -117,8 +117,9 @@ export function buildPortalHomeJsonLd(input: {
   excursions: Pick<Excursion, 'title' | 'slug'>[]
   countries: Pick<CountryWithGuides, 'name' | 'slug'>[]
 }): Record<string, unknown>[] {
-  const apex = portalUrl('/')
-  const search = `${guidesUrl('/search')}?q={search_term_string}`
+  const origin = publicOrigin()
+  const apex = `${origin}${portalUrl('/')}`
+  const search = `${origin}${guidesUrl('/search')}?q={search_term_string}`
   const blocks: Record<string, unknown>[] = [
     {
       '@context': 'https://schema.org',
@@ -145,19 +146,19 @@ export function buildPortalHomeJsonLd(input: {
 
   const guides = itemList(
     'Україномовні гіди',
-    input.guides.map((g) => ({ name: g.display_name, url: guidesUrl(`/guide/${g.slug}`) })),
+    input.guides.map((g) => ({ name: g.display_name, url: `${origin}${guidesUrl(`/guide/${g.slug}`)}` })),
   )
   if (guides) blocks.push(guides)
 
   const excursions = itemList(
     'Екскурсії українською на Gaido',
-    input.excursions.map((e) => ({ name: e.title, url: guidesUrl(`/excursion/${e.slug}`) })),
+    input.excursions.map((e) => ({ name: e.title, url: `${origin}${guidesUrl(`/excursion/${e.slug}`)}` })),
   )
   if (excursions) blocks.push(excursions)
 
   const countries = itemList(
     'Україномовні гіди за країнами',
-    input.countries.map((c) => ({ name: c.name, url: guidesUrl(`/countries/${c.slug}`) })),
+    input.countries.map((c) => ({ name: c.name, url: `${origin}${guidesUrl(`/countries/${c.slug}`)}` })),
   )
   if (countries) blocks.push(countries)
 

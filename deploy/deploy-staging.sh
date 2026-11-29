@@ -207,7 +207,8 @@ export GOMAXPROCS="${GOMAXPROCS:-1}"
 "$GO_BIN" build -ldflags="-s -w" -o "$APP_ROOT/bin/tourister-migrate" ./cmd/migrate
 
 echo "→ migrations (tourister_staging only)"
-cd "$APP_ROOT"
+# goose looks for ./migrations relative to cwd — same as prod deploy.sh (backend/).
+cd "$REPO/backend"
 "$APP_ROOT/bin/tourister-migrate" -cmd up
 
 mv -f "$APP_ROOT/bin/tourister-api.next" "$APP_ROOT/bin/tourister-api"
