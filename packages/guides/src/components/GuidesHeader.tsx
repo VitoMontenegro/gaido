@@ -16,6 +16,7 @@ import AccountExitButton from './AccountExitButton'
 
 const GUIDES_NAV = [
   { to: '/search', label: 'Пошук' },
+  { to: '/tours', label: 'Тури' },
   { to: '/countries', label: 'Країни' },
   { to: '/guides', label: 'Гіди' },
   { to: '/reviews', label: 'Відгуки' },

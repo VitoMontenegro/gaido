@@ -1,4 +1,4 @@
-.PHONY: up down migrate-up migrate-down test vet lint-frontend backend frontend restart-local stop-local run-local build-frontend
+.PHONY: seed-tours seed-tours-reset seed-tours-clean up down migrate-up migrate-down test vet lint-frontend backend frontend restart-local stop-local run-local build-frontend
 
 up:
 	docker compose up -d postgres redis
@@ -39,3 +39,13 @@ stop-local:
 
 run-local:
 	./run-local.sh
+
+# Демо-тури для локального тестування (40 турів, див. backend/internal/seed/demo_tours.go)
+seed-tours:
+	cd backend && go run ./cmd/seed -tours
+
+seed-tours-reset:
+	cd backend && go run ./cmd/seed -tours-reset
+
+seed-tours-clean:
+	cd backend && go run ./cmd/seed -tours-clean

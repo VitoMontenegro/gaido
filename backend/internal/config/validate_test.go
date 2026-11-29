@@ -100,4 +100,15 @@ func TestLoad_failsClosedWithoutEnv(t *testing.T) {
 	if cfg.IsDevelopment() {
 		t.Fatal("default config must not be development")
 	}
+	if !cfg.SiteIndexable {
+		t.Fatal("SITE_INDEXABLE must default true so prod stays indexed")
+	}
+}
+
+func TestLoad_siteIndexableFalse(t *testing.T) {
+	t.Setenv("SITE_INDEXABLE", "false")
+	cfg := Load()
+	if cfg.SiteIndexable {
+		t.Fatal("SITE_INDEXABLE=false must disable indexing")
+	}
 }

@@ -115,6 +115,8 @@ APP_ROOT=/var/www/tourister
 
 Локальный вход: `ssh gaido` или `./scripts/ssh-prod.sh`. Пароль/секреты — только `.local/prod.env`.
 
+Тестовая копия на `staging.gaido-ua.com` (ветка `staging`, отдельная БД, без индексации): [deploy/STAGING.md](deploy/STAGING.md). Не вызывать `deploy.sh` с `GIT_BRANCH=staging`.
+
 ---
 
 ## Фаза 1 — что агент должен добавить в репозиторий

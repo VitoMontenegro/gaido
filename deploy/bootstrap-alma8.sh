@@ -70,12 +70,20 @@ Cmnd_Alias TOURISTER_SVC = \
     /bin/systemctl restart tourister-web, \
     /bin/systemctl status tourister-web, \
     /bin/systemctl restart tourister-news, \
-    /bin/systemctl status tourister-news
+    /bin/systemctl status tourister-news, \
+    /bin/systemctl restart tourister-staging-api, \
+    /bin/systemctl status tourister-staging-api, \
+    /bin/systemctl restart tourister-staging-web, \
+    /bin/systemctl status tourister-staging-web
 Cmnd_Alias TOURISTER_RUN = \
     /usr/bin/systemd-run --quiet --wait /bin/systemctl stop tourister-web, \
+    /usr/bin/systemd-run --quiet --wait /bin/systemctl stop tourister-staging-web, \
     /usr/bin/systemd-run --quiet --collect --on-active\=2s /bin/systemctl restart tourister-api, \
     /usr/bin/systemd-run --quiet --collect --on-active\=3s /bin/systemctl restart tourister-web, \
-    /usr/bin/systemd-run --quiet --collect --on-active\=4s /bin/systemctl restart tourister-news
+    /usr/bin/systemd-run --quiet --collect --on-active\=4s /bin/systemctl restart tourister-news, \
+    /usr/bin/systemd-run --quiet --collect --on-active\=2s /bin/systemctl restart tourister-staging-api, \
+    /usr/bin/systemd-run --quiet --collect --on-active\=3s /bin/systemctl restart tourister-staging-web, \
+    /usr/bin/systemd-run --quiet --collect --on-active\=4s /bin/systemctl restart tourister-web
 deploy ALL=(root) NOPASSWD: TOURISTER_SVC, TOURISTER_RUN
 SUDOERS
 chmod 440 /etc/sudoers.d/tourister-deploy

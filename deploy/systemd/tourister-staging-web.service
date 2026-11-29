@@ -1,0 +1,22 @@
+[Unit]
+Description=Gaido UA staging Next.js web
+After=network.target tourister-staging-api.service
+Wants=tourister-staging-api.service
+
+[Service]
+User=deploy
+Group=deploy
+WorkingDirectory=/var/www/tourister-staging/web/apps/web
+Environment=NODE_ENV=production
+Environment=PORT=3001
+Environment=HOSTNAME=127.0.0.1
+Environment=API_INTERNAL_URL=http://127.0.0.1:8082
+Environment=NEXT_PUBLIC_SITE_URL=https://staging.gaido-ua.com
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+StandardOutput=append:/var/www/tourister-staging/logs/web.log
+StandardError=append:/var/www/tourister-staging/logs/web.log
+
+[Install]
+WantedBy=multi-user.target

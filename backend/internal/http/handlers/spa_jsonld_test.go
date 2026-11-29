@@ -42,6 +42,7 @@ func TestIsPortalHome(t *testing.T) {
 		{"svit.gaido-ua.com", "/", false},
 		{"localhost", "/", true},
 		{"127.0.0.1", "/", true},
+		{"staging.gaido-ua.com", "/", true},
 	}
 	for _, tc := range cases {
 		if got := isPortalHome(tc.host, tc.path); got != tc.want {
@@ -51,7 +52,7 @@ func TestIsPortalHome(t *testing.T) {
 }
 
 func TestResolveSpaPageMeta_portalHome(t *testing.T) {
-	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com"}}
+	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com", SiteIndexable: true}}
 	meta := h.ResolveSpaPageMeta(context.Background(), "gaido-ua.com", "/")
 	if meta == nil {
 		t.Fatal("expected portal home meta")
@@ -87,7 +88,7 @@ func TestResolveSpaPageMeta_portalHome(t *testing.T) {
 }
 
 func TestResolveSpaPageMeta_portalNews(t *testing.T) {
-	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com"}}
+	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com", SiteIndexable: true}}
 	meta := h.ResolveSpaPageMeta(context.Background(), "gaido-ua.com", "/news")
 	if meta == nil {
 		t.Fatal("expected portal news meta")
@@ -230,7 +231,7 @@ func TestExcursionProductJSONSingleAggregateRating(t *testing.T) {
 }
 
 func TestResolveSpaPageMeta_svitHomeCrawlBody(t *testing.T) {
-	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com"}}
+	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com", SiteIndexable: true}}
 	meta := h.ResolveSpaPageMeta(context.Background(), "gaido-ua.com", "/svit")
 	if meta == nil {
 		t.Fatal("expected svit home meta")
@@ -251,7 +252,7 @@ func TestResolveSpaPageMeta_svitHomeCrawlBody(t *testing.T) {
 }
 
 func TestResolveSpaPageMeta_transportHome(t *testing.T) {
-	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com"}}
+	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com", SiteIndexable: true}}
 	meta := h.ResolveSpaPageMeta(context.Background(), "gaido-ua.com", "/vezu")
 	if meta == nil {
 		t.Fatal("expected vezu home meta")
@@ -271,7 +272,7 @@ func TestResolveSpaPageMeta_transportHome(t *testing.T) {
 }
 
 func TestResolveSpaPageMeta_servicesHome(t *testing.T) {
-	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com"}}
+	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com", SiteIndexable: true}}
 	meta := h.ResolveSpaPageMeta(context.Background(), "gaido-ua.com", "/servis")
 	if meta == nil {
 		t.Fatal("expected servis home meta")
@@ -291,7 +292,7 @@ func TestResolveSpaPageMeta_servicesHome(t *testing.T) {
 }
 
 func TestResolveSpaPageMeta_noIndexHasEmptyBody(t *testing.T) {
-	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com"}}
+	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com", SiteIndexable: true}}
 	meta := h.ResolveSpaPageMeta(context.Background(), "gaido-ua.com", "/svit/login")
 	if meta == nil || !meta.NoIndex {
 		t.Fatalf("expected noindex login, got %#v", meta)

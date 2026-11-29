@@ -10,10 +10,19 @@ export const NOTIFICATION_LABELS: Record<string, string> = {
   INQUIRY_UPDATE: 'Оновлення заявки',
   REVIEW_COMMENT: 'Відповідь на відгук',
   REVIEW_DISPUTE: 'Оскарження відгуку',
+  TOUR_INQUIRY_NEW: 'Нова заявка на тур',
+  TOUR_INQUIRY_MESSAGE: 'Нове повідомлення в заявці на тур',
+  TOUR_INQUIRY_UPDATE: 'Оновлення заявки на тур',
+  TOUR_REVIEW_REQUESTED: 'Тур очікує погодження',
+  TOUR_APPROVED: 'Тур погоджено',
+  TOUR_REJECTED: 'Тур відхилено',
+  TOUR_UNPUBLISHED: 'Тур знято з публікації',
 }
 
 export type InquiryNotifPayload = {
   inquiry_id?: number
+  tour_inquiry_id?: number
+  tour_id?: number
   guide_id?: number
   status?: string
   review_id?: number
@@ -33,6 +42,13 @@ export function parseNotificationPayload(raw: string): InquiryNotifPayload | nul
 
 export function notificationHref(type: string, payload: string, isGuide: boolean, isAdmin: boolean) {
   const data = parseNotificationPayload(payload)
+  if (data?.tour_inquiry_id) {
+    // Організатору — у кабінет турів, мандрівнику — у його заявки.
+    if (type === 'TOUR_INQUIRY_NEW') return `/account/tours/inquiries/${data.tour_inquiry_id}`
+    return `/account/tour-inquiries/${data.tour_inquiry_id}`
+  }
+  if (type === 'TOUR_REVIEW_REQUESTED') return '/admin?tab=tours'
+  if (type.startsWith('TOUR_') && data?.tour_id) return `/account/tours/${data.tour_id}/edit`
   if (data?.inquiry_id) {
     if (isAdmin && type === 'INQUIRY_HELP') return '/admin?tab=inquiries'
     if (isGuide) return `/account/guide/inquiries/${data.inquiry_id}`

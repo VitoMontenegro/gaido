@@ -10,6 +10,8 @@ const RESERVED_SVIT_SEGMENTS = new Set([
   'guide',
   'excursion',
   'excursions',
+  'tour',
+  'tours',
   'search',
   'journal',
   'forums',

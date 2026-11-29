@@ -109,6 +109,19 @@ const ForumBoardPage = lazyImport(() => import('@gaido/guides/pages/ForumPages')
 const ForumTopicPage = lazyImport(() => import('@gaido/guides/pages/ForumPages').then((m) => ({ default: m.ForumTopicPage })))
 const SeoCityPage = lazyImport(() => import('@gaido/guides/pages/SeoCityPage'))
 const CountryExcursionsPage = lazyImport(() => import('@gaido/guides/pages/CountryExcursionsPage'))
+const ToursCatalogPage = lazyImport(() => import('@gaido/guides/pages/tours/ToursCatalogPage'))
+const TourPage = lazyImport(() => import('@gaido/guides/pages/tours/TourPage'))
+const RegisterOrganizerPage = lazyImport(() => import('@gaido/guides/pages/tours/TourAccountPages').then((m) => ({ default: m.RegisterOrganizerPage })))
+const TouristTourInquiriesPage = lazyImport(() => import('@gaido/guides/pages/tours/TourAccountPages').then((m) => ({ default: m.TouristTourInquiriesPage })))
+const TouristTourInquiryThreadPage = lazyImport(() => import('@gaido/guides/pages/tours/TourAccountPages').then((m) => ({ default: m.TouristTourInquiryThreadPage })))
+const OrganizerLayout = lazyImport(() => import('@gaido/guides/pages/organizer/OrganizerLayout'))
+const OrganizerOverviewPage = lazyImport(() => import('@gaido/guides/pages/organizer/OrganizerPages').then((m) => ({ default: m.OrganizerOverviewPage })))
+const OrganizerProfilePage = lazyImport(() => import('@gaido/guides/pages/organizer/OrganizerPages').then((m) => ({ default: m.OrganizerProfilePage })))
+const OrganizerToursPage = lazyImport(() => import('@gaido/guides/pages/organizer/OrganizerPages').then((m) => ({ default: m.OrganizerToursPage })))
+const OrganizerTariffsPage = lazyImport(() => import('@gaido/guides/pages/organizer/OrganizerPages').then((m) => ({ default: m.OrganizerTariffsPage })))
+const OrganizerInquiriesPage = lazyImport(() => import('@gaido/guides/pages/organizer/OrganizerPages').then((m) => ({ default: m.OrganizerInquiriesPage })))
+const OrganizerInquiryThreadPage = lazyImport(() => import('@gaido/guides/pages/organizer/OrganizerPages').then((m) => ({ default: m.OrganizerInquiryThreadPage })))
+const OrganizerTourEditPage = lazyImport(() => import('@gaido/guides/pages/organizer/OrganizerTourEditPage'))
 const AdminPage = lazyImport(() => import('@gaido/portal-shell/pages/AdminPages').then((m) => ({ default: m.default })))
 const ModeratorPage = lazyImport(() => import('@gaido/portal-shell/pages/AdminPages').then((m) => ({ default: m.ModeratorPage })))
 const DeployPage = lazyImport(() => import('@gaido/portal-shell/pages/DeployPage'))
@@ -130,6 +143,19 @@ export function guideAccountRoutes() {
       <Route path="/account/guide/excursions" element={<GuideGate><Lazy><GuideExcursionsPage /></Lazy></GuideGate>} />
       <Route path="/account/guide/reviews" element={<GuideGate><Lazy><GuideReviewsPage /></Lazy></GuideGate>} />
       <Route path="/account/guide/articles" element={<GuideGate><Lazy><GuideArticlesPage /></Lazy></GuideGate>} />
+      <Route path="/account/tour-inquiries/:id" element={<Lazy><TouristTourInquiryThreadPage /></Lazy>} />
+      <Route path="/account/tour-inquiries" element={<Lazy><TouristTourInquiriesPage /></Lazy>} />
+      {/* Кабінет організатора турів: гіди та інші організатори (компанії, приватні особи). */}
+      <Route path="/account/tours" element={<Lazy><OrganizerLayout /></Lazy>}>
+        <Route index element={<Lazy><OrganizerOverviewPage /></Lazy>} />
+        <Route path="profile" element={<Lazy><OrganizerProfilePage /></Lazy>} />
+        <Route path="tariffs" element={<Lazy><OrganizerTariffsPage /></Lazy>} />
+        <Route path="list" element={<Lazy><OrganizerToursPage /></Lazy>} />
+        <Route path="new" element={<Lazy><OrganizerTourEditPage /></Lazy>} />
+        <Route path=":id/edit" element={<Lazy><OrganizerTourEditPage /></Lazy>} />
+        <Route path="inquiries/:id" element={<Lazy><OrganizerInquiryThreadPage /></Lazy>} />
+        <Route path="inquiries" element={<Lazy><OrganizerInquiriesPage /></Lazy>} />
+      </Route>
       <Route path="/account/guide" element={<GuideLayout />}>
         <Route index element={<GuideGate><Lazy><GuideOverviewPage /></Lazy></GuideGate>} />
         <Route path="calendar" element={<GuideGate><Lazy><GuideCalendarPage /></Lazy></GuideGate>} />
@@ -168,6 +194,9 @@ export function svitPublicRoutes() {
       <Route path="guide/:slug" element={<Lazy><GuidePage /></Lazy>} />
       <Route path="excursions" element={<Navigate to="/search" replace />} />
       <Route path="excursion/:slug" element={<Lazy><ExcursionPage /></Lazy>} />
+      <Route path="tours" element={<Lazy><ToursCatalogPage /></Lazy>} />
+      <Route path="tours/:categorySlug" element={<Lazy><ToursCatalogPage /></Lazy>} />
+      <Route path="tour/:slug" element={<Lazy><TourPage /></Lazy>} />
       <Route path="journal" element={<Lazy><JournalListPage /></Lazy>} />
       <Route path="journal/:slug" element={<Lazy><JournalArticlePage /></Lazy>} />
       <Route path="forums" element={<Lazy><ForumIndexPage /></Lazy>} />
@@ -178,6 +207,7 @@ export function svitPublicRoutes() {
       <Route path="register" element={<Lazy><RegisterChoicePage /></Lazy>} />
       <Route path="register/traveler" element={<Lazy><RegisterTouristPage /></Lazy>} />
       <Route path="register/guide" element={<Lazy><RegisterGuidePage /></Lazy>} />
+      <Route path="register/organizer" element={<Lazy><RegisterOrganizerPage /></Lazy>} />
       <Route path="forgot-password" element={<Lazy><ForgotPasswordPage /></Lazy>} />
       <Route path="reset-password" element={<Lazy><ResetPasswordPage /></Lazy>} />
       <Route path="legal/:slug" element={<Lazy><LegalDocumentPage /></Lazy>} />

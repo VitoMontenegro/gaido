@@ -64,6 +64,12 @@ export function RegisterChoicePage() {
         ]}
         note="стати гідом можна й пізніше в кабінеті"
       />
+      <p className="container-site max-w-2xl pb-10 text-center text-sm text-muted">
+        Організовуєте багатоденні тури як компанія чи приватна особа?{' '}
+        <Link to="/register/organizer" className="text-brand-700 hover:underline">
+          Реєстрація організатора турів
+        </Link>
+      </p>
     </>
   )
 }

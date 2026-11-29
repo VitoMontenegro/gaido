@@ -24,6 +24,7 @@ import (
 	mailsvc "github.com/vitomonte/experts-tourister/internal/service/mail"
 	reviewsvc "github.com/vitomonte/experts-tourister/internal/service/review"
 	tgsvc "github.com/vitomonte/experts-tourister/internal/service/telegram"
+	"github.com/vitomonte/experts-tourister/internal/tour"
 )
 
 type App struct {
@@ -99,6 +100,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		Identities:        postgres.NewUserIdentityRepo(db),
 		SlugAliases:       postgres.NewProfileSlugAliasRepo(db),
 		OAuth:             oauth.NewStore(rdb.Session),
+		Tours:             tour.NewRepo(db.Pool),
 	}
 	h.Mail = mailsvc.NewService(h.Settings)
 	h.AIWriter = aiwriter.New(aiwriter.Options{
@@ -193,6 +195,18 @@ func (a *App) startUnreadInquiryMailLoop(ctx context.Context) {
 func (a *App) RunDemoSeed(ctx context.Context) error {
 	seeder := &seed.Seeder{DB: a.db, Users: a.handlers.Users, Geo: a.handlers.Geo, Guides: a.handlers.Guides, Providers: a.handlers.Providers}
 	return seeder.Run(ctx)
+}
+
+// RunToursDemoSeed — 40 демо-турів для локального тестування (reset=true — перестворити).
+func (a *App) RunToursDemoSeed(ctx context.Context, reset bool) error {
+	seeder := &seed.Seeder{DB: a.db, Users: a.handlers.Users, Geo: a.handlers.Geo, Guides: a.handlers.Guides, Providers: a.handlers.Providers}
+	return seeder.RunToursDemo(ctx, reset)
+}
+
+// CleanToursDemoSeed видаляє лише демо-тури (мітка #demo-seed, e-mail @tours.demo.gaido).
+func (a *App) CleanToursDemoSeed(ctx context.Context) error {
+	seeder := &seed.Seeder{DB: a.db, Users: a.handlers.Users, Geo: a.handlers.Geo, Guides: a.handlers.Guides, Providers: a.handlers.Providers}
+	return seeder.CleanToursDemo(ctx)
 }
 
 // RunReferenceSeed loads geo, plans, categories and service catalog only.

@@ -91,7 +91,7 @@ func TestLegacySectionRedirect_skipsAPI(t *testing.T) {
 }
 
 func TestRobotsTxt_getAndHead(t *testing.T) {
-	h := &handlers.Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com"}}
+	h := &handlers.Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com", SiteIndexable: true}}
 	r := NewRouter(config.Config{CORSOrigins: []string{"https://gaido-ua.com"}}, slog.New(slog.NewTextHandler(io.Discard, nil)), h)
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		req := httptest.NewRequest(method, "/robots.txt", nil)
@@ -111,6 +111,35 @@ func TestRobotsTxt_getAndHead(t *testing.T) {
 			if !strings.Contains(body, "User-agent: *") || !strings.Contains(body, "Sitemap: https://gaido-ua.com/sitemap.xml") {
 				t.Fatalf("robots body: %s", body)
 			}
+			if strings.Contains(body, "Disallow: /\n") && !strings.Contains(body, "Allow: /") {
+				t.Fatalf("prod robots must allow crawl: %s", body)
+			}
 		}
+	}
+}
+
+func TestRobotsTxt_notIndexable(t *testing.T) {
+	h := &handlers.Handlers{Cfg: config.Config{PublicBaseURL: "https://staging.gaido-ua.com", SiteIndexable: false}}
+	r := NewRouter(config.Config{CORSOrigins: []string{"https://staging.gaido-ua.com"}}, slog.New(slog.NewTextHandler(io.Discard, nil)), h)
+	req := httptest.NewRequest(http.MethodGet, "/robots.txt", nil)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Disallow: /") || strings.Contains(body, "Sitemap:") {
+		t.Fatalf("staging robots: %s", body)
+	}
+}
+
+func TestSitemapXML_notIndexable(t *testing.T) {
+	h := &handlers.Handlers{Cfg: config.Config{PublicBaseURL: "https://staging.gaido-ua.com", SiteIndexable: false}}
+	r := NewRouter(config.Config{CORSOrigins: []string{"https://staging.gaido-ua.com"}}, slog.New(slog.NewTextHandler(io.Discard, nil)), h)
+	req := httptest.NewRequest(http.MethodGet, "/sitemap.xml", nil)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
 	}
 }

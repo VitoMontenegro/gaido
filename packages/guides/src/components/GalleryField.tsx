@@ -20,6 +20,8 @@ type Props = {
   maxBytes?: number
   outputFormat?: RasterFormat
   showCover?: boolean
+  /** Свій завантажувач (наприклад, кабінет організатора без ролі гіда). За замовчуванням — /api/v1/media. */
+  uploader?: (file: ProcessedImage | File) => Promise<{ public_key: string }>
 }
 
 type DragState = {
@@ -65,6 +67,7 @@ export default function GalleryField({
   maxBytes = 400 * 1024,
   outputFormat = 'webp',
   showCover = false,
+  uploader,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const valueRef = useRef(value)
@@ -104,7 +107,7 @@ export default function GalleryField({
   }
 
   const uploadFile = async (file: ProcessedImage | File) => {
-    const { public_key } = await adminApi.uploadMedia(file)
+    const { public_key } = await (uploader ?? adminApi.uploadMedia)(file)
     appendKey(public_key)
   }
 

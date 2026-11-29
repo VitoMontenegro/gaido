@@ -3,6 +3,7 @@ import AccountExitButton from '../../components/AccountExitButton'
 
 const LINKS = [
   { to: '/account/guide/profile', label: 'Мій профіль', hint: 'Фото, опис та контакти' },
+  { to: '/account/tours', label: 'Кабінет турів', hint: 'Багатоденні тури, заїзди та заявки' },
   { to: '/account/guide/documents', label: 'Документи', hint: 'Ліцензії та кваліфікація' },
   { to: '/account/guide/reviews', label: 'Відгуки', hint: 'Відгуки мандрівників' },
   { to: '/account/guide/articles', label: 'Статті', hint: 'Ваші публікації' },

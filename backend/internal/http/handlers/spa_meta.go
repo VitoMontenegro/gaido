@@ -96,7 +96,7 @@ func isPortalHome(host, path string) bool {
 		return false
 	}
 	switch normalizeHost(host) {
-	case "gaido-ua.com", "www.gaido-ua.com", "localhost", "127.0.0.1":
+	case "gaido-ua.com", "www.gaido-ua.com", "staging.gaido-ua.com", "localhost", "127.0.0.1":
 		return true
 	default:
 		return false
@@ -157,7 +157,7 @@ func (h *Handlers) portalHomePageMeta(ctx context.Context) *SpaPageMeta {
 
 func isPortalNewsHost(host string) bool {
 	switch normalizeHost(host) {
-	case "gaido-ua.com", "www.gaido-ua.com", "localhost", "127.0.0.1":
+	case "gaido-ua.com", "www.gaido-ua.com", "staging.gaido-ua.com", "localhost", "127.0.0.1":
 		return true
 	default:
 		return false
@@ -216,6 +216,14 @@ func (h *Handlers) resolveNewsMeta(ctx context.Context, path, base string) *SpaP
 }
 
 func (h *Handlers) ResolveSpaPageMeta(ctx context.Context, host, path string) *SpaPageMeta {
+	meta := h.resolveSpaPageMeta(ctx, host, path)
+	if meta != nil && !h.Cfg.SiteIndexable {
+		meta.NoIndex = true
+	}
+	return meta
+}
+
+func (h *Handlers) resolveSpaPageMeta(ctx context.Context, host, path string) *SpaPageMeta {
 	if isPortalHome(host, path) {
 		return h.portalHomePageMeta(ctx)
 	}
@@ -418,6 +426,10 @@ func (h *Handlers) ResolveSpaPageMeta(ctx context.Context, host, path string) *S
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	if len(parts) == 0 {
 		return nil
+	}
+
+	if parts[0] == "tours" || parts[0] == "tour" {
+		return h.resolveToursMeta(ctx, parts, base, defaultImage)
 	}
 
 	switch parts[0] {

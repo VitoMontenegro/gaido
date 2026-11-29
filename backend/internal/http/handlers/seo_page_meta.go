@@ -70,7 +70,7 @@ func pageMetaCacheSet(key string, payload map[string]any) {
 
 func allowedPageMetaHost(host string) string {
 	switch normalizeHost(host) {
-	case "gaido-ua.com", "www.gaido-ua.com", "localhost", "127.0.0.1",
+	case "gaido-ua.com", "www.gaido-ua.com", "staging.gaido-ua.com", "localhost", "127.0.0.1",
 		"svit.gaido-ua.com", "servis.gaido-ua.com", "vezu.gaido-ua.com":
 		return normalizeHost(host)
 	default:
@@ -119,6 +119,9 @@ func (h *Handlers) GetSpaPageMetaJSON(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Cache-Control", "public, max-age=60")
 	if payload, ok := pageMetaCacheGet(key); ok {
+		if !h.Cfg.SiteIndexable {
+			payload["no_index"] = true
+		}
 		response.JSON(w, r, http.StatusOK, payload)
 		return
 	}
@@ -139,6 +142,9 @@ func (h *Handlers) GetSpaPageMetaJSON(w http.ResponseWriter, r *http.Request) {
 			"crawl_body":          meta.CrawlBody,
 			"found":               true,
 		}
+	}
+	if !h.Cfg.SiteIndexable {
+		payload["no_index"] = true
 	}
 	pageMetaCacheSet(key, payload)
 	response.JSON(w, r, http.StatusOK, payload)

@@ -17,6 +17,7 @@ import (
 	mailsvc "github.com/vitomonte/experts-tourister/internal/service/mail"
 	reviewsvc "github.com/vitomonte/experts-tourister/internal/service/review"
 	tgsvc "github.com/vitomonte/experts-tourister/internal/service/telegram"
+	"github.com/vitomonte/experts-tourister/internal/tour"
 )
 
 type Handlers struct {
@@ -64,4 +65,6 @@ type Handlers struct {
 	SlugAliases       *postgres.ProfileSlugAliasRepo
 	OAuth             *oauth.Store
 	AIWriter          *aiwriter.Service
+	// Tours — багатоденні тури, організатори, заїзди, заявки.
+	Tours *tour.Repo
 }

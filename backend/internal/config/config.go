@@ -58,6 +58,9 @@ type Config struct {
 	FacebookAppID         string
 	FacebookAppSecret     string
 	OAuthRedirectBase     string
+	// SiteIndexable is true unless SITE_INDEXABLE is explicitly false.
+	// Zero value is false — tests that expect indexing must set it true; Load() defaults true.
+	SiteIndexable bool
 }
 
 func Load() Config {
@@ -114,6 +117,17 @@ func Load() Config {
 		FacebookAppID:         getEnv("FACEBOOK_APP_ID", ""),
 		FacebookAppSecret:     getEnv("FACEBOOK_APP_SECRET", ""),
 		OAuthRedirectBase:     getEnv("OAUTH_REDIRECT_BASE", ""),
+		SiteIndexable:         envBoolDefaultTrue("SITE_INDEXABLE"),
+	}
+}
+
+// envBoolDefaultTrue is true unless the env var is an explicit false (false/0/no/off).
+func envBoolDefaultTrue(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+	case "false", "0", "no", "off":
+		return false
+	default:
+		return true
 	}
 }
 
@@ -188,13 +202,14 @@ func seedDemoDataEnabled(appEnv, explicit string) bool {
 
 func parseHostMap(raw string) map[string]string {
 	defaults := map[string]string{
-		"gaido-ua.com":        "portal",
-		"www.gaido-ua.com":    "portal",
-		"svit.gaido-ua.com":   "svit",
-		"servis.gaido-ua.com": "servis",
-		"vezu.gaido-ua.com":   "vezu",
-		"localhost":           "portal",
-		"127.0.0.1":           "portal",
+		"gaido-ua.com":         "portal",
+		"www.gaido-ua.com":     "portal",
+		"staging.gaido-ua.com": "portal",
+		"svit.gaido-ua.com":    "svit",
+		"servis.gaido-ua.com":  "servis",
+		"vezu.gaido-ua.com":    "vezu",
+		"localhost":            "portal",
+		"127.0.0.1":            "portal",
 	}
 	if raw == "" {
 		return defaults

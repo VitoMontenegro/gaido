@@ -18,6 +18,24 @@ if [ "$(id -un)" = "root" ]; then
   exec sudo -u "$DEPLOY_USER" -E bash "$0" "$@"
 fi
 
+if [ "${GIT_BRANCH}" = "staging" ]; then
+  echo "ERROR: prod deploy.sh refuses GIT_BRANCH=staging — use deploy/deploy-staging.sh" >&2
+  exit 1
+fi
+case "${APP_ROOT}" in
+  *staging*)
+    echo "ERROR: prod deploy.sh refuses APP_ROOT=${APP_ROOT}" >&2
+    exit 1
+    ;;
+esac
+
+DEPLOY_LOCK="${DEPLOY_LOCK:-/var/run/tourister-deploy.lock}"
+exec 9>"$DEPLOY_LOCK" || { echo "ERROR: cannot open $DEPLOY_LOCK" >&2; exit 1; }
+if ! flock -n 9; then
+  echo "ERROR: another deploy holds $DEPLOY_LOCK" >&2
+  exit 1
+fi
+
 write_status() {
   local status="$1"
   local exit_code="${2:-0}"

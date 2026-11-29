@@ -37,6 +37,8 @@ export default function AccountPage() {
               </>
             )}
             <Link to="/account/inquiries" className="btn-secondary">Заявки гідам</Link>
+            <Link to="/account/tour-inquiries" className="btn-secondary">Заявки на тури</Link>
+            <Link to="/account/tours" className="btn-secondary">Кабінет організатора турів</Link>
             <Link to="/account/settings" className="btn-secondary">Налаштування профілю</Link>
           </div>
         </div>

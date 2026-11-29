@@ -35,6 +35,13 @@ export function GuideOverviewPage() {
 
   return (
     <div className="space-y-5">
+      <section className="card flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">Багатоденні тури</h2>
+          <p className="text-sm text-stone-600">Поїздки від 2 днів із заїздами, обліком місць і заявками — в окремому кабінеті турів.</p>
+        </div>
+        <Link className="btn-secondary" to="/account/tours">Кабінет турів →</Link>
+      </section>
       <section className="card space-y-2">
         <h2 className="font-semibold">Що зробити далі</h2>
         {pending.length ? <Link className="btn-primary inline-flex" to="/account/guide/inquiries">Відповісти на заявки ({pending.length})</Link> : !data.avatar_url ? <Link className="btn-primary inline-flex" to="/account/guide/profile">Додати фото профілю</Link> : data.excursions.published === 0 ? <Link className="btn-primary inline-flex" to="/account/guide/excursions">Додати екскурсію</Link> : data.slots_upcoming === 0 ? <Link className="btn-primary inline-flex" to="/account/guide/excursions">Вказати дати індивідуальних екскурсій</Link> : <p className="text-sm text-stone-600">Нових завдань немає.</p>}

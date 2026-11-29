@@ -8,6 +8,7 @@
 | `HTTP_ADDR` | `:8081` / `:8091` | as deployed |
 | `CORS_ORIGINS` | `http://localhost:5173` | concrete origins, never `*` |
 | `PUBLIC_BASE_URL` | `http://localhost:5173` | public site origin for sitemap/robots |
+| `SITE_INDEXABLE` | unset = `true` | `false` only on staging; prod must stay indexable |
 | `DATABASE_URL` | local postgres | TLS/`sslmode` as required |
 | `REDIS_*` | local redis | production Redis |
 

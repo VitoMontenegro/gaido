@@ -13,6 +13,10 @@ func (h *Handlers) RobotsTxt(w http.ResponseWriter, r *http.Request) {
 	base := h.publicBaseURL()
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=300")
+	if !h.Cfg.SiteIndexable {
+		_, _ = fmt.Fprint(w, "User-agent: *\nDisallow: /\n")
+		return
+	}
 	lines := []string{
 		"User-agent: *",
 		"Allow: /",
@@ -43,6 +47,12 @@ func (h *Handlers) RobotsTxt(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) SitemapXML(w http.ResponseWriter, r *http.Request) {
+	if !h.Cfg.SiteIndexable {
+		w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		http.NotFound(w, r)
+		return
+	}
 	ctx := r.Context()
 	base := h.publicBaseURL() + "/svit"
 	var b strings.Builder
@@ -114,7 +124,7 @@ func (h *Handlers) SitemapXML(w http.ResponseWriter, r *http.Request) {
 	if rows, err := h.DB.Pool.Query(ctx, `
 		SELECT website_slug, COALESCE(updated_at, created_at)::date
 		FROM guide_profiles
-		WHERE status = 'ACTIVE' AND website_slug <> '' AND ` + postgres.GuideHasPublicContactSQL("") + `
+		WHERE status = 'ACTIVE' AND website_slug <> '' AND `+postgres.GuideHasPublicContactSQL("")+`
 		ORDER BY id
 		LIMIT 5000
 	`); err == nil {
@@ -185,6 +195,8 @@ func (h *Handlers) SitemapXML(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+
+	h.writeTourSitemap(ctx, base, today, writeURL)
 
 	for _, slug := range []string{"privacy", "site-rules", "placement-rules"} {
 		writeURL(base+"/legal/"+slug, today)

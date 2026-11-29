@@ -10,6 +10,7 @@ import { useHasRole, useMe } from '@gaido/api-client/hooks/useAuth'
 import { SiteContentEditor } from '../components/SiteContentEditor'
 import { AdminExcursionsList, AdminGuidesList, AdminReviewsList, AdminUsersList, AdminCarriersList, AdminTransportRidesList, AdminProvidersList, AdminOfferingsList, AdminComplaintsList } from '../components/AdminEntityLists'
 import AdminInquiriesPanel from '../components/AdminInquiriesPanel'
+import AdminToursPanel from '../components/AdminToursPanel'
 import { ArticlesEditor } from '../components/ArticlesEditor'
 import { PlacePagesEditor } from '../components/PlacePagesEditor'
 import { formatPrice } from '../components/excursionUi'
@@ -17,7 +18,7 @@ import { getSiteMode, type SiteMode } from '@gaido/site-urls/site'
 import { BODY_FONT_STACK } from '@gaido/ui-primitives/bodyFont'
 import { useDocumentTitle } from '@gaido/ui-primitives/useDocumentTitle'
 
-type AdminTab = 'analytics' | 'users' | 'guides' | 'excursions' | 'reviews' | 'carriers' | 'vezu' | 'providers' | 'offerings' | 'complaints' | 'inquiries' | 'settings' | 'content' | 'journal' | 'places' | 'audit' | 'cookies'
+type AdminTab = 'analytics' | 'users' | 'guides' | 'excursions' | 'tours' | 'reviews' | 'carriers' | 'vezu' | 'providers' | 'offerings' | 'complaints' | 'inquiries' | 'settings' | 'content' | 'journal' | 'places' | 'audit' | 'cookies'
 
 const ALL_SITES: SiteMode[] = ['portal', 'guides', 'transport', 'services']
 
@@ -26,6 +27,7 @@ const TABS: { id: AdminTab; label: string; siteModes: SiteMode[] }[] = [
   { id: 'users', label: 'Користувачі', siteModes: ALL_SITES },
   { id: 'guides', label: 'Гіди', siteModes: ['portal', 'guides'] },
   { id: 'excursions', label: 'Екскурсії', siteModes: ['portal', 'guides'] },
+  { id: 'tours', label: 'Тури', siteModes: ['portal', 'guides'] },
   { id: 'carriers', label: 'Перевізники', siteModes: ['portal', 'transport'] },
   { id: 'vezu', label: 'Vezu рейси', siteModes: ['portal', 'transport'] },
   { id: 'providers', label: 'Автори оголошень', siteModes: ['portal', 'services'] },
@@ -175,6 +177,7 @@ export default function AdminPage() {
           </div>
         )}
         {tab === 'excursions' && <AdminExcursionsList />}
+        {tab === 'tours' && <AdminToursPanel />}
         {tab === 'carriers' && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">

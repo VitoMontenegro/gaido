@@ -11,7 +11,7 @@ import (
 
 func TestGetSpaPageMetaJSON_unknownIsNoIndex(t *testing.T) {
 	resetPageMetaCache()
-	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com"}}
+	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com", SiteIndexable: true}}
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/seo/page-meta?path=/no-such-page&host=evil.example", nil)
 	rr := httptest.NewRecorder()
 	h.GetSpaPageMetaJSON(rr, req)
@@ -38,7 +38,7 @@ func TestGetSpaPageMetaJSON_unknownIsNoIndex(t *testing.T) {
 
 func TestGetSpaPageMetaJSON_portalHomeCached(t *testing.T) {
 	resetPageMetaCache()
-	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com"}}
+	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com", SiteIndexable: true}}
 	for i := 0; i < 2; i++ {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/seo/page-meta?path=/&host=gaido-ua.com", nil)
 		rr := httptest.NewRecorder()
@@ -54,5 +54,20 @@ func TestGetSpaPageMetaJSON_portalHomeCached(t *testing.T) {
 		if canonical != "https://gaido-ua.com/" {
 			t.Fatalf("canonical %q", canonical)
 		}
+	}
+}
+
+func TestGetSpaPageMetaJSON_notIndexableForcesNoIndex(t *testing.T) {
+	resetPageMetaCache()
+	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://staging.gaido-ua.com", SiteIndexable: false}}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/seo/page-meta?path=/&host=staging.gaido-ua.com", nil)
+	rr := httptest.NewRecorder()
+	h.GetSpaPageMetaJSON(rr, req)
+	var body map[string]any
+	if err := json.Unmarshal(rr.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["no_index"] != true {
+		t.Fatalf("staging must noindex, got %#v", body)
 	}
 }

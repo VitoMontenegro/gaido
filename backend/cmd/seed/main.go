@@ -18,6 +18,9 @@ func main() {
 
 	demo := flag.Bool("demo", true, "run full demo seed (users, guides, excursions)")
 	reference := flag.Bool("reference", false, "run reference seed only (geo, categories, service catalog)")
+	tours := flag.Bool("tours", false, "create 40 demo tours for local testing (see internal/seed/demo_tours.go)")
+	toursReset := flag.Bool("tours-reset", false, "delete demo tours and create them again")
+	toursClean := flag.Bool("tours-clean", false, "delete demo tours only")
 	flag.Parse()
 
 	cfg := config.Load()
@@ -36,6 +39,25 @@ func main() {
 		os.Exit(1)
 	}
 	defer application.Close()
+
+	if *tours || *toursReset || *toursClean {
+		if cfg.AppEnv == "production" {
+			log.Error("refusing demo tours in production")
+			os.Exit(1)
+		}
+		var err error
+		if *toursClean {
+			err = application.CleanToursDemoSeed(ctx)
+		} else {
+			err = application.RunToursDemoSeed(ctx, *toursReset)
+		}
+		if err != nil {
+			log.Error("tours demo seed failed", "error", err)
+			os.Exit(1)
+		}
+		log.Info("tours demo seed completed")
+		return
+	}
 
 	if *reference {
 		if err := application.RunReferenceSeed(ctx); err != nil {
