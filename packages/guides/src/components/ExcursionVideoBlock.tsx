@@ -3,7 +3,15 @@ import { resolveMediaUrl } from '@gaido/api-client/api/client'
 import { openVideo } from '../lib/fancybox'
 import type { ExcursionVideoContent } from '../lib/excursionStructuredContent'
 import { videoSource } from '../lib/videoSource'
-import { autoVideoPosterUrl, youtubePosterUrl, youtubeVideoId } from '../lib/videoEmbed'
+import {
+  autoVideoPosterUrl,
+  isYoutubePlaceholderThumb,
+  youtubePosterUrl,
+  youtubeVideoId,
+  type YoutubePosterQuality,
+} from '../lib/videoEmbed'
+
+const YT_POSTER_FALLBACK: YoutubePosterQuality[] = ['maxres', 'sd', 'hq']
 
 function VideoPoster({
   src,
@@ -14,16 +22,24 @@ function VideoPoster({
   className: string
   youtubeId?: string | null
 }) {
-  const [failed, setFailed] = useState(false)
-  const poster = failed && youtubeId ? youtubePosterUrl(youtubeId, 'hq') : src
+  const [qualityIndex, setQualityIndex] = useState(0)
+  const quality = YT_POSTER_FALLBACK[Math.min(qualityIndex, YT_POSTER_FALLBACK.length - 1)]
+  const poster = youtubeId ? youtubePosterUrl(youtubeId, quality) : src
+
+  const tryNext = () => {
+    if (!youtubeId) return
+    setQualityIndex((i) => (i < YT_POSTER_FALLBACK.length - 1 ? i + 1 : i))
+  }
 
   return (
     <img
       src={poster}
       alt=""
       className={className}
-      onError={() => {
-        if (youtubeId && !failed) setFailed(true)
+      onError={tryNext}
+      onLoad={(event) => {
+        const img = event.currentTarget
+        if (youtubeId && isYoutubePlaceholderThumb(img.naturalWidth, img.naturalHeight)) tryNext()
       }}
     />
   )

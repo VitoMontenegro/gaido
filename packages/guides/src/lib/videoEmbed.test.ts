@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   autoVideoPosterUrl,
+  isYoutubePlaceholderThumb,
   toVideoEmbedUrl,
   youtubePosterUrl,
   youtubeVideoId,
@@ -29,6 +30,24 @@ describe('autoVideoPosterUrl', () => {
 
   it('returns empty for non-youtube', () => {
     expect(autoVideoPosterUrl('https://vimeo.com/123')).toBe('')
+  })
+})
+
+describe('youtubePosterUrl', () => {
+  it('uses sd and hq filenames', () => {
+    expect(youtubePosterUrl('Xq3zJ4bK6cw', 'sd')).toBe(
+      'https://i.ytimg.com/vi/Xq3zJ4bK6cw/sddefault.jpg',
+    )
+    expect(youtubePosterUrl('Xq3zJ4bK6cw', 'hq')).toBe(
+      'https://i.ytimg.com/vi/Xq3zJ4bK6cw/hqdefault.jpg',
+    )
+  })
+})
+
+describe('isYoutubePlaceholderThumb', () => {
+  it('detects the 120×90 maxres stub', () => {
+    expect(isYoutubePlaceholderThumb(120, 90)).toBe(true)
+    expect(isYoutubePlaceholderThumb(640, 480)).toBe(false)
   })
 })
 
