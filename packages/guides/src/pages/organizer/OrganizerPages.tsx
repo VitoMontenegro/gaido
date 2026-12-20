@@ -7,7 +7,7 @@ import { useHasRole } from '@gaido/api-client/hooks/useAuth'
 import GalleryField from '../../components/GalleryField'
 import { Field } from '../../components/tours/TourFormFields'
 import TourInquiryThread from '../../components/tours/TourInquiryThread'
-import { OWNER_STATE_LABELS, TOUR_INQUIRY_STATUS_LABELS, formatDateRange, tourDays, tourPrice } from '../../lib/tours'
+import { OWNER_STATE_LABELS, TOUR_INQUIRY_STATUS_LABELS, TOUR_INQUIRY_STATUS_TONE, formatDateRange, tourDays, tourPrice } from '../../lib/tours'
 import { useOrganizerAccount } from './OrganizerLayout'
 
 export function fieldErrors(error: unknown): Record<string, string> {
@@ -348,21 +348,43 @@ export function TourInquiryList({ items, hrefFor, viewer }: { items: TourInquiry
   return (
     <ul className="space-y-2">
       {items.map((inq) => (
-        <li key={inq.id}>
-          <Link to={hrefFor(inq)} className="card flex items-start justify-between gap-3 transition hover:bg-sand-50">
-            <div className="min-w-0">
-              <p className="font-medium">{viewer === 'organizer' ? inq.tourist_name || 'Мандрівник' : inq.organizer_name}</p>
-              <p className="truncate text-sm text-stone-600">{inq.tour_title}</p>
+        <li key={inq.id} className="card space-y-2 transition hover:bg-sand-50/70">
+          <div className="flex items-start justify-between gap-3">
+            <Link to={hrefFor(inq)} className="min-w-0 flex-1">
+              <p className="font-medium text-ink">{inq.tour_title}</p>
+              <p className="mt-0.5 text-sm text-stone-600">
+                {viewer === 'organizer' ? inq.tourist_name || 'Мандрівник' : `Організатор: ${inq.organizer_name}`}
+              </p>
               <p className="mt-1 text-xs text-stone-500">
-                {formatDateRange(inq.start_date, inq.end_date)} · учасників: {inq.party_size}
+                Заїзд: {formatDateRange(inq.start_date, inq.end_date)} · учасників: {inq.party_size}
+                {inq.tour_price ? ` · ${tourPrice(inq.tour_price, inq.tour_currency || 'EUR')} за особу` : ''}
+              </p>
+              <p className="mt-0.5 text-xs text-stone-400">
+                Подано: {new Date(inq.created_at).toLocaleDateString('uk-UA')}
                 {inq.last_preview ? ` · ${inq.last_preview}` : ''}
               </p>
-            </div>
+            </Link>
             <div className="shrink-0 text-right">
-              <p className="text-xs text-stone-500">{TOUR_INQUIRY_STATUS_LABELS[inq.status]}</p>
-              {inq.unread > 0 && <span className="mt-1 inline-block rounded-full bg-teal px-2 py-0.5 text-xs text-white">{inq.unread}</span>}
+              <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${TOUR_INQUIRY_STATUS_TONE[inq.status]}`}>
+                {TOUR_INQUIRY_STATUS_LABELS[inq.status]}
+              </span>
+              {inq.unread > 0 && (
+                <div>
+                  <span className="mt-1 inline-block rounded-full bg-teal px-2 py-0.5 text-xs text-white">{inq.unread}</span>
+                </div>
+              )}
             </div>
-          </Link>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 border-t border-divider/60 pt-2 text-xs">
+            <Link to={hrefFor(inq)} className="font-medium text-teal hover:underline">
+              Відкрити чат заявки →
+            </Link>
+            {inq.tour_slug && (
+              <Link to={`/tour/${inq.tour_slug}`} className="text-stone-600 hover:text-teal hover:underline">
+                Сторінка туру
+              </Link>
+            )}
+          </div>
         </li>
       ))}
     </ul>

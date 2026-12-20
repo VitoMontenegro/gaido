@@ -69,9 +69,16 @@ func (h *Handlers) ListForums(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uid, roles := forumFromRequest(r)
+	var unreadMap map[int64]int
+	if uid > 0 {
+		unreadMap, _ = h.Forums.ForumUnreadCountsForUser(r.Context(), uid)
+	}
 	out := make([]domain.Forum, 0, len(items))
 	for i := range items {
 		applyForumAccess(&items[i], uid, roles)
+		if items[i].CanRead && unreadMap != nil {
+			items[i].UnreadCount = unreadMap[items[i].ID]
+		}
 		out = append(out, items[i])
 	}
 	response.JSON(w, r, 200, map[string]any{"items": out})
@@ -114,6 +121,20 @@ func (h *Handlers) GetForum(w http.ResponseWriter, r *http.Request) {
 	if topics == nil {
 		topics = []domain.ForumTopic{}
 	}
+	if uid > 0 && len(topics) > 0 {
+		ids := make([]int64, len(topics))
+		for i := range topics {
+			ids[i] = topics[i].ID
+		}
+		if states, err := h.Forums.TopicUnreadStatesForUser(r.Context(), uid, ids); err == nil {
+			for i := range topics {
+				if st, ok := states[topics[i].ID]; ok {
+					topics[i].UnreadCount = st.UnreadCount
+					topics[i].FirstUnreadPostID = st.FirstUnreadPostID
+				}
+			}
+		}
+	}
 	response.JSON(w, r, 200, map[string]any{"forum": forum, "items": topics})
 }
 
@@ -132,6 +153,14 @@ func (h *Handlers) GetForumTopic(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		response.Error(w, r, apperrors.ErrInternal)
 		return
+	}
+	if uid, _ := forumFromRequest(r); uid > 0 {
+		if states, err := h.Forums.TopicUnreadStatesForUser(r.Context(), uid, []int64{topic.ID}); err == nil {
+			if st, ok := states[topic.ID]; ok {
+				topic.UnreadCount = st.UnreadCount
+				topic.FirstUnreadPostID = st.FirstUnreadPostID
+			}
+		}
 	}
 	response.JSON(w, r, 200, map[string]any{"forum": forum, "topic": topic, "items": posts})
 }
@@ -212,6 +241,9 @@ func (h *Handlers) CreateForumTopic(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
+	if post != nil {
+		_ = h.Forums.MarkTopicRead(r.Context(), middleware.UserIDFromContext(r.Context()), topic.ID, post.ID)
+	}
 	h.signalForumTopic(topic.ID)
 	response.JSON(w, r, 201, map[string]any{"topic": topic, "post": post})
 }
@@ -249,8 +281,78 @@ func (h *Handlers) CreateForumPost(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
+	if post != nil {
+		_ = h.Forums.MarkTopicRead(r.Context(), uid, topic.ID, post.ID)
+	}
 	h.signalForumTopic(topic.ID)
 	response.JSON(w, r, 201, post)
+}
+
+func (h *Handlers) MarkForumTopicRead(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(w, r, apperrors.ErrValidation)
+		return
+	}
+	if _, _, err := h.loadForumTopic(r, id); err != nil {
+		response.Error(w, r, err)
+		return
+	}
+	var req struct {
+		LastPostID int64 `json:"last_post_id"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	uid := middleware.UserIDFromContext(r.Context())
+	if err := h.Forums.MarkTopicRead(r.Context(), uid, id, req.LastPostID); err != nil {
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
+	response.JSON(w, r, 200, map[string]string{"status": "ok"})
+}
+
+func (h *Handlers) MarkForumTopicUnread(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(w, r, apperrors.ErrValidation)
+		return
+	}
+	if _, _, err := h.loadForumTopic(r, id); err != nil {
+		response.Error(w, r, err)
+		return
+	}
+	uid := middleware.UserIDFromContext(r.Context())
+	if err := h.Forums.MarkTopicUnread(r.Context(), uid, id); err != nil {
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
+	response.JSON(w, r, 200, map[string]string{"status": "ok"})
+}
+
+func (h *Handlers) MarkForumsAllRead(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ForumID int64 `json:"forum_id"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	uid := middleware.UserIDFromContext(r.Context())
+	if err := h.Forums.MarkForumAllRead(r.Context(), uid, req.ForumID); err != nil {
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
+	response.JSON(w, r, 200, map[string]string{"status": "ok"})
+}
+
+func (h *Handlers) ForumUnreadSummary(w http.ResponseWriter, r *http.Request) {
+	uid, roles := forumFromRequest(r)
+	if uid <= 0 {
+		response.JSON(w, r, 200, map[string]int{"unread_topics": 0})
+		return
+	}
+	total, err := h.Forums.TotalUnreadTopicsForUser(r.Context(), uid, forumRolesAllowGuides(roles))
+	if err != nil {
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
+	response.JSON(w, r, 200, map[string]int{"unread_topics": total})
 }
 
 func (h *Handlers) loadForumTopic(r *http.Request, id int64) (*domain.ForumTopic, *domain.Forum, error) {

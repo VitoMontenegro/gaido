@@ -36,10 +36,14 @@ export default function AccountPage() {
                 <Link to="/downloads?app=web-prod-2026" className="btn-secondary">Деплой</Link>
               </>
             )}
-            <Link to="/account/inquiries" className="btn-secondary">Заявки гідам</Link>
+            <Link to="/account/inquiries" className="btn-secondary">Заявки на екскурсії</Link>
             <Link to="/account/tour-inquiries" className="btn-secondary">Заявки на тури</Link>
             <Link to="/account/tours" className="btn-secondary">Кабінет організатора турів</Link>
             <Link to="/account/settings" className="btn-secondary">Налаштування профілю</Link>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-divider pt-4 text-sm">
+            <Link to="/tours" className="btn-primary text-sm">Оберіть тур</Link>
+            <Link to="/account/tours/new" className="btn-secondary text-sm">Створіть перший тур</Link>
           </div>
         </div>
 

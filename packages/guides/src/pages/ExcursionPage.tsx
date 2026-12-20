@@ -130,7 +130,7 @@ function ExcursionBookingPanel({
         {favButton}
         <div className="border-t border-stone-100 pt-3 excursion-parus-text">
           <p className="font-medium text-stone-800">Як це працює</p>
-          <p className="mt-1">Напишіть гіду в чаті на платформі або звʼяжіться напряму. Оплата екскурсії поки поза Gaido.</p>
+          <p className="mt-1">Напишіть гіду в чаті на платформі або звʼяжіться напряму. Оплата екскурсії поза Gaido.</p>
         </div>
       </div>
     </>

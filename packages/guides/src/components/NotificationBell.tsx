@@ -1,17 +1,42 @@
 import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { BellIcon as BellOutline } from '@heroicons/react/24/outline'
 import { BellIcon as BellSolid } from '@heroicons/react/24/solid'
+import { forumsApi } from '@gaido/api-client/api/forums'
 import { useNotifications } from '@gaido/api-client/hooks/useNotifications'
-import { useHasRole } from '@gaido/api-client/hooks/useAuth'
+import { useHasRole, useMe } from '@gaido/api-client/hooks/useAuth'
 import { cn } from '@gaido/ui-primitives/cn'
 
-const INQUIRY_TYPES = new Set(['INQUIRY_NEW', 'INQUIRY_MESSAGE', 'INQUIRY_HELP', 'INQUIRY_UPDATE'])
+const INQUIRY_TYPES = new Set([
+  'INQUIRY_NEW',
+  'INQUIRY_MESSAGE',
+  'INQUIRY_HELP',
+  'INQUIRY_UPDATE',
+  'TOUR_INQUIRY_NEW',
+  'TOUR_INQUIRY_MESSAGE',
+  'TOUR_INQUIRY_UPDATE',
+])
 
 export default function NotificationBell({ solidHeader }: { solidHeader: boolean }) {
+  const { data: me } = useMe()
   const { data = [] } = useNotifications()
   const isGuide = useHasRole('ROLE_GUIDE')
-  const unread = data.filter((n) => !n.read_at && INQUIRY_TYPES.has(n.type)).length
-  const href = isGuide ? '/account/guide/inquiries' : '/account/inquiries'
+  const { data: forumUnread } = useQuery({
+    queryKey: ['forum-unread-summary'],
+    queryFn: forumsApi.unreadSummary,
+    enabled: !!me,
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+  })
+  const inquiryUnread = data.filter((n) => !n.read_at && INQUIRY_TYPES.has(n.type)).length
+  const forumUnreadCount = forumUnread?.unread_topics ?? 0
+  const unread = inquiryUnread + forumUnreadCount
+  const href =
+    inquiryUnread === 0 && forumUnreadCount > 0
+      ? '/forums'
+      : isGuide
+        ? '/account/guide/inquiries'
+        : '/account/inquiries'
 
   return (
     <Link

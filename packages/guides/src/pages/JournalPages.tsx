@@ -3,6 +3,7 @@ import { Seo } from '../lib/seo'
 import { Link, useParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { articlesApi, resolveMediaUrl } from '@gaido/api-client/api/client'
+import { infoApi } from '@gaido/api-client/api/info'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ArticleAuthorByline from '../components/ArticleAuthorByline'
 import JournalArticleCard, { formatArticleDate } from '../components/JournalArticleCard'
@@ -140,6 +141,14 @@ export function JournalArticlePage() {
     staleTime: 5 * 60 * 1000,
   })
 
+  const { data: linkedCitiesData } = useQuery({
+    queryKey: ['article-cities', slug],
+    queryFn: () => infoApi.articleCities(slug),
+    enabled: !!article && !!slug,
+    staleTime: 5 * 60 * 1000,
+  })
+  const linkedCities = linkedCitiesData?.items ?? []
+
   const prepared = useMemo(() => {
     if (!article) return null
     const bodyHtml = enhanceArticleImages(sanitizeHtml(article.body_html), article.title)
@@ -251,6 +260,21 @@ export function JournalArticlePage() {
             className="article-body"
             dangerouslySetInnerHTML={{ __html: prepared.bodyHtml }}
           />
+
+          {linkedCities.length > 0 && (
+            <div className="mt-6 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-sand-50/70 p-4 text-sm">
+              <span className="font-medium text-ink">Міста у статті:</span>
+              {linkedCities.map((c) => (
+                <Link
+                  key={c.id}
+                  to={`/city/${c.slug}`}
+                  className="rounded-full border border-teal/30 bg-white px-3 py-1 text-teal transition hover:bg-teal hover:text-white"
+                >
+                  Екскурсії у {c.name} →
+                </Link>
+              ))}
+            </div>
+          )}
 
           {author?.display_name && (
             <aside className="article-author-card" aria-label="Про автора">

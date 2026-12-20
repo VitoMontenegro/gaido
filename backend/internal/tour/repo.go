@@ -1248,9 +1248,9 @@ func (r *Repo) SeatLog(ctx context.Context, departureID int64) ([]SeatLogEntry, 
 // ================================= Заявки =================================
 
 const inquirySelect = `SELECT i.id, i.tour_id, i.departure_id, i.organizer_id, i.tourist_user_id, i.status, i.party_size,
-		i.seats_reserved, i.phone, i.notes, i.cancel_reason, i.cancelled_by, i.first_reply_at, i.closed_at, i.created_at, i.updated_at,
-		t.title, t.slug, t.status, d.start_date, d.end_date, d.seats_available, o.name, o.user_id,
-		TRIM(BOTH FROM COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')),
+		i.seats_reserved, i.phone, i.telegram, i.notes, i.cancel_reason, i.cancelled_by, i.first_reply_at, i.closed_at, i.created_at, i.updated_at,
+		t.title, t.slug, t.status, t.price, t.currency, d.start_date, d.end_date, d.seats_available, o.name, o.user_id,
+		TRIM(BOTH FROM COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), u.email,
 		(SELECT COUNT(*) FROM tour_inquiry_messages m WHERE m.inquiry_id = i.id AND m.kind = 'text'
 			AND m.id > COALESCE(rd.last_read_message_id, 0) AND COALESCE(m.author_user_id, 0) <> $1),
 		lm.created_at, COALESCE(lm.body, '')
@@ -1268,9 +1268,9 @@ func scanInquiry(row pgx.Row) (*Inquiry, error) {
 	var in Inquiry
 	var start, end time.Time
 	err := row.Scan(&in.ID, &in.TourID, &in.DepartureID, &in.OrganizerID, &in.TouristUserID, &in.Status, &in.PartySize,
-		&in.SeatsReserved, &in.Phone, &in.Notes, &in.CancelReason, &in.CancelledBy, &in.FirstReplyAt, &in.ClosedAt, &in.CreatedAt, &in.UpdatedAt,
-		&in.TourTitle, &in.TourSlug, &in.TourStatus, &start, &end, &in.SeatsAvailable, &in.OrganizerName, &in.OrganizerUserID,
-		&in.TouristName, &in.Unread, &in.LastMessageAt, &in.LastPreview)
+		&in.SeatsReserved, &in.Phone, &in.Telegram, &in.Notes, &in.CancelReason, &in.CancelledBy, &in.FirstReplyAt, &in.ClosedAt, &in.CreatedAt, &in.UpdatedAt,
+		&in.TourTitle, &in.TourSlug, &in.TourStatus, &in.TourPrice, &in.TourCurrency, &start, &end, &in.SeatsAvailable, &in.OrganizerName, &in.OrganizerUserID,
+		&in.TouristName, &in.TouristEmail, &in.Unread, &in.LastMessageAt, &in.LastPreview)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -1346,9 +1346,9 @@ func (r *Repo) CountInquiryBuckets(ctx context.Context, organizerID int64) (map[
 
 func (r *Repo) CreateInquiry(ctx context.Context, in *Inquiry) error {
 	return r.pool.QueryRow(ctx, `
-		INSERT INTO tour_inquiries (tour_id, departure_id, organizer_id, tourist_user_id, status, party_size, phone, notes)
-		VALUES ($1,$2,$3,$4,'new',$5,$6,$7) RETURNING id, created_at, updated_at`,
-		in.TourID, in.DepartureID, in.OrganizerID, in.TouristUserID, in.PartySize, in.Phone, in.Notes,
+		INSERT INTO tour_inquiries (tour_id, departure_id, organizer_id, tourist_user_id, status, party_size, phone, telegram, notes)
+		VALUES ($1,$2,$3,$4,'new',$5,$6,$7,$8) RETURNING id, created_at, updated_at`,
+		in.TourID, in.DepartureID, in.OrganizerID, in.TouristUserID, in.PartySize, in.Phone, in.Telegram, in.Notes,
 	).Scan(&in.ID, &in.CreatedAt, &in.UpdatedAt)
 }
 

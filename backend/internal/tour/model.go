@@ -107,6 +107,7 @@ type Content struct {
 	Meals           string         `json:"meals"`
 	PriceIncludes   []string       `json:"price_includes"`
 	PriceExcludes   []string       `json:"price_excludes"`
+	NotIncluded     []string       `json:"not_included"`
 	PriceNotes      string         `json:"price_notes"`
 	Transfer        string         `json:"transfer"`
 	Documents       string         `json:"documents"`
@@ -286,6 +287,7 @@ type Inquiry struct {
 	PartySize       int        `json:"party_size"`
 	SeatsReserved   int        `json:"seats_reserved"`
 	Phone           string     `json:"phone"`
+	Telegram        string     `json:"telegram"`
 	Notes           string     `json:"notes"`
 	CancelReason    string     `json:"cancel_reason,omitempty"`
 	CancelledBy     string     `json:"cancelled_by,omitempty"`
@@ -296,6 +298,8 @@ type Inquiry struct {
 	TourTitle       string     `json:"tour_title"`
 	TourSlug        string     `json:"tour_slug"`
 	TourStatus      string     `json:"tour_status"`
+	TourPrice       float64    `json:"tour_price"`
+	TourCurrency    string     `json:"tour_currency"`
 	StartDate       Date       `json:"start_date"`
 	EndDate         Date       `json:"end_date"`
 	SeatsAvailable  int        `json:"seats_available"`

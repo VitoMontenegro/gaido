@@ -1,6 +1,7 @@
 import { track } from '../lib/analytics'
 import { useSaveNotification } from '@gaido/ui-primitives/SaveNotification'
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { lazyRichTextEditor } from '@gaido/ui-primitives/lazyRichTextEditor'
 import { normalizeItems } from '../lib/bookingTerms'
 import { resolveMapEmbed } from '../lib/mapEmbed'
@@ -559,6 +560,31 @@ export default function ExcursionForm({ initial, submitLabel, successMessage = '
               <DurationPartInput label="Годин" name="duration_hours" value={durationHours} onChange={setDurationHours} max={23} />
               <DurationPartInput label="Хвилин" name="duration_minutes" value={durationMinutes} onChange={setDurationMinutes} max={59} />
             </div>
+            {(durationDays >= 2 || durationPartsToMinutes({ days: durationDays, hours: durationHours, minutes: durationMinutes }) > 24 * 60) && (
+              <div className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="alert">
+                <p className="font-semibold">Це не екскурсія, а тур</p>
+                <p className="mt-1">
+                  Ваша пропозиція буде переміщена до розділу «Тури». Публікація платна та підтверджується адміністратором після оплати.
+                  Адміністратор звʼяжеться з вами для уточнення оплати.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link to="/account/tours/new" className="btn-primary text-sm">
+                    Зберегти як тур
+                  </Link>
+                  <button
+                    type="button"
+                    className="btn-secondary text-sm"
+                    onClick={() => {
+                      setDurationDays(0)
+                      setDurationHours(Math.min(12, durationHours || 3))
+                      setDurationMinutes(0)
+                    }}
+                  >
+                    Змінити тривалість
+                  </button>
+                </div>
+              </div>
+            )}
           </Field>
           <Field label="Спосіб пересування">
             <select name="transport_mode" className="input w-full" value={transportMode} onChange={(e) => setTransportMode(e.target.value)}>

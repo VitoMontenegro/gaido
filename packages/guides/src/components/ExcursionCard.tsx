@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
+import { resolveMediaUrl } from '@gaido/api-client/api/http'
 import ExcursionCover from './ExcursionCover'
 import FavoriteButton from './FavoriteButton'
 import type { ExcursionItem } from './excursionUi'
@@ -28,6 +29,29 @@ function LocationPin({ className }: { className?: string }) {
     <svg viewBox="0 0 16 16" className={cn('h-3.5 w-3.5 shrink-0', className)} aria-hidden fill="currentColor">
       <path d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5c0 2.7 3.3 6.8 4.1 7.7a.5.5 0 0 0 .8 0c.8-.9 4.1-5 4.1-7.7A4.5 4.5 0 0 0 8 1.5Zm0 6.2a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Z" />
     </svg>
+  )
+}
+
+function AuthorAvatarBadge({ name, avatarUrl }: { name?: string; avatarUrl?: string }) {
+  if (!name && !avatarUrl) return null
+  const src = avatarUrl ? resolveMediaUrl(avatarUrl) : ''
+  const initials = (name || 'Г')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('') || 'Г'
+  return (
+    <span
+      className="pointer-events-none absolute right-2 bottom-2 z-10 flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-teal text-[11px] font-semibold text-white shadow-md sm:h-9 sm:w-9"
+      title={name}
+    >
+      {src ? (
+        <img src={src} alt={name || 'Гід'} loading="lazy" className="h-full w-full object-cover" />
+      ) : (
+        <span aria-hidden>{initials}</span>
+      )}
+    </span>
   )
 }
 
@@ -74,16 +98,19 @@ export default function ExcursionCard({ e, compact, priority }: { e: ExcursionIt
         id={e.id}
         className="group flex h-full flex-col overflow-hidden rounded-2xl bg-surface transition hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]"
       >
-        <ExcursionCover
-          cover={e.cover_image_url}
-          title={e.title}
-          className="aspect-4/3"
-          typeLabel={excursionTypeLabel(e.type)}
-          metaLine={formatDuration(e.duration_minutes ?? 180)}
-          ratingAvg={e.rating_avg}
-          ratingCount={e.rating_count}
-          priority={priority}
-        />
+        <div className="relative">
+          <ExcursionCover
+            cover={e.cover_image_url}
+            title={e.title}
+            className="aspect-4/3"
+            typeLabel={excursionTypeLabel(e.type)}
+            metaLine={formatDuration(e.duration_minutes ?? 180)}
+            ratingAvg={e.rating_avg}
+            ratingCount={e.rating_count}
+            priority={priority}
+          />
+          <AuthorAvatarBadge name={e.guide_name} avatarUrl={e.guide_avatar_url} />
+        </div>
         <div className="flex flex-1 flex-col p-2.5 md:p-3">
           {location ? (
             <p className="flex min-w-0 items-center gap-1 text-xs text-muted-light">
@@ -112,16 +139,19 @@ export default function ExcursionCard({ e, compact, priority }: { e: ExcursionIt
       id={e.id}
       className="group card flex h-full flex-col overflow-hidden p-0 transition hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)]"
     >
-      <ExcursionCover
-        cover={e.cover_image_url}
-        title={e.title}
-        className="aspect-16/10"
-        typeLabel={excursionTypeLabel(e.type)}
-        metaLine={excursionCoverMetaLine(e.duration_minutes, e.transport_mode)}
-        ratingAvg={e.rating_avg}
-        ratingCount={e.rating_count}
-        priority={priority}
-      />
+      <div className="relative">
+        <ExcursionCover
+          cover={e.cover_image_url}
+          title={e.title}
+          className="aspect-16/10"
+          typeLabel={excursionTypeLabel(e.type)}
+          metaLine={excursionCoverMetaLine(e.duration_minutes, e.transport_mode)}
+          ratingAvg={e.rating_avg}
+          ratingCount={e.rating_count}
+          priority={priority}
+        />
+        <AuthorAvatarBadge name={e.guide_name} avatarUrl={e.guide_avatar_url} />
+      </div>
       <div className="flex flex-1 flex-col px-3 pb-4 pt-3">
         {location && (
           <p className="flex min-w-0 items-center gap-1 text-sm text-muted-light">

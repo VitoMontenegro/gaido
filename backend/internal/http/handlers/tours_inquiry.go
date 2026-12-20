@@ -24,6 +24,7 @@ type createTourInquiryReq struct {
 	DepartureID int64  `json:"departure_id"`
 	PartySize   int    `json:"party_size"`
 	Phone       string `json:"phone"`
+	Telegram    string `json:"telegram"`
 	Notes       string `json:"notes"`
 }
 
@@ -76,6 +77,12 @@ func (h *Handlers) CreateTourInquiry(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.New("NOT_ENOUGH_SEATS", "На цей заїзд залишилося місць: "+strconv.Itoa(d.SeatsAvailable), 409))
 		return
 	}
+	phone := clip(sanitize.Text(req.Phone), 64)
+	telegram := clip(sanitize.Text(req.Telegram), 100)
+	if phone == "" && telegram == "" {
+		response.Error(w, r, apperrors.New("VALIDATION_ERROR", "Вкажіть телефон або Telegram для звʼязку", 400))
+		return
+	}
 	notes := strings.TrimSpace(sanitize.Text(req.Notes))
 	if utf8.RuneCountInString(notes) > 2000 {
 		response.Error(w, r, apperrors.New("VALIDATION_ERROR", "Побажання — максимум 2000 символів", 400))
@@ -87,7 +94,7 @@ func (h *Handlers) CreateTourInquiry(w http.ResponseWriter, r *http.Request) {
 	}
 	in := &tour.Inquiry{
 		TourID: t.ID, DepartureID: d.ID, OrganizerID: t.OrganizerID, TouristUserID: uid,
-		PartySize: req.PartySize, Phone: clip(sanitize.Text(req.Phone), 64), Notes: notes,
+		PartySize: req.PartySize, Phone: phone, Telegram: telegram, Notes: notes,
 	}
 	if err := h.Tours.CreateInquiry(r.Context(), in); err != nil {
 		h.tourErr(w, r, "create tour inquiry", err)
@@ -109,6 +116,7 @@ func (h *Handlers) CreateTourInquiry(w http.ResponseWriter, r *http.Request) {
 	payload, _ := json.Marshal(map[string]any{"tour_inquiry_id": in.ID, "tour_id": t.ID, "tour_title": t.Title})
 	_ = h.CreateNotification(r.Context(), t.OrganizerUserID, "TOUR_INQUIRY_NEW", string(payload))
 	out, _ := h.Tours.GetInquiry(r.Context(), in.ID, uid)
+	h.emailTourInquiryCreated(out)
 	response.JSON(w, r, 201, out)
 }
 
@@ -271,6 +279,9 @@ func (h *Handlers) PatchTourInquiry(w http.ResponseWriter, r *http.Request) {
 				Body: tourInquiryStatusText(next, reason)})
 			payload, _ := json.Marshal(map[string]any{"tour_inquiry_id": in.ID, "status": next, "tour_title": in.TourTitle})
 			h.notifyTourInquiryPeers(r, in, role, "TOUR_INQUIRY_UPDATE", string(payload))
+			if next == tour.InquiryBooked {
+				h.emailTourInquiryConfirmed(in)
+			}
 		}
 	}
 	out, _ := h.Tours.GetInquiry(r.Context(), in.ID, uid)

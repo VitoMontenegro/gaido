@@ -577,6 +577,47 @@ func (r *ExcursionRepo) ListPublicEnriched(ctx context.Context, cityID *int64, c
 	return out, rows.Err()
 }
 
+func (r *ExcursionRepo) CountPublicEnriched(ctx context.Context, cityID *int64, countrySlug, q string, date *time.Time) (int, error) {
+	sql := `SELECT COUNT(*)
+		FROM excursions e
+		JOIN guide_profiles g ON g.id=e.guide_id
+		` + excursionCityJoins + `
+		WHERE e.status=$1 AND g.status=$2`
+	args := []any{domain.ExcursionPublished, domain.GuideStatusActive}
+	n := 3
+	if cityID != nil {
+		sql += fmt.Sprintf(` AND e.city_id=$%d`, n)
+		args = append(args, *cityID)
+		n++
+	}
+	if slug := strings.TrimSpace(countrySlug); slug != "" {
+		sql += fmt.Sprintf(` AND co.slug=$%d`, n)
+		args = append(args, slug)
+		n++
+	}
+	if strings.TrimSpace(q) != "" {
+		sql, args, n = appendExcursionTextSearch(sql, args, n, q, true)
+	}
+	if date != nil {
+		dayStart := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC)
+		dayEnd := dayStart.Add(24 * time.Hour)
+		sql += fmt.Sprintf(` AND (
+			(e.type='GROUP' AND EXISTS (
+				SELECT 1 FROM excursion_dates ed
+				WHERE ed.excursion_id=e.id AND ed.starts_at >= $%d AND ed.starts_at < $%d AND ed.ends_at > NOW()
+			))
+			OR (e.type='INDIVIDUAL' AND EXISTS (
+				SELECT 1 FROM guide_availability_slots gas
+				WHERE gas.guide_id=e.guide_id AND gas.starts_at >= $%d AND gas.starts_at < $%d AND gas.ends_at > NOW()
+			))
+		)`, n, n+1, n, n+1)
+		args = append(args, dayStart, dayEnd)
+	}
+	var total int
+	err := r.db.Pool.QueryRow(ctx, sql, args...).Scan(&total)
+	return total, err
+}
+
 func (r *ExcursionRepo) ListPublicEnrichedNewest(ctx context.Context, limit int) ([]domain.ExcursionView, error) {
 	sql := `SELECT ` + excursionSelectColsAliased + `,
 			` + excursionCityCols + `,

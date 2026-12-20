@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { forumsApi, type Forum, type ForumAuthor, type ForumTopicResponse } from '@gaido/api-client/api/forums'
@@ -164,9 +164,14 @@ function ForumRow({ forum }: { forum: Forum }) {
         <div className="flex gap-3">
           <ForumIcon />
           <div className="min-w-0">
-            <Link to={`/forums/${forum.slug}`} className="forum-link inline-flex items-center gap-1.5">
+            <Link to={`/forums/${forum.slug}`} className="forum-link inline-flex flex-wrap items-center gap-1.5">
               {!forum.can_read && <LockIcon />}
-              {forum.title}
+              <span className={(forum.unread_count ?? 0) > 0 ? 'font-bold text-ink' : undefined}>{forum.title}</span>
+              {(forum.unread_count ?? 0) > 0 && (
+                <span className="rounded-full bg-teal px-2 py-0.5 text-[11px] font-semibold text-white">
+                  {forum.unread_count} нових
+                </span>
+              )}
             </Link>
             {forum.description && <p className="mt-0.5 text-xs text-muted md:text-sm">{forum.description}</p>}
             <p className="mt-2 text-xs text-muted sm:hidden">
@@ -204,14 +209,25 @@ function ForumRow({ forum }: { forum: Forum }) {
 }
 
 export function ForumIndexPage() {
+  const { data: me } = useMe()
+  const qc = useQueryClient()
   const { data, isLoading } = useQuery({
     queryKey: ['forums'],
     queryFn: forumsApi.list,
+  })
+  const markAll = useMutation({
+    mutationFn: () => forumsApi.markAllRead(0),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['forums'] })
+      void qc.invalidateQueries({ queryKey: ['forum'] })
+      void qc.invalidateQueries({ queryKey: ['forum-unread-summary'] })
+    },
   })
   const items = data?.items ?? []
   const publicForums = items.filter((f) => f.audience === 'public')
   const topicCount = publicForums.reduce((sum, f) => sum + f.topic_count, 0)
   const postCount = publicForums.reduce((sum, f) => sum + f.post_count, 0)
+  const anyUnread = items.some((f) => (f.unread_count ?? 0) > 0)
 
   return (
     <>
@@ -222,6 +238,13 @@ export function ForumIndexPage() {
         title={SEO_FORUMS_HEADING}
         description={SEO_FORUMS_DESCRIPTION}
         stats={isLoading ? undefined : `${postCount} повідомлень у ${topicCount} темах`}
+        actions={
+          me && anyUnread ? (
+            <button type="button" className="btn-secondary text-sm" disabled={markAll.isPending} onClick={() => markAll.mutate()}>
+              Позначити все як прочитане
+            </button>
+          ) : undefined
+        }
       />
       <section className="container-site py-6 md:py-8">
         {isLoading ? <p className="text-muted">Завантаження...</p> : <ForumSection title="Для всіх" forums={publicForums} />}
@@ -298,11 +321,36 @@ export function ForumBoardPage() {
 
   const forum = query.data?.forum
   const topics = query.data?.items ?? []
-  const newTopic = forum?.can_write ? (
-    <button type="button" className="btn-accent" onClick={() => setOpenForm((v) => !v)}>
-      {openForm ? 'Скасувати' : 'Нова тема'}
-    </button>
-  ) : undefined
+  const markForumRead = useMutation({
+    mutationFn: () => forumsApi.markAllRead(forum?.id ?? 0),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['forums'] })
+      void qc.invalidateQueries({ queryKey: ['forum', slug] })
+      void qc.invalidateQueries({ queryKey: ['forum-unread-summary'] })
+    },
+  })
+  const anyUnread = topics.some((t) => (t.unread_count ?? 0) > 0)
+  const boardActions = (
+    <div className="flex flex-wrap items-center gap-2">
+      {me && anyUnread && (
+        <button
+          type="button"
+          className="btn-secondary text-sm"
+          disabled={markForumRead.isPending}
+          onClick={() => markForumRead.mutate()}
+        >
+          Позначити все як прочитане
+        </button>
+      )}
+      {forum?.can_write ? (
+        <button type="button" className="btn-accent" onClick={() => setOpenForm((v) => !v)}>
+          {openForm ? 'Скасувати' : 'Нова тема'}
+        </button>
+      ) : (
+        <LoginHint text="Щоб створити тему," />
+      )}
+    </div>
+  )
 
   return (
     <>
@@ -317,7 +365,7 @@ export function ForumBoardPage() {
         title={query.isLoading ? 'Завантаження...' : forum?.title || 'Форум'}
         description={forum?.description}
         stats={forum ? `${forum.post_count} повідомлень у ${forum.topic_count} темах` : undefined}
-        actions={newTopic ?? <LoginHint text="Щоб створити тему," />}
+        actions={boardActions}
       />
       {openForm && forum?.can_write && (
         <section className="container-site pt-6">
@@ -376,8 +424,21 @@ export function ForumBoardPage() {
                       <div className="flex gap-3">
                         <TopicIcon />
                         <div className="min-w-0">
-                          <Link to={`/forums/${slug}/${topic.id}`} className="forum-link">
-                            {topic.title}
+                          <Link
+                            to={`/forums/${slug}/${topic.id}`}
+                            className={`forum-link inline-flex flex-wrap items-center gap-1.5 ${
+                              (topic.unread_count ?? 0) > 0 ? 'font-bold text-ink' : 'font-normal'
+                            }`}
+                          >
+                            {(topic.unread_count ?? 0) > 0 && (
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-teal" aria-hidden />
+                            )}
+                            <span>{topic.title}</span>
+                            {(topic.unread_count ?? 0) > 0 && (
+                              <span className="rounded-full bg-teal/15 px-2 py-0.5 text-[11px] font-semibold text-teal-dark">
+                                {topic.unread_count} нових
+                              </span>
+                            )}
                           </Link>
                           <p className="mt-1 text-xs text-muted sm:hidden">
                             {topic.author?.display_name || '—'} · {Math.max(topic.post_count - 1, 0)} відп.
@@ -465,6 +526,66 @@ export function ForumTopicPage() {
   const forum = query.data?.forum
   const topic = query.data?.topic
   const posts = query.data?.items ?? []
+  const lastPostId = posts[posts.length - 1]?.id ?? 0
+  const [firstUnreadId, setFirstUnreadId] = useState<number>(0)
+  const [markedUnreadManually, setMarkedUnreadManually] = useState(false)
+  const scrolledRef = useRef(false)
+  const bottomSentinelRef = useRef<HTMLDivElement>(null)
+  const lastMarkedRef = useRef(0)
+
+  useEffect(() => {
+    if (topic?.first_unread_post_id && firstUnreadId === 0) {
+      setFirstUnreadId(topic.first_unread_post_id)
+    }
+  }, [topic?.first_unread_post_id, firstUnreadId])
+
+  useEffect(() => {
+    if (!firstUnreadId || scrolledRef.current) return
+    const el = document.getElementById(`post-${firstUnreadId}`)
+    if (el) {
+      scrolledRef.current = true
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [firstUnreadId, posts.length])
+
+  useEffect(() => {
+    if (!me || !lastPostId || markedUnreadManually || lastMarkedRef.current >= lastPostId) return
+    const el = bottomSentinelRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      lastMarkedRef.current = lastPostId
+      void forumsApi.markTopicRead(topicId, lastPostId).then(() => {
+        void qc.invalidateQueries({ queryKey: ['forums'] })
+        void qc.invalidateQueries({ queryKey: ['forum', slug] })
+        void qc.invalidateQueries({ queryKey: ['forum-unread-summary'] })
+      })
+      return
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return
+        if (lastMarkedRef.current >= lastPostId) return
+        lastMarkedRef.current = lastPostId
+        void forumsApi.markTopicRead(topicId, lastPostId).then(() => {
+          void qc.invalidateQueries({ queryKey: ['forums'] })
+          void qc.invalidateQueries({ queryKey: ['forum', slug] })
+          void qc.invalidateQueries({ queryKey: ['forum-unread-summary'] })
+        })
+      },
+      { threshold: 0.1 },
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [me, lastPostId, markedUnreadManually, topicId, slug, qc])
+
+  const markUnread = useMutation({
+    mutationFn: () => forumsApi.markTopicUnread(topicId),
+    onSuccess: () => {
+      setMarkedUnreadManually(true)
+      void qc.invalidateQueries({ queryKey: ['forums'] })
+      void qc.invalidateQueries({ queryKey: ['forum', slug] })
+      void qc.invalidateQueries({ queryKey: ['forum-unread-summary'] })
+    },
+  })
 
   return (
     <>
@@ -485,32 +606,54 @@ export function ForumTopicPage() {
         eyebrow={forum?.title}
         title={query.isLoading ? 'Завантаження...' : topic?.title || 'Тема'}
         stats={topic ? `${posts.length} повідомлень` : undefined}
+        actions={
+          me && topic ? (
+            <button
+              type="button"
+              className="btn-secondary text-sm"
+              disabled={markUnread.isPending || markedUnreadManually}
+              onClick={() => markUnread.mutate()}
+            >
+              {markedUnreadManually ? 'Позначено як непрочитану' : 'Позначити тему як непрочитану'}
+            </button>
+          ) : undefined
+        }
       />
       <section className="container-site space-y-3 py-6 md:py-8">
         {posts.map((post, index) => (
-          <article key={post.id} className="forum-post" id={`post-${post.id}`}>
-            <aside className="forum-post__aside">
-              <GuideAvatar
-                avatar={post.author?.avatar_url}
-                name={post.author?.display_name}
-                className="h-12 w-12 rounded-full md:h-16 md:w-16 md:rounded-xl"
-              />
-              <div className="min-w-0">
-                <AuthorName author={post.author} />
-                {post.author?.guide_slug && <p className="mt-0.5 text-xs text-muted">Гід</p>}
+          <div key={post.id} className="space-y-3">
+            {firstUnreadId === post.id && (
+              <div className="flex items-center gap-3 py-1 text-xs font-semibold uppercase tracking-wide text-teal" role="separator">
+                <span className="h-px flex-1 bg-teal/40" />
+                <span>Нові повідомлення</span>
+                <span className="h-px flex-1 bg-teal/40" />
               </div>
-            </aside>
-            <div className="forum-post__body">
-              <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-divider pb-2 text-xs text-muted">
-                <time dateTime={post.created_at}>{formatForumDate(post.created_at)}</time>
-                <a href={`#post-${post.id}`} className="tabular-nums hover:text-ink">
-                  #{index + 1}
-                </a>
+            )}
+            <article className="forum-post" id={`post-${post.id}`}>
+              <aside className="forum-post__aside">
+                <GuideAvatar
+                  avatar={post.author?.avatar_url}
+                  name={post.author?.display_name}
+                  className="h-12 w-12 rounded-full md:h-16 md:w-16 md:rounded-xl"
+                />
+                <div className="min-w-0">
+                  <AuthorName author={post.author} />
+                  {post.author?.guide_slug && <p className="mt-0.5 text-xs text-muted">Гід</p>}
+                </div>
+              </aside>
+              <div className="forum-post__body">
+                <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-divider pb-2 text-xs text-muted">
+                  <time dateTime={post.created_at}>{formatForumDate(post.created_at)}</time>
+                  <a href={`#post-${post.id}`} className="tabular-nums hover:text-ink">
+                    #{index + 1}
+                  </a>
+                </div>
+                <p className="whitespace-pre-wrap break-words text-base leading-relaxed text-ink">{post.body}</p>
               </div>
-              <p className="whitespace-pre-wrap break-words text-base leading-relaxed text-ink">{post.body}</p>
-            </div>
-          </article>
+            </article>
+          </div>
         ))}
+        <div ref={bottomSentinelRef} className="h-1" aria-hidden />
         {forum?.can_write ? (
           <form
             className="forum-wrap space-y-3 p-4 md:p-5"

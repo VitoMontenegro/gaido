@@ -92,7 +92,15 @@ export const OWNER_STATE_LABELS: Record<TourOwnerState, string> = {
   pending: 'На погодженні',
   rejected: 'Відхилено — чернетка',
   no_dates: 'Немає майбутніх дат — приховано',
-  published: 'Опубліковано',
+  published: 'У каталозі',
+}
+
+export const OWNER_STATE_HINTS: Record<TourOwnerState, string> = {
+  draft: 'Тур бачите лише ви. Заповніть обовʼязкові поля, додайте дату заїзду та надішліть на модерацію.',
+  pending: 'Тур перевіряє адміністрація. Очікуйте, з вами звʼяжуться щодо оплати та публікації.',
+  rejected: 'Потрібні правки — перегляньте коментар адміністратора та надішліть повторно.',
+  no_dates: 'Тур погоджено, але всі дати заїздів минули. Додайте нову дату, щоб повернути його в каталог.',
+  published: 'Тур опубліковано та доступно для заявок у каталозі.',
 }
 
 export const DEPARTURE_STATUS_LABELS: Record<string, string> = {
@@ -106,9 +114,27 @@ export const TOUR_INQUIRY_STATUS_LABELS: Record<TourInquiryStatus, string> = {
   new: 'Нова',
   discussing: 'В роботі',
   pending: 'Очікує підтвердження',
-  booked: 'Підтверджено',
-  done: 'Завершено',
-  cancelled: 'Скасовано',
+  booked: 'Підтверджена',
+  done: 'Завершена',
+  cancelled: 'Скасована',
+}
+
+export const TOUR_INQUIRY_STATUS_HINTS: Record<TourInquiryStatus, string> = {
+  new: 'Заявку надіслано організатору. Очікуйте відповіді в чаті — зазвичай протягом 24 годин.',
+  discussing: 'Організатор узяв заявку в роботу та уточнює деталі поїздки.',
+  pending: 'Організатор очікує від вас підтвердження участі або передоплати.',
+  booked: 'Участь підтверджено, місця на заїзд зарезервовано за вами.',
+  done: 'Поїздку завершено.',
+  cancelled: 'Заявку скасовано, місця повернуто у вільний доступ.',
+}
+
+export const TOUR_INQUIRY_STATUS_TONE: Record<TourInquiryStatus, string> = {
+  new: 'bg-sky-50 text-sky-800 border border-sky-200',
+  discussing: 'bg-amber-50 text-amber-900 border border-amber-200',
+  pending: 'bg-orange-50 text-orange-900 border border-orange-200',
+  booked: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  done: 'bg-stone-100 text-stone-700 border border-stone-200',
+  cancelled: 'bg-red-50 text-red-700 border border-red-200',
 }
 
 export const SEAT_REASON_LABELS: Record<string, string> = {

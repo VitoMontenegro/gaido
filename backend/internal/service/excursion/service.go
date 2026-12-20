@@ -53,6 +53,9 @@ func (s *Service) PrepareNew(guideID int64, e *domain.Excursion) error {
 	if e.DurationMinutes <= 0 {
 		e.DurationMinutes = 180
 	}
+	if e.DurationMinutes > 24*60 {
+		return apperrors.New("EXCURSION_TOO_LONG", "Екскурсія не може тривати понад 24 години. Багатоденні поїздки створюйте у розділі «Тури».", 422)
+	}
 	if e.TransportMode == "" {
 		e.TransportMode = "WALKING"
 	}
@@ -114,6 +117,9 @@ func (s *Service) Update(ctx context.Context, guideID, id int64, patch *domain.E
 	}
 	if err := validatePrice(patch.PriceFrom); err != nil {
 		return nil, err
+	}
+	if patch.DurationMinutes > 24*60 {
+		return nil, apperrors.New("EXCURSION_TOO_LONG", "Екскурсія не може тривати понад 24 години. Багатоденні поїздки створюйте у розділі «Тури».", 422)
 	}
 	usesNewDescription := patch.DescriptionHTML != nil
 	if patch.DescriptionHTML == nil {

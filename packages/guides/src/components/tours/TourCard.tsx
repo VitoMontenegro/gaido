@@ -29,10 +29,13 @@ export default function TourCard({ t, priority }: { t: TourCardData; priority?: 
         priority={priority}
       />
       <div className="flex flex-1 flex-col p-2.5 md:p-3">
-        {where && <p className="line-clamp-1 text-xs text-muted-light">{where}</p>}
-        <h3 className="mt-1.5 line-clamp-2 text-[14px] font-semibold leading-[110%] text-ink group-hover:text-teal sm:text-[18px]">
+        {(t.country_name || where) && (
+          <p className="line-clamp-1 text-xs font-medium text-teal">{where || t.country_name}</p>
+        )}
+        <h3 className="mt-1 line-clamp-2 text-[14px] font-semibold leading-[110%] text-ink group-hover:text-teal sm:text-[18px]">
           {t.title}
         </h3>
+        {t.organizer_name && <p className="mt-1 line-clamp-1 text-[11px] text-muted-light">Організатор: {t.organizer_name}</p>}
         {route && <p className="mt-1 line-clamp-1 text-xs text-stone-600">{route}</p>}
         {t.summary && <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-muted">{t.summary}</p>}
         {t.categories.length > 0 && (
@@ -42,9 +45,11 @@ export default function TourCard({ t, priority }: { t: TourCardData; priority?: 
         )}
         <div className="mt-auto flex items-end justify-between gap-2 pt-2.5">
           <div>
-            <p className="text-sm font-semibold text-ink">{tourPrice(t.price, t.currency)}</p>
+            <p className="text-sm font-semibold text-ink">
+              {tourPrice(t.price, t.currency)} <span className="text-xs font-normal text-muted">за особу</span>
+            </p>
             <p className="mt-0.5 text-[11px] leading-tight text-muted-light">
-              за особу · група до {t.max_participants}
+              група до {t.max_participants}
               {t.upcoming_count > 1 ? ` · ${departuresCount(t.upcoming_count)}` : ''}
             </p>
           </div>

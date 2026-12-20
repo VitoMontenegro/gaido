@@ -51,6 +51,7 @@ function useDebounced<T>(value: T, ms = 300) {
 export default function ToursCatalogPage() {
   const { categorySlug = '' } = useParams()
   const [params, setParams] = useSearchParams()
+  const [filtersOpen, setFiltersOpen] = useState(false)
 
   const q = params.get('q') ?? ''
   const [qInput, setQInput] = useState(q)
@@ -175,7 +176,7 @@ export default function ToursCatalogPage() {
                 <li key={c.slug} className="shrink-0">
                   <Link to={`/tours/${c.slug}`} className={tile(c.slug === categorySlug)} aria-current={c.slug === categorySlug ? 'page' : undefined}>
                     {c.name}
-                    {(c.tour_count ?? 0) > 0 && <span className="ml-1.5 text-xs opacity-70">{c.tour_count}</span>}
+                    <span className="ml-1.5 text-xs opacity-70">{c.tour_count ?? 0}</span>
                   </Link>
                 </li>
               ))}
@@ -209,7 +210,18 @@ export default function ToursCatalogPage() {
           </select>
         </div>
 
-        <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="mb-3 flex items-center justify-between md:hidden">
+          <button
+            type="button"
+            className="btn-secondary text-sm"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((v) => !v)}
+          >
+            {filtersOpen ? 'Сховати фільтри' : 'Фільтри'}
+          </button>
+        </div>
+
+        <div className={cn('mb-4 flex-wrap items-end gap-3', filtersOpen ? 'flex' : 'hidden md:flex')}>
           <label className="text-sm">
             <span className="mb-1 block text-muted">Дати: з</span>
             <input className="input" type="date" value={dateFrom} onChange={(e) => update({ date_from: e.target.value })} />

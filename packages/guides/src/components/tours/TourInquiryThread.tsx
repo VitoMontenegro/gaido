@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toursApi, type TourInquiry, type TourInquiryMessage, type TourInquiryStatus } from '@gaido/api-client/api/tours'
 import { formatApiError } from '@gaido/api-client/api/http'
-import { TOUR_INQUIRY_STATUS_LABELS, formatDateRange } from '../../lib/tours'
+import { TOUR_INQUIRY_STATUS_HINTS, TOUR_INQUIRY_STATUS_LABELS, TOUR_INQUIRY_STATUS_TONE, formatDateRange } from '../../lib/tours'
 
 type Viewer = 'tourist' | 'organizer'
 
@@ -17,6 +17,8 @@ function merge(prev: TourInquiryMessage[] | undefined, incoming: TourInquiryMess
 /** Чат заявки на тур (за зразком чату заявок гідів). Оновлюється опитуванням кожні 5 с. */
 export default function TourInquiryThread({ inquiryId, viewer: viewerProp }: { inquiryId: number; viewer: Viewer }) {
   const qc = useQueryClient()
+  const location = useLocation()
+  const justCreated = Boolean((location.state as { justCreated?: boolean } | null)?.justCreated)
   const [text, setText] = useState('')
   const bottom = useRef<HTMLDivElement>(null)
 
@@ -65,6 +67,15 @@ export default function TourInquiryThread({ inquiryId, viewer: viewerProp }: { i
 
   return (
     <div className="space-y-4">
+      {justCreated && (
+        <div className="rounded-2xl border border-teal/30 bg-teal/10 p-4 text-sm text-teal" role="status">
+          <p className="font-semibold">✓ Заявку надіслано!</p>
+          <p className="mt-1 text-ink">
+            Організатор отримав сповіщення та відповість у цьому чаті (зазвичай протягом 24 годин). Місця резервуються після підтвердження
+            участі.
+          </p>
+        </div>
+      )}
       <InquiryHeader inquiry={inquiry} viewer={viewer} />
       <InquiryActions inquiry={inquiry} viewer={viewer} />
       <div className="card max-h-[28rem] space-y-3 overflow-y-auto p-4" aria-live="polite">
@@ -128,8 +139,16 @@ function InquiryHeader({ inquiry, viewer }: { inquiry: TourInquiry; viewer: View
             )}
           </p>
         </div>
-        <span className="rounded-full bg-sand-100 px-3 py-1 text-sm">{TOUR_INQUIRY_STATUS_LABELS[inquiry.status]}</span>
+        <span
+          className={`rounded-full px-3 py-1 text-sm font-medium ${TOUR_INQUIRY_STATUS_TONE[inquiry.status]}`}
+          title={TOUR_INQUIRY_STATUS_HINTS[inquiry.status]}
+        >
+          {TOUR_INQUIRY_STATUS_LABELS[inquiry.status]}
+        </span>
       </div>
+      <p className="rounded-xl bg-sand-50 px-3 py-2 text-xs text-stone-700">
+        {TOUR_INQUIRY_STATUS_HINTS[inquiry.status]}
+      </p>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         <div className="flex justify-between gap-3">
           <dt className="text-stone-500">Заїзд</dt>
@@ -153,6 +172,12 @@ function InquiryHeader({ inquiry, viewer }: { inquiry: TourInquiry; viewer: View
                 {inquiry.phone}
               </a>
             </dd>
+          </div>
+        )}
+        {viewer === 'organizer' && inquiry.telegram && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-stone-500">Telegram</dt>
+            <dd>{inquiry.telegram}</dd>
           </div>
         )}
         {inquiry.seats_reserved > 0 && (
@@ -234,9 +259,17 @@ function InquiryActions({ inquiry, viewer }: { inquiry: TourInquiry; viewer: Vie
             <span className="mb-1 block text-stone-500">Учасників</span>
             <input className="input w-24" inputMode="numeric" value={party} onChange={(e) => setParty(e.target.value.replace(/[^\d]/g, ''))} />
           </label>
-          <button type="submit" className="btn-secondary text-sm" disabled={patch.isPending || Number(party) === inquiry.party_size || !Number(party)}>
+          <button
+            type="submit"
+            className="btn-secondary text-sm"
+            disabled={patch.isPending || Number(party) === inquiry.party_size || !Number(party)}
+            title={Number(party) === inquiry.party_size ? 'Спочатку змініть кількість у полі ліворуч' : undefined}
+          >
             Змінити
           </button>
+          {Number(party) === inquiry.party_size && (
+            <span className="pb-2 text-xs text-stone-500">Введіть інше число, щоб змінити кількість учасників</span>
+          )}
         </form>
       )}
       {cancelOpen && (

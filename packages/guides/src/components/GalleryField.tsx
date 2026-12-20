@@ -81,6 +81,7 @@ export default function GalleryField({
   const [error, setError] = useState('')
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
   const [currentCrop, setCurrentCrop] = useState<CropImageSource | null>(null)
+  const [currentRawFile, setCurrentRawFile] = useState<File | undefined>(undefined)
   const [cropDone, setCropDone] = useState(0)
   const [dragging, setDragging] = useState(false)
   const [dragFromIndex, setDragFromIndex] = useState(-1)
@@ -91,6 +92,7 @@ export default function GalleryField({
     cropRef.current?.revoke()
     cropRef.current = null
     setCurrentCrop(null)
+    setCurrentRawFile(undefined)
   }
 
   const clearCropSession = () => {
@@ -139,6 +141,7 @@ export default function GalleryField({
       const source = await createCropImageSource(next)
       cropRef.current = source
       setCurrentCrop(source)
+      setCurrentRawFile(next)
     } catch (e) {
       clearCropSession()
       setError(e instanceof Error ? e.message : 'Помилка читання файлу')
@@ -340,7 +343,9 @@ export default function GalleryField({
       {currentCrop && (
         <ImageCropModal
           imageSrc={currentCrop.url}
+          originalFile={currentRawFile}
           aspect={cropAspect}
+          allowFreeAspect
           outputFormat={outputFormat}
           maxBytes={maxBytes}
           title={cropTitle}

@@ -2,9 +2,11 @@ import { Link, useParams } from 'react-router-dom'
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { catalogApi, placePagesApi } from '@gaido/api-client/api/client'
+import { infoApi } from '@gaido/api-client/api/info'
 import Breadcrumbs from '../components/Breadcrumbs'
 import CountriesDirectory from '../components/countries/CountriesDirectory'
 import ExcursionCard from '../components/ExcursionCard'
+import JournalArticleCard from '../components/JournalArticleCard'
 import { PlaceBody, PlaceExcerpt } from '../components/PlacePageBlocks'
 import SeoFaqSection from '../components/SeoFaqSection'
 import { buildCountriesIndexJsonLd, buildExcursionListingJsonLd, buildPlaceJsonLd } from '../lib/excursionListingSchema'
@@ -123,6 +125,13 @@ export default function CityPage() {
     enabled: !!slug,
     retry: false,
   })
+  const { data: cityArticlesData } = useQuery({
+    queryKey: ['city-articles', slug],
+    queryFn: () => infoApi.cityArticles(slug, 6),
+    enabled: !!slug,
+    staleTime: 5 * 60_000,
+  })
+  const cityArticles = cityArticlesData?.items ?? []
 
   const { data: countries } = useQuery({
     queryKey: ['countries'],
@@ -233,6 +242,24 @@ export default function CityPage() {
                 </>
               )}
             </section>
+
+            {cityArticles.length > 0 && (
+              <section className="mt-10" aria-labelledby="city-articles-title">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h2 id="city-articles-title" className="text-xl font-semibold">
+                    Читайте про {city.name}
+                  </h2>
+                  <Link to="/journal" className="text-sm font-medium text-teal hover:underline">
+                    Усі статті журналу →
+                  </Link>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {cityArticles.map((article) => (
+                    <JournalArticleCard key={article.id} article={article} heading="h3" />
+                  ))}
+                </div>
+              </section>
+            )}
 
             <section className="mt-10 min-h-[120px]">
               <h2 className="mb-4 text-xl font-semibold">Україномовні гіди</h2>

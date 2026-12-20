@@ -1,9 +1,10 @@
 import { Link, useParams } from 'react-router-dom'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { catalogApi } from '@gaido/api-client/api/client'
 import Breadcrumbs from '../components/Breadcrumbs'
 import GuideCard, { GuideCardGrid } from '../components/GuideCard'
+import { countryCca2 } from '../lib/countryMeta'
 import { buildPlaceJsonLd } from '../lib/excursionListingSchema'
 import { Seo } from '../lib/seo'
 import {
@@ -22,23 +23,36 @@ function compareUkName(a: string, b: string) {
   return a.localeCompare(b, 'uk', { sensitivity: 'base' })
 }
 
-function CountryTile({ slug, name, guideCount }: { slug: string; name: string; guideCount: number }) {
+function CountryChip({ slug, name, guideCount, active }: { slug: string; name: string; guideCount: number; active?: boolean }) {
+  const code = countryCca2(slug)
   return (
     <Link
       to={`/countries/${slug}`}
-      className="group flex min-h-17 flex-col justify-between rounded-2xl border border-border bg-surface p-3 transition hover:border-brand-300 hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)]"
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] font-medium transition sm:text-sm',
+        active
+          ? 'border-teal bg-teal text-white'
+          : 'border-border bg-surface text-ink hover:border-teal hover:text-teal',
+      )}
     >
-      <p className="font-display text-base font-medium normal-case text-ink group-hover:text-brand-700 md:text-lg">
-        {name}
-      </p>
-      <p className="text-sm text-muted">
-        {guideCount} {guideCount === 1 ? 'гід' : guideCount < 5 ? 'гіди' : 'гідів'}
-      </p>
+      {code && (
+        <img
+          src={`/flags/${code}.svg`}
+          alt=""
+          width={18}
+          height={13}
+          loading="lazy"
+          className="h-[13px] w-[18px] shrink-0 rounded-[2px] object-cover shadow-[0_0_0_1px_rgba(0,0,0,0.08)]"
+        />
+      )}
+      <span>{name}</span>
+      <span className={cn('text-xs', active ? 'text-white/80' : 'text-muted-light')}>{guideCount}</span>
     </Link>
   )
 }
 
 export default function GuidesListPage() {
+  const [showAllCountries, setShowAllCountries] = useState(false)
   const { data: countries, isLoading: countriesLoading } = useQuery({
     queryKey: ['countries-with-guides'],
     queryFn: () => catalogApi.countriesWithGuides(),
@@ -105,16 +119,27 @@ export default function GuidesListPage() {
         </p>
 
         <section>
-          <h2 className="mb-4 font-display text-lg font-medium normal-case text-ink md:text-xl">Країни</h2>
+          <h2 className="mb-3 font-display text-lg font-medium normal-case text-ink md:text-xl">Країни</h2>
           {countriesLoading ? (
             <p className="text-sm text-muted">Завантаження…</p>
           ) : countryItems.length === 0 ? (
             <p className="text-sm text-muted">Поки немає опублікованих гідів.</p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {countryItems.map((c) => (
-                <CountryTile key={c.id} slug={c.slug} name={c.name} guideCount={c.guide_count} />
-              ))}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                {(showAllCountries ? countryItems : countryItems.slice(0, 18)).map((c) => (
+                  <CountryChip key={c.id} slug={c.slug} name={c.name} guideCount={c.guide_count} />
+                ))}
+              </div>
+              {countryItems.length > 18 && (
+                <button
+                  type="button"
+                  className="text-sm font-medium text-teal hover:underline"
+                  onClick={() => setShowAllCountries((v) => !v)}
+                >
+                  {showAllCountries ? 'Згорнути список країн' : `Показати всі країни (${countryItems.length})`}
+                </button>
+              )}
             </div>
           )}
         </section>

@@ -105,6 +105,17 @@ export default function GuideGeoSection({
     onCitiesChange(cities.map((c) => ({ ...c, is_primary: c.id === id })))
   }
 
+  const moveCity = (id: number, dir: -1 | 1) => {
+    const idx = cities.findIndex((c) => c.id === id)
+    if (idx < 0) return
+    const target = idx + dir
+    if (target < 0 || target >= cities.length) return
+    const next = [...cities]
+    const [moved] = next.splice(idx, 1)
+    next.splice(target, 0, moved)
+    onCitiesChange(next)
+  }
+
   return (
     <div className="space-y-3 rounded-xl border border-border bg-sand-50/80 p-4">
       <p className="font-medium">Географія роботи</p>
@@ -160,32 +171,55 @@ export default function GuideGeoSection({
                   {localCities.length === 0 && <p className="text-sm text-amber-800">Оберіть місто для цієї країни.</p>}
                   {localCities.length > 0 && (
                     <ul className="space-y-1">
-                      {localCities.map((city) => (
-                        <li
-                          key={city.id}
-                          className="flex flex-wrap items-center gap-2 rounded-md bg-sand-50 px-2 py-1.5"
-                        >
-                          <span className="min-w-0 flex-1 text-sm">{city.name}</span>
-                          {city.is_primary ? (
-                            <span className="text-xs text-brand-700">Основне місто</span>
-                          ) : (
+                      {localCities.map((city) => {
+                        const globalIdx = cities.findIndex((c) => c.id === city.id)
+                        return (
+                          <li
+                            key={city.id}
+                            className="flex flex-wrap items-center gap-2 rounded-md bg-sand-50 px-2 py-1.5"
+                          >
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                aria-label={`Підняти ${city.name}`}
+                                disabled={globalIdx <= 0}
+                                className="rounded px-1.5 py-0.5 text-xs text-stone-600 hover:bg-white disabled:opacity-30"
+                                onClick={() => moveCity(city.id, -1)}
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Опустити ${city.name}`}
+                                disabled={globalIdx < 0 || globalIdx >= cities.length - 1}
+                                className="rounded px-1.5 py-0.5 text-xs text-stone-600 hover:bg-white disabled:opacity-30"
+                                onClick={() => moveCity(city.id, 1)}
+                              >
+                                ↓
+                              </button>
+                            </div>
+                            <span className="min-w-0 flex-1 text-sm">{city.name}</span>
+                            {city.is_primary ? (
+                              <span className="text-xs text-brand-700">Основне місто</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="text-xs text-stone-500 hover:underline"
+                                onClick={() => setPrimaryCity(city.id)}
+                              >
+                                Зробити основним
+                              </button>
+                            )}
                             <button
                               type="button"
-                              className="text-xs text-stone-500 hover:underline"
-                              onClick={() => setPrimaryCity(city.id)}
+                              className="text-xs text-red-600 hover:underline"
+                              onClick={() => removeCity(city.id)}
                             >
-                              Зробити основним
+                              Видалити
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            className="text-xs text-red-600 hover:underline"
-                            onClick={() => removeCity(city.id)}
-                          >
-                            Видалити
-                          </button>
-                        </li>
-                      ))}
+                          </li>
+                        )
+                      })}
                     </ul>
                   )}
 

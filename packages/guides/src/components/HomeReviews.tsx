@@ -38,8 +38,42 @@ export function ReviewQuote({ review, full = false }: { review: Review; full?: b
 
   if (full) return <article className="overflow-hidden rounded-3xl bg-white shadow-[0_3px_24px_rgba(0,0,0,0.06)]">
     <div className="grid gap-4 p-3 sm:p-4 md:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="p-3 sm:p-5">{header}{content}{photoButtons}</div>
-      <aside className="rounded-2xl bg-stone-50 p-5">
+      {(review.guide_name || review.excursion_title) && (
+        <div className="flex items-center gap-3 rounded-2xl bg-sand-50/90 p-3 md:hidden">
+          {review.guide_name && (
+            <GuideAvatar avatar={review.guide_avatar_url} name={review.guide_name} className="h-10 w-10 shrink-0 rounded-xl" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-teal">
+              {review.excursion_title ? 'Екскурсія' : 'Гід'}
+            </p>
+            {excursionUrl && review.excursion_title ? (
+              <Link to={excursionUrl} className="line-clamp-2 text-sm font-semibold leading-snug text-ink hover:text-teal">
+                {review.excursion_title}
+              </Link>
+            ) : review.guide_slug && review.guide_name ? (
+              <Link to={`/guide/${review.guide_slug}`} className="line-clamp-1 text-sm font-semibold text-ink hover:text-teal">
+                {review.guide_name}
+              </Link>
+            ) : (
+              <p className="line-clamp-2 text-sm font-semibold text-ink">{review.excursion_title || review.guide_name}</p>
+            )}
+            {review.excursion_title && review.guide_name && (
+              <p className="truncate text-xs text-stone-500">Гід: {review.guide_name}</p>
+            )}
+          </div>
+        </div>
+      )}
+      <div className="p-3 sm:p-5">
+        {header}
+        <div className="mt-2 flex items-center gap-2 md:hidden">
+          <StarRating value={review.rating} size="sm" />
+          <span className="text-xs text-stone-500">({review.rating.toFixed(1)})</span>
+        </div>
+        {content}
+        {photoButtons}
+      </div>
+      <aside className="hidden rounded-2xl bg-stone-50 p-5 md:block">
         <p className="mb-2 text-xs font-semibold text-stone-700">Оцінка</p>
         <div className="flex items-center gap-2"><StarRating value={review.rating} size="sm" /><span className="text-sm text-stone-500">({review.rating.toFixed(1)})</span></div>
         {excursionUrl && review.excursion_title && <div className="mt-5"><p className="mb-1 text-xs font-semibold text-stone-700">Екскурсія</p><Link to={excursionUrl} className="text-sm font-medium text-teal underline underline-offset-2">{review.excursion_title}</Link></div>}

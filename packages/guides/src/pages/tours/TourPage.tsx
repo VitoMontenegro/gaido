@@ -14,7 +14,7 @@ import TourInquiryDialog from '../../components/tours/TourInquiryDialog'
 import { guideContactLinks } from '../../lib/guideContactLinks'
 import { sanitizeHtml } from '../../lib/html'
 import { Seo } from '../../lib/seo'
-import { formatDateRange, nightsLabel, tourDays, tourPrice } from '../../lib/tours'
+import { formatDate, formatDateRange, nightsLabel, tourDays, tourPrice } from '../../lib/tours'
 
 function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
@@ -211,7 +211,7 @@ export default function TourPage() {
               <Fact label="Старт" value={content.start_city || tour.start_city_name || '—'} />
               <Fact label="Закінчення" value={content.end_city || '—'} />
               <Fact label="Заїздів" value={String(departures.length)} />
-              <Fact label="Найближчий заїзд" value={departures[0] ? formatDateRange(departures[0].start_date, departures[0].end_date) : '—'} />
+              <Fact label="Найближчий заїзд" value={departures[0] ? formatDate(departures[0].start_date, { day: 'numeric', month: 'long', year: 'numeric' }) : '—'} />
               {content.difficulty && <Fact label="Складність" value={content.difficulty} />}
               {content.age_info && <Fact label="Вік" value={content.age_info} />}
             </dl>
@@ -289,8 +289,14 @@ export default function TourPage() {
             )}
             {content.price_excludes.length > 0 && (
               <div>
+                <h3 className="mt-3 font-medium">Оплачується додатково</h3>
+                <Bullets items={content.price_excludes} tone="plain" />
+              </div>
+            )}
+            {content.not_included.length > 0 && (
+              <div>
                 <h3 className="mt-3 font-medium">Не входить у вартість</h3>
-                <Bullets items={content.price_excludes} tone="minus" />
+                <Bullets items={content.not_included} tone="minus" />
               </div>
             )}
             <Paragraphs text={content.price_notes} />
@@ -331,8 +337,10 @@ export default function TourPage() {
                 )}
                 <div className="min-w-0">
                   <p className="font-medium">{tour.organizer.name}</p>
-                  <p className="text-xs text-stone-500">{tour.organizer.kind === 'organization' ? 'Організація' : 'Приватний організатор'}</p>
-                  {tour.organizer.guide_slug && (
+                  <p className="text-xs text-stone-500">
+                    {tour.organizer.kind === 'organization' ? 'Організація · організатор туру' : 'Приватний організатор туру'}
+                  </p>
+                  {tour.organizer.is_guide && tour.organizer.guide_slug && (
                     <Link to={`/guide/${tour.organizer.guide_slug}`} className="text-sm text-teal hover:underline">
                       Профіль гіда →
                     </Link>
@@ -376,7 +384,22 @@ export default function TourPage() {
       </div>
 
       <div id="organizer-contacts-mobile" className="container-site pb-6 lg:hidden">
-        <div className="card space-y-3">{booking}</div>
+        <div className="card space-y-3">
+          <p className="text-sm font-medium text-stone-800">Контакти організатора</p>
+          {contactLinks.length > 0 && <GuideContactPills links={contactLinks} />}
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {contacts.phone && (
+              <a href={`tel:${contacts.phone.replace(/[^\d+]/g, '')}`} className="text-teal hover:underline">
+                {contacts.phone}
+              </a>
+            )}
+            {contacts.website && (
+              <a href={contacts.website} target="_blank" rel="noopener noreferrer nofollow" className="text-teal hover:underline">
+                Сайт організатора
+              </a>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="container-site pb-10">
@@ -427,29 +450,32 @@ function BookingPanel({
       </div>
       {next && (
         <p className="text-sm">
-          Найближчий заїзд: <span className="font-medium">{formatDateRange(next.start_date, next.end_date)}</span>
+          Найближчий заїзд: <span className="font-medium">{formatDate(next.start_date, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
           {departures.length > 1 && (
             <>
               {' · '}
               <a href="#dates" className="text-teal hover:underline">
-                усі дати
+                усі дати ({departures.length})
               </a>
             </>
           )}
         </p>
       )}
+      <div className="rounded-xl border border-sand-200 bg-sand-50/70 p-3 text-xs text-stone-700">
+        <p className="font-semibold text-ink">Оплата туру — напряму організатору</p>
+        <p className="mt-1">
+          Онлайн-оплати на сайті немає. Заявка відкриває чат з організатором для узгодження передоплати, способів та строків оплати.
+        </p>
+      </div>
       {!tour.preview && (
         <button type="button" className="btn-primary w-full" onClick={onInquiry} disabled={!anySeats}>
           {anySeats ? 'Залишити заявку' : 'Місць немає'}
         </button>
       )}
       <div className="border-t border-stone-100 pt-3">
-        <p className="text-sm font-medium text-stone-800">Звʼязатися з організатором напряму</p>
+        <p className="text-sm font-medium text-stone-800">Контакти організатора</p>
         {contacts}
       </div>
-      <p className="border-t border-stone-100 pt-3 text-xs text-stone-500">
-        Заявка відкриває чат з організатором на Gaido. Оплата туру — напряму організатору.
-      </p>
     </>
   )
 }

@@ -200,21 +200,21 @@ func (r *GuideRepo) ListCityNamesByGuideIDs(ctx context.Context, ids []int64) (m
 	}
 	rows, err := r.db.Pool.Query(ctx, `
 		SELECT guide_id, name FROM (
-			SELECT DISTINCT ON (guide_id, name) guide_id, name, is_primary
+			SELECT DISTINCT ON (guide_id, name) guide_id, name, ord_group, ord_pos, ord_id
 			FROM (
-				SELECT gc.guide_id, c.name, CASE WHEN gc.is_primary THEN 1 ELSE 0 END AS is_primary
+				SELECT gc.guide_id, c.name, 0 AS ord_group, gc.position AS ord_pos, gc.id AS ord_id
 				FROM guide_cities gc
 				JOIN cities c ON c.id = gc.city_id AND c.is_active = true
 				WHERE gc.guide_id = ANY($1) AND gc.is_active = true
 				UNION ALL
-				SELECT e.guide_id, c.name, 0
+				SELECT e.guide_id, c.name, 1 AS ord_group, 0 AS ord_pos, e.id AS ord_id
 				FROM excursions e
 				JOIN cities c ON c.id = e.city_id AND c.is_active = true
-				WHERE e.guide_id = ANY($1)
+				WHERE e.guide_id = ANY($1) AND e.status = 'PUBLISHED'
 			) src
-			ORDER BY guide_id, name, is_primary DESC
+			ORDER BY guide_id, name, ord_group ASC, ord_pos ASC, ord_id ASC
 		) d
-		ORDER BY guide_id, is_primary DESC, name
+		ORDER BY guide_id, ord_group ASC, ord_pos ASC, ord_id ASC
 	`, ids)
 	if err != nil {
 		return nil, err
@@ -237,28 +237,27 @@ func (r *GuideRepo) ListPreviewCityNamesByGuideIDs(ctx context.Context, ids []in
 		return out, nil
 	}
 	rows, err := r.db.Pool.Query(ctx, `
-		WITH excursion_cities AS (
-			SELECT DISTINCT e.guide_id, c.name
-			FROM excursions e
-			JOIN cities c ON c.id = e.city_id AND c.is_active = true
-			WHERE e.guide_id = ANY($1)
-			  AND e.status = $2
-			  AND COALESCE(TRIM(c.name), '') <> ''
-		),
-		profile_cities AS (
-			SELECT DISTINCT ON (gc.guide_id) gc.guide_id, c.name
-			FROM guide_cities gc
-			JOIN cities c ON c.id = gc.city_id AND c.is_active = true
-			WHERE gc.guide_id = ANY($1)
-			  AND gc.is_active = true
-			  AND COALESCE(TRIM(c.name), '') <> ''
-			  AND NOT EXISTS (SELECT 1 FROM excursion_cities ec WHERE ec.guide_id = gc.guide_id)
-			ORDER BY gc.guide_id, gc.is_primary DESC, c.name
-		)
-		SELECT guide_id, name FROM excursion_cities
-		UNION ALL
-		SELECT guide_id, name FROM profile_cities
-		ORDER BY guide_id, name
+		SELECT guide_id, name FROM (
+			SELECT DISTINCT ON (guide_id, name) guide_id, name, ord_group, ord_pos, ord_id
+			FROM (
+				SELECT gc.guide_id, c.name, 0 AS ord_group, gc.position AS ord_pos, gc.id AS ord_id
+				FROM guide_cities gc
+				JOIN cities c ON c.id = gc.city_id AND c.is_active = true
+				WHERE gc.guide_id = ANY($1)
+				  AND gc.is_active = true
+				  AND COALESCE(TRIM(c.name), '') <> ''
+				UNION ALL
+				SELECT e.guide_id, c.name, 1 AS ord_group, 0 AS ord_pos, MIN(e.id) AS ord_id
+				FROM excursions e
+				JOIN cities c ON c.id = e.city_id AND c.is_active = true
+				WHERE e.guide_id = ANY($1)
+				  AND e.status = $2
+				  AND COALESCE(TRIM(c.name), '') <> ''
+				GROUP BY e.guide_id, c.name
+			) src
+			ORDER BY guide_id, name, ord_group ASC, ord_pos ASC, ord_id ASC
+		) d
+		ORDER BY guide_id, ord_group ASC, ord_pos ASC, ord_id ASC
 	`, ids, domain.ExcursionPublished)
 	if err != nil {
 		return nil, err
@@ -746,7 +745,7 @@ func (r *GuideRepo) ListCities(ctx context.Context, guideID int64) ([]domain.Gui
 		JOIN cities c ON c.id = gc.city_id AND c.is_active = true
 		JOIN countries co ON co.id = c.country_id AND co.is_active = true
 		WHERE gc.guide_id = $1 AND gc.is_active = true
-		ORDER BY gc.is_primary DESC, c.name
+		ORDER BY gc.position ASC, gc.id ASC
 	`, guideID)
 	if err != nil {
 		return nil, err
@@ -807,12 +806,12 @@ func (r *GuideRepo) ReplaceCities(ctx context.Context, guideID int64, cityIDs []
 		effectivePrimary = cityIDs[0]
 	}
 
-	for _, cityID := range cityIDs {
+	for idx, cityID := range cityIDs {
 		primary := cityID == effectivePrimary
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO guide_cities (guide_id, city_id, is_primary) VALUES ($1,$2,$3)
-			ON CONFLICT (guide_id, city_id) DO UPDATE SET is_active=true, is_primary=EXCLUDED.is_primary
-		`, guideID, cityID, primary); err != nil {
+			INSERT INTO guide_cities (guide_id, city_id, is_primary, position) VALUES ($1,$2,$3,$4)
+			ON CONFLICT (guide_id, city_id) DO UPDATE SET is_active=true, is_primary=EXCLUDED.is_primary, position=EXCLUDED.position
+		`, guideID, cityID, primary, idx); err != nil {
 			return err
 		}
 	}

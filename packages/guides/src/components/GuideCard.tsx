@@ -3,7 +3,13 @@ import type { PublicGuide } from '@gaido/api-client/api/client'
 import GuideAvatar from './GuideAvatar'
 import { displayGuideAbout } from '../lib/guideAbout'
 import { guideCardLinked } from '../lib/rankGuides'
+import { plural } from '../lib/tours'
 import { cn } from '@gaido/ui-primitives/cn'
+
+function excursionsCountLabel(count?: number) {
+  if (!count || count <= 0) return ''
+  return `${count} ${plural(count, 'екскурсія', 'екскурсії', 'екскурсій')}`
+}
 
 export default function GuideCard({
   guide,
@@ -54,10 +60,15 @@ export default function GuideCard({
               {guide.type_badge}
             </span>
           )}
-          <p className="mt-auto pt-1.5 text-xs text-muted-light">
-            <span className="text-[#ffe72f]" aria-hidden="true">★</span> {guide.rating_avg.toFixed(1)}
-            {guide.rating_count > 0 && ` · ${guide.rating_count}`}
-          </p>
+          <div className="mt-auto flex items-center justify-between gap-2 pt-1.5 text-xs text-muted-light">
+            <p>
+              <span className="text-[#ffe72f]" aria-hidden="true">★</span> {guide.rating_avg.toFixed(1)}
+              {guide.rating_count > 0 && ` · ${guide.rating_count}`}
+            </p>
+            {excursionsCountLabel(guide.excursion_count) && (
+              <span className="shrink-0 font-medium text-teal-dark">{excursionsCountLabel(guide.excursion_count)}</span>
+            )}
+          </div>
         </div>
       </>
     )
@@ -88,9 +99,14 @@ export default function GuideCard({
         {guide.city_name && <p className="mt-1 text-sm text-muted-light">{guide.city_name}</p>}
         {guide.type_badge && <span className="badge-teal mt-2">{guide.type_badge}</span>}
         <p className="mt-2 line-clamp-2 text-sm text-muted">{displayGuideAbout(guide.about) || 'Місцевий експерт з авторськими маршрутами'}</p>
-        <p className="mt-2 text-sm text-muted-light">
-          <span className="text-[#ffe72f]" aria-hidden="true">★</span> {guide.rating_avg.toFixed(1)} · {guide.rating_count} відгуків
-        </p>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-light">
+          <p>
+            <span className="text-[#ffe72f]" aria-hidden="true">★</span> {guide.rating_avg.toFixed(1)} · {guide.rating_count} відгуків
+          </p>
+          {excursionsCountLabel(guide.excursion_count) && (
+            <span className="font-medium text-teal-dark">{excursionsCountLabel(guide.excursion_count)}</span>
+          )}
+        </div>
       </div>
     </>
   )

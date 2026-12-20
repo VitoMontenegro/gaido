@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { catalogApi, resolveMediaUrl } from '@gaido/api-client/api/client'
+import { toursApi } from '@gaido/api-client/api/tours'
 import Breadcrumbs from '../components/Breadcrumbs'
 import { pageTitle, SITE_TAGLINE } from '@gaido/site-urls/brand'
 import { normalizeAboutContent } from '../lib/aboutPageContent'
@@ -38,9 +39,26 @@ export default function AboutPage() {
     queryFn: () => catalogApi.site(),
     staleTime: 60_000,
   })
+  const { data: guidesSummary } = useQuery({
+    queryKey: ['guides', 'about-count'],
+    queryFn: () => catalogApi.guides({ sort: 'name', limit: '1' }),
+    staleTime: 5 * 60_000,
+  })
+  const { data: toursSummary } = useQuery({
+    queryKey: ['tours', 'about-count'],
+    queryFn: () => toursApi.list({ limit: 1 }),
+    staleTime: 5 * 60_000,
+  })
 
   const about = normalizeAboutContent(site?.about)
   const image = resolveMediaUrl(site?.home.content.about_image_url ?? '')
+  const stats = [
+    { value: guidesSummary?.total ?? 0, label: 'україномовних гідів' },
+    { value: site?.home.excursion_stats?.excursions ?? 0, label: 'авторських екскурсій' },
+    { value: site?.home.excursion_stats?.cities ?? 0, label: 'міст світу' },
+    { value: toursSummary?.total ?? 0, label: 'збірних турів' },
+  ].filter((s) => s.value > 0)
+  const footer = site?.footer
 
   return (
     <>
@@ -68,14 +86,27 @@ export default function AboutPage() {
               Знайти екскурсію
             </Link>
             <Link
-              to="/guides"
+              to="/register/guide"
               className="inline-flex min-h-11 items-center rounded-xl border border-white/25 bg-white/10 px-5 text-base font-medium text-white transition hover:bg-white/20"
             >
-              Дивитись гідів
+              Стати гідом
             </Link>
           </div>
         </div>
       </section>
+
+      {stats.length > 0 && (
+        <section className="border-b border-divider bg-white py-10">
+          <div className="container-site grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {stats.map((s) => (
+              <div key={s.label} className="rounded-2xl border border-border bg-sand-50/50 p-4 text-center">
+                <p className="font-display text-3xl font-bold text-teal">{s.value}</p>
+                <p className="mt-1 text-sm text-muted">{s.label}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="bg-surface py-14 md:py-20">
         <div className="container-site">
@@ -111,6 +142,19 @@ export default function AboutPage() {
         </div>
       </section>
 
+      {stats.length > 0 && (
+        <section className="border-b border-divider bg-white py-10">
+          <div className="container-site grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {stats.map((s) => (
+              <div key={s.label} className="rounded-2xl border border-border bg-sand-50/50 p-4 text-center">
+                <p className="font-display text-3xl font-bold text-teal">{s.value}</p>
+                <p className="mt-1 text-sm text-muted">{s.label}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="bg-surface py-14 md:py-20">
         <div className="container-site">
           <div className="mb-10 max-w-2xl">
@@ -130,12 +174,53 @@ export default function AboutPage() {
       </section>
 
       <section className="py-14 md:py-16">
-        <div className="container-site max-w-3xl space-y-6">
-          <div className="about-note">
-            <p className="about-note__label">Важливо</p>
-            <p className="about-note__text">{about.disclaimer}</p>
+        <div className="container-site space-y-10">
+          <div>
+            <h2 className="section-title-sm mb-6">Як це працює</h2>
+            <ol className="grid gap-4 md:grid-cols-3">
+              {[
+                { step: '01', title: 'Оберіть місто або тур', text: 'Знайдіть україномовного гіда, авторську екскурсію чи багатоденний тур за напрямком і датами.' },
+                { step: '02', title: 'Напишіть напряму', text: 'Поставте запитання у чаті на Gaido або звʼяжіться за контактами в профілі — без посередників.' },
+                { step: '03', title: 'Подорожуйте комфортно', text: 'Узгодьте маршрут та умови оплати напряму з гідом або організатором і насолоджуйтесь поїздкою.' },
+              ].map((s) => (
+                <li key={s.step} className="card space-y-2">
+                  <span className="inline-block rounded-full bg-teal/10 px-2.5 py-0.5 text-xs font-bold text-teal">{s.step}</span>
+                  <h3 className="font-display text-base font-bold text-ink">{s.title}</h3>
+                  <p className="text-sm text-muted">{s.text}</p>
+                </li>
+              ))}
+            </ol>
           </div>
-          <p className="text-base leading-relaxed text-muted">{about.mission}</p>
+
+          <div className="max-w-3xl space-y-6">
+            <div className="about-note">
+              <p className="about-note__label">Важливо</p>
+              <p className="about-note__text">{about.disclaimer}</p>
+            </div>
+            <p className="text-base leading-relaxed text-muted">{about.mission}</p>
+            {(footer?.email || footer?.telegram) && (
+              <div className="card space-y-2 text-sm">
+                <p className="font-semibold text-ink">Контакти платформи</p>
+                <div className="flex flex-wrap gap-4">
+                  {footer.email && (
+                    <a href={`mailto:${footer.email}`} className="text-teal hover:underline">
+                      {footer.email}
+                    </a>
+                  )}
+                  {footer.telegram && (
+                    <a
+                      href={`https://t.me/${footer.telegram.replace(/^@/, '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-teal hover:underline"
+                    >
+                      Telegram: {footer.telegram}
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </section>
 

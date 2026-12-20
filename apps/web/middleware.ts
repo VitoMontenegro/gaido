@@ -14,6 +14,7 @@ const RESERVED_SVIT_SEGMENTS = new Set([
   'tours',
   'search',
   'journal',
+  'info',
   'forums',
   'about',
   'login',
@@ -41,6 +42,7 @@ const RESERVED_SVIT_SEGMENTS = new Set([
 const CITY_TAIL = /^\/svit\/city\/([^/]+)\/(guides|excursions)\/?$/
 const SHORT_CITY = /^\/svit\/([^/]+)\/?$/
 const EXCURSION_PAGE = /^\/svit\/excursion\/([^/]+)\/?$/
+const TOUR_PAGE = /^\/svit\/tour\/([^/]+)\/?$/
 const PROFILE_PAGES: Array<{ re: RegExp; space: string; path: (slug: string, prefix: string) => string }> = [
   { re: /^(\/(?:svit\/)?)guide\/([^/]+)\/?$/, space: 'guide', path: (slug, prefix) => `${prefix}guide/${slug}` },
   { re: /^(\/(?:servis\/)?)provider\/([^/]+)\/?$/, space: 'provider', path: (slug, prefix) => `${prefix}provider/${slug}` },
@@ -77,11 +79,37 @@ function publicURL(request: NextRequest, pathname: string, search: string): stri
   return `${origin}${pathname}${search}`
 }
 
-async function canonicalExcursionSlug(ref: string): Promise<string | null> {
+async function canonicalExcursionRedirect(ref: string): Promise<{ kind: 'excursion' | 'tour'; slug: string } | null> {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 1500)
   try {
     const res = await fetch(`${apiOrigin()}/api/v1/excursions/${encodeURIComponent(ref)}`, {
+      signal: ctrl.signal,
+      cache: 'no-store',
+    })
+    if (res.status === 301) {
+      const moved = (res.headers.get('x-moved-to-tour') || '').trim()
+      if (moved) return { kind: 'tour', slug: moved }
+      const data = (await res.json().catch(() => ({}))) as { migrated_tour_slug?: string }
+      if (data.migrated_tour_slug) return { kind: 'tour', slug: data.migrated_tour_slug }
+      return null
+    }
+    if (!res.ok) return null
+    const data = (await res.json()) as { slug?: string }
+    const slug = (data.slug || '').trim()
+    return slug ? { kind: 'excursion', slug } : null
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function canonicalTourSlug(ref: string): Promise<string | null> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 1500)
+  try {
+    const res = await fetch(`${apiOrigin()}/api/v1/tours/${encodeURIComponent(ref)}`, {
       signal: ctrl.signal,
       cache: 'no-store',
     })
@@ -161,10 +189,21 @@ export async function middleware(request: NextRequest) {
   }
 
   const excursion = pathname.match(EXCURSION_PAGE)
-  if (excursion && /^\d+$/.test(excursion[1])) {
-    const canonical = await canonicalExcursionSlug(excursion[1])
-    if (canonical && canonical !== excursion[1]) {
-      return NextResponse.redirect(publicURL(request, `/svit/excursion/${canonical}`, search), 308)
+  if (excursion) {
+    const resolved = await canonicalExcursionRedirect(excursion[1])
+    if (resolved?.kind === 'tour') {
+      return NextResponse.redirect(publicURL(request, `/svit/tour/${resolved.slug}`, search), 301)
+    }
+    if (resolved?.kind === 'excursion' && /^\d+$/.test(excursion[1]) && resolved.slug !== excursion[1]) {
+      return NextResponse.redirect(publicURL(request, `/svit/excursion/${resolved.slug}`, search), 308)
+    }
+  }
+
+  const tour = pathname.match(TOUR_PAGE)
+  if (tour && /^\d+$/.test(tour[1])) {
+    const canonical = await canonicalTourSlug(tour[1])
+    if (canonical && canonical !== tour[1]) {
+      return NextResponse.redirect(publicURL(request, `/svit/tour/${canonical}`, search), 301)
     }
   }
 

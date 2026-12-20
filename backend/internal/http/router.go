@@ -111,6 +111,10 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 
 		api.Get("/articles", h.ListArticlesPublic)
 		api.Get("/articles/{slug}", h.GetArticlePublic)
+		api.Get("/articles/{slug}/cities", h.ListArticleCitiesPublic)
+		api.Get("/cities/{slug}/articles", h.ListCityArticlesPublic)
+		api.Get("/info", h.ListInfoArticlesPublic)
+		api.Get("/info/{slug}", h.GetInfoArticlePublic)
 		api.With(optionalAuth).Get("/forums", h.ListForums)
 		api.Get("/forums/topics/recent", h.ListRecentForumTopics)
 		api.With(optionalAuth).Get("/forums/topics/{id}/longpoll", h.ForumTopicLongpoll)
@@ -195,6 +199,10 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 			pr.Post("/tour-inquiries/{id}/read", h.MarkTourInquiryRead)
 			pr.Post("/forums/{slug}/topics", h.CreateForumTopic)
 			pr.Post("/forums/topics/{id}/posts", h.CreateForumPost)
+			pr.Post("/forums/topics/{id}/read", h.MarkForumTopicRead)
+			pr.Post("/forums/topics/{id}/unread", h.MarkForumTopicUnread)
+			pr.Post("/forums/mark-all-read", h.MarkForumsAllRead)
+			pr.Get("/forums/unread-summary", h.ForumUnreadSummary)
 		})
 
 		api.Group(func(gr chi.Router) {
@@ -352,10 +360,16 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 			ar.Put("/admin/complaints/{id}", h.AdminUpdateComplaint)
 
 			ar.Get("/admin/tours", h.AdminListTours)
+			ar.Put("/admin/articles/{id}/cities", h.SetArticleCitiesCMS)
+			ar.Put("/admin/articles/{id}/info-meta", h.SaveArticleInfoMetaCMS)
 			ar.Get("/admin/tours/{id}", h.AdminGetTour)
 			ar.Post("/admin/tours/{id}/approve", h.AdminApproveTour)
 			ar.Post("/admin/tours/{id}/reject", h.AdminRejectTour)
 			ar.Post("/admin/tours/{id}/unpublish", h.AdminUnpublishTour)
+			ar.Get("/admin/excursions/long/dry-run", h.AdminLongExcursionsDryRun)
+			ar.Post("/admin/excursions/long/migrate", h.AdminMigrateLongExcursions)
+			ar.Post("/admin/excursions/long/rollback", h.AdminRollbackLongExcursion)
+			ar.Get("/admin/excursions/long/history", h.AdminLongExcursionsHistory)
 			ar.Get("/admin/tour-categories", h.AdminListTourCategories)
 			ar.Post("/admin/tour-categories", h.AdminSaveTourCategory)
 			ar.Put("/admin/tour-categories/{id}", h.AdminSaveTourCategory)

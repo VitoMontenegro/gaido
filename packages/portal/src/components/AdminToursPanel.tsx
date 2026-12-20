@@ -4,7 +4,7 @@ import { toursApi, type AdminTour, type TourCategory, type TourFields } from '@g
 import { formatApiError } from '@gaido/api-client/api/http'
 import { guidesUrl } from '@gaido/site-urls/site'
 
-type Sub = 'review' | 'all' | 'categories' | 'organizers'
+type Sub = 'review' | 'all' | 'categories' | 'organizers' | 'migration'
 
 const QUEUES = [
   { id: 'review', label: 'На погодженні' },
@@ -46,6 +46,7 @@ export default function AdminToursPanel() {
             ['review', 'Тури'],
             ['categories', 'Категорії'],
             ['organizers', 'Організатори'],
+            ['migration', 'Перенесення (>24 год)'],
           ] as const
         ).map(([id, label]) => (
           <button key={id} type="button" className={sub === id ? 'btn-primary text-sm' : 'btn-secondary text-sm'} onClick={() => setSub(id)}>
@@ -70,6 +71,7 @@ export default function AdminToursPanel() {
       )}
       {sub === 'categories' && <CategoriesEditor />}
       {sub === 'organizers' && <OrganizersList />}
+      {sub === 'migration' && <LongExcursionsMigrationPanel />}
     </div>
   )
 }
@@ -358,5 +360,188 @@ function OrganizersList() {
         </li>
       ))}
     </ul>
+  )
+}
+
+function LongExcursionsMigrationPanel() {
+  const qc = useQueryClient()
+  const [selected, setSelected] = useState<number[]>([])
+  const [notice, setNotice] = useState('')
+
+  const dryRunQ = useQuery({
+    queryKey: ['admin-long-excursions-dry-run'],
+    queryFn: () => toursApi.adminLongExcursionsDryRun(),
+  })
+  const historyQ = useQuery({
+    queryKey: ['admin-long-excursions-history'],
+    queryFn: () => toursApi.adminLongExcursionsHistory(),
+  })
+
+  const migrate = useMutation({
+    mutationFn: (ids: number[]) => toursApi.adminMigrateLongExcursions(ids),
+    onSuccess: (res) => {
+      const done = res.migrated.filter((m) => !m.skipped).length
+      setNotice(`Перенесено екскурсій у «Тури»: ${done}. Гідам надіслано листи, старі URL налаштовано на 301-редирект.`)
+      setSelected([])
+      void qc.invalidateQueries({ queryKey: ['admin-long-excursions-dry-run'] })
+      void qc.invalidateQueries({ queryKey: ['admin-long-excursions-history'] })
+      void qc.invalidateQueries({ queryKey: ['admin-tours'] })
+    },
+  })
+
+  const rollback = useMutation({
+    mutationFn: (migrationId: number) => toursApi.adminRollbackLongExcursion(migrationId),
+    onSuccess: () => {
+      setNotice('Перенесення відкочено: екскурсію повернено до попереднього статусу.')
+      void qc.invalidateQueries({ queryKey: ['admin-long-excursions-dry-run'] })
+      void qc.invalidateQueries({ queryKey: ['admin-long-excursions-history'] })
+      void qc.invalidateQueries({ queryKey: ['admin-tours'] })
+    },
+  })
+
+  const toggle = (id: number) =>
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+
+  const candidates = dryRunQ.data?.candidates ?? []
+  const needsReview = dryRunQ.data?.needs_review ?? []
+  const history = historyQ.data?.items ?? []
+
+  return (
+    <div className="space-y-5">
+      <div className="card space-y-2 text-sm text-stone-700">
+        <p className="font-semibold text-ink">Dry-run пошуку багатоденних екскурсій</p>
+        <p>
+          Правило: екскурсія — до 24 год; тур — понад 24 год (2+ дні). «1 день» без уточнення годин виводиться окремо на перевірку.
+          Перенесені записи створюються як тури зі статусом «Очікує оплати / підтвердження адміністратора» і не публікуються автоматично.
+        </p>
+      </div>
+
+      {notice && <p className="rounded-xl bg-teal/10 p-3 text-sm font-medium text-teal">{notice}</p>}
+      {(migrate.isError || rollback.isError) && (
+        <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{formatApiError(migrate.error || rollback.error)}</p>
+      )}
+
+      {dryRunQ.isLoading ? (
+        <div className="card text-sm text-stone-500">Сканування екскурсій…</div>
+      ) : (
+        <>
+          <div className="card space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold text-ink">Готові до перенесення (&gt;24 год): {candidates.length}</h3>
+              {candidates.length > 0 && (
+                <button
+                  type="button"
+                  className="btn-secondary text-xs"
+                  onClick={() => setSelected(candidates.map((c) => c.id))}
+                >
+                  Обрати всі ({candidates.length})
+                </button>
+              )}
+            </div>
+            {candidates.length === 0 ? (
+              <p className="text-sm text-stone-500">Кандидатів понад 24 години не знайдено.</p>
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {candidates.map((c) => (
+                  <li key={c.id} className="flex items-start gap-3 rounded-xl border border-border p-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={selected.includes(c.id)}
+                      onChange={() => toggle(c.id)}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-ink">
+                        #{c.id} · {c.title}
+                      </p>
+                      <p className="text-xs text-stone-500">
+                        {c.duration_days} дн. ({c.duration_minutes} хв) · {[c.city_name, c.country_name].filter(Boolean).join(', ')} · гід:{' '}
+                        {c.guide_name} · статус: {c.status}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="card space-y-3">
+            <h3 className="font-semibold text-ink">На перевірку (рівно 1 день / 24 год): {needsReview.length}</h3>
+            {needsReview.length === 0 ? (
+              <p className="text-sm text-stone-500">Записів на ручну перевірку немає.</p>
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {needsReview.map((c) => (
+                  <li key={c.id} className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={selected.includes(c.id)}
+                      onChange={() => toggle(c.id)}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-ink">
+                        #{c.id} · {c.title}
+                      </p>
+                      <p className="text-xs text-stone-600">
+                        1 день (1440 хв) · {[c.city_name, c.country_name].filter(Boolean).join(', ')} · гід: {c.guide_name}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className="btn-primary text-sm"
+              disabled={selected.length === 0 || migrate.isPending}
+              onClick={() => {
+                if (window.confirm(`Перенести обрані екскурсії (${selected.length}) у розділ «Тури» та надіслати листи гідам?`)) {
+                  migrate.mutate(selected)
+                }
+              }}
+            >
+              {migrate.isPending ? 'Переносимо…' : `Перенести обрані в «Тури» (${selected.length})`}
+            </button>
+          </div>
+        </>
+      )}
+
+      <div className="card space-y-3">
+        <h3 className="font-semibold text-ink">Журнал перенесень ({history.length})</h3>
+        {history.length === 0 ? (
+          <p className="text-sm text-stone-500">Перенесень ще не було.</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {history.map((h) => (
+              <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+                <div>
+                  <p className="font-medium text-ink">
+                    Екскурсія #{h.excursion_id} «{h.excursion_title}» → Тур #{h.tour_id}
+                  </p>
+                  <p className="text-xs text-stone-500">
+                    Статус: {h.status === 'migrated' ? 'Перенесено' : 'Відкочено'} · {fmtDate(h.created_at)}
+                    {h.rolled_back_at ? ` · відкочено ${fmtDate(h.rolled_back_at)}` : ''}
+                  </p>
+                </div>
+                {h.status === 'migrated' && (
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs"
+                    disabled={rollback.isPending}
+                    onClick={() => window.confirm(`Відкотити перенесення екскурсії #${h.excursion_id}?`) && rollback.mutate(h.id)}
+                  >
+                    Відкотити
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   )
 }

@@ -46,6 +46,7 @@ export function ImageUrlField({
   const [preparing, setPreparing] = useState(false)
   const [error, setError] = useState('')
   const [currentCrop, setCurrentCrop] = useState<CropImageSource | null>(null)
+  const [currentRawFile, setCurrentRawFile] = useState<File | undefined>(undefined)
   const [lastSize, setLastSize] = useState<number | null>(null)
   const preview = value ? resolveMediaUrl(value) : ''
 
@@ -53,6 +54,7 @@ export function ImageUrlField({
     cropRef.current?.revoke()
     cropRef.current = null
     setCurrentCrop(null)
+    setCurrentRawFile(undefined)
   }
 
   const upload = async (file: ProcessedImage) => {
@@ -82,6 +84,7 @@ export function ImageUrlField({
       const source = await createCropImageSource(file)
       cropRef.current = source
       setCurrentCrop(source)
+      setCurrentRawFile(file)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Помилка читання файлу')
     } finally {
@@ -144,7 +147,9 @@ export function ImageUrlField({
       {currentCrop && (
         <ImageCropModal
           imageSrc={currentCrop.url}
+          originalFile={currentRawFile}
           aspect={cropAspect}
+          allowFreeAspect={!simpleUpload}
           outputFormat={outputFormat}
           maxBytes={maxBytes}
           title="Обрізка фото"

@@ -163,11 +163,41 @@ func (h *Handlers) ListExcursions(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
-	response.JSON(w, r, 200, map[string]any{"items": items, "limit": limit, "offset": offset})
+	total, err := h.Exc.CountPublicEnriched(r.Context(), cityID, r.URL.Query().Get("country_slug"), r.URL.Query().Get("q"), dateFilter)
+	if err != nil {
+		total = len(items)
+	}
+	response.JSON(w, r, 200, map[string]any{"items": items, "total": total, "limit": limit, "offset": offset})
 }
 func (h *Handlers) GetExcursion(w http.ResponseWriter, r *http.Request) {
 	e, err := h.getExcursionViewByRef(r.Context(), chi.URLParam(r, "slug"))
-	if err != nil || !h.canViewExcursion(r.Context(), e) {
+	if err != nil {
+		response.Error(w, r, apperrors.ErrNotFound)
+		return
+	}
+	if e != nil && e.Status == "MOVED_TO_TOUR" {
+		var tourSlug string
+		var tourID int64
+		_ = h.DB.Pool.QueryRow(r.Context(), `
+			SELECT t.id, COALESCE(t.slug, '') FROM excursions ex
+			JOIN tours t ON t.id = ex.migrated_to_tour_id
+			WHERE ex.id = $1
+		`, e.ID).Scan(&tourID, &tourSlug)
+		if tourID > 0 {
+			target := tourSlug
+			if target == "" {
+				target = strconv.FormatInt(tourID, 10)
+			}
+			w.Header().Set("X-Moved-To-Tour", target)
+			response.JSON(w, r, 301, map[string]any{
+				"moved_to_tour":      true,
+				"migrated_tour_id":   tourID,
+				"migrated_tour_slug": target,
+			})
+			return
+		}
+	}
+	if !h.canViewExcursion(r.Context(), e) {
 		response.Error(w, r, apperrors.ErrNotFound)
 		return
 	}

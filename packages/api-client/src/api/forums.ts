@@ -25,6 +25,7 @@ export type Forum = {
   last_post?: ForumLastPost | null
   can_read: boolean
   can_write: boolean
+  unread_count?: number
 }
 
 export type ForumTopic = {
@@ -40,6 +41,8 @@ export type ForumTopic = {
   last_post_at?: string
   last_author?: ForumAuthor
   created_at: string
+  unread_count?: number
+  first_unread_post_id?: number
 }
 
 export type ForumPost = {
@@ -82,4 +85,19 @@ export const forumsApi = {
       method: 'POST',
       body: JSON.stringify({ body }),
     }),
+  markTopicRead: (topicId: number, last_post_id: number) =>
+    api<{ status: string }>(`/api/v1/forums/topics/${topicId}/read`, {
+      method: 'POST',
+      body: JSON.stringify({ last_post_id }),
+    }),
+  markTopicUnread: (topicId: number) =>
+    api<{ status: string }>(`/api/v1/forums/topics/${topicId}/unread`, {
+      method: 'POST',
+    }),
+  markAllRead: (forum_id = 0) =>
+    api<{ status: string }>('/api/v1/forums/mark-all-read', {
+      method: 'POST',
+      body: JSON.stringify({ forum_id }),
+    }),
+  unreadSummary: () => api<{ unread_topics: number }>('/api/v1/forums/unread-summary'),
 }

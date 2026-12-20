@@ -103,6 +103,8 @@ const CreateExcursionPage = lazyImport(() => import('@gaido/guides/pages/CreateE
 const EditExcursionPage = lazyImport(() => import('@gaido/guides/pages/EditExcursionPage'))
 const JournalListPage = lazyImport(() => import('@gaido/guides/pages/JournalPages').then((m) => ({ default: m.JournalListPage })))
 const JournalArticlePage = lazyImport(() => import('@gaido/guides/pages/JournalPages').then((m) => ({ default: m.JournalArticlePage })))
+const InfoHubPage = lazyImport(() => import('@gaido/guides/pages/InfoPages').then((m) => ({ default: m.InfoHubPage })))
+const InfoArticlePage = lazyImport(() => import('@gaido/guides/pages/InfoPages').then((m) => ({ default: m.InfoArticlePage })))
 const AboutPage = lazyImport(() => import('@gaido/guides/pages/AboutPage'))
 const ForumIndexPage = lazyImport(() => import('@gaido/guides/pages/ForumPages'))
 const ForumBoardPage = lazyImport(() => import('@gaido/guides/pages/ForumPages').then((m) => ({ default: m.ForumBoardPage })))
@@ -199,6 +201,9 @@ export function svitPublicRoutes() {
       <Route path="tour/:slug" element={<Lazy><TourPage /></Lazy>} />
       <Route path="journal" element={<Lazy><JournalListPage /></Lazy>} />
       <Route path="journal/:slug" element={<Lazy><JournalArticlePage /></Lazy>} />
+      <Route path="info" element={<Lazy><InfoHubPage /></Lazy>} />
+      <Route path="info/:category" element={<Lazy><InfoHubPage /></Lazy>} />
+      <Route path="info/:category/:slug" element={<Lazy><InfoArticlePage /></Lazy>} />
       <Route path="forums" element={<Lazy><ForumIndexPage /></Lazy>} />
       <Route path="forums/:slug" element={<Lazy><ForumBoardPage /></Lazy>} />
       <Route path="forums/:slug/:topicId" element={<Lazy><ForumTopicPage /></Lazy>} />

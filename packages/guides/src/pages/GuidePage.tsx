@@ -131,7 +131,7 @@ export default function GuidePage() {
 
       <div className="bg-linear-to-b from-brand-50/80 to-sand-50 pb-12">
         <div className="container-site py-10">
-          <GuideHero guide={guide} excursionCount={(excursions?.items ?? []).length} />
+          <GuideHero guide={guide} excursions={excursionItems} />
         </div>
       </div>
 
@@ -227,7 +227,39 @@ function ReviewQrCode({ guide }: { guide: PublicGuide }) {
   )
 }
 
-function GuideHero({ guide, excursionCount }: { guide: PublicGuide; excursionCount: number }) {
+function GuideHero({ guide, excursions }: { guide: PublicGuide; excursions: ExcursionItem[] }) {
+  const [showAllCities, setShowAllCities] = useState(false)
+  const excursionCount = excursions.length
+
+  // Обʼєднуємо міста з профілю (у збереженому порядку) та з опублікованих екскурсій без дублів.
+  const cityList: { name: string; slug?: string }[] = []
+  const seen = new Set<string>()
+  const pushCity = (name?: string, slug?: string) => {
+    const clean = (name || '').trim()
+    if (!clean) return
+    const key = clean.toLocaleLowerCase('uk')
+    if (seen.has(key)) {
+      if (slug) {
+        const existing = cityList.find((c) => c.name.toLocaleLowerCase('uk') === key)
+        if (existing && !existing.slug) existing.slug = slug
+      }
+      return
+    }
+    seen.add(key)
+    cityList.push({ name: clean, slug })
+  }
+  if (guide.city_name) {
+    for (const part of guide.city_name.split(',')) {
+      pushCity(part)
+    }
+  }
+  for (const ex of excursions) {
+    pushCity(ex.city_name, ex.city_slug)
+  }
+
+  const visibleCities = showAllCities ? cityList : cityList.slice(0, 5)
+  const hiddenCount = Math.max(0, cityList.length - 5)
+
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_280px] lg:items-start lg:gap-8">
       <GuideAvatar
@@ -242,7 +274,37 @@ function GuideHero({ guide, excursionCount }: { guide: PublicGuide; excursionCou
           </span>
         )}
         <h1 className="font-display mt-3 text-4xl font-bold text-stone-900 md:text-5xl">{guide.display_name}</h1>
-        <p className="mt-2 text-lg text-stone-600">{seoGuideSubtitle(guide.city_name)}</p>
+        {cityList.length <= 1 ? (
+          <p className="mt-2 text-lg text-stone-600">{seoGuideSubtitle(cityList[0]?.name || guide.city_name)}</p>
+        ) : (
+          <p className="mt-2 text-base leading-relaxed text-stone-600 sm:text-lg">
+            <span>Україномовний гід. Міста: </span>
+            {visibleCities.map((c, idx) => (
+              <span key={c.name}>
+                {idx > 0 ? ', ' : ''}
+                {c.slug ? (
+                  <Link to={`/city/${c.slug}`} className="text-teal hover:underline">
+                    {c.name}
+                  </Link>
+                ) : (
+                  <span>{c.name}</span>
+                )}
+              </span>
+            ))}
+            {hiddenCount > 0 && !showAllCities && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className="text-sm font-medium text-teal underline hover:text-teal-dark"
+                  onClick={() => setShowAllCities(true)}
+                >
+                  Показати всі (+{hiddenCount})
+                </button>
+              </>
+            )}
+          </p>
+        )}
         <p className="mt-3 flex flex-wrap items-center gap-2 text-lg text-stone-600">
           <StarRating value={guide.rating_avg} size="md" />
           <span>{guide.rating_avg.toFixed(1)} · {guide.rating_count} відгуків · {excursionCount} екскурсій</span>

@@ -39,6 +39,7 @@ export type TourContent = {
   meals: string
   price_includes: string[]
   price_excludes: string[]
+  not_included: string[]
   price_notes: string
   transfer: string
   documents: string
@@ -95,6 +96,7 @@ export type TourOrganizerPublic = {
   about: string
   logo_url: string
   guide_slug?: string
+  is_guide?: boolean
   contacts: TourOrganizerContacts
 }
 
@@ -254,6 +256,7 @@ export type TourInquiry = {
   party_size: number
   seats_reserved: number
   phone: string
+  telegram?: string
   notes: string
   cancel_reason?: string
   cancelled_by?: string
@@ -262,6 +265,8 @@ export type TourInquiry = {
   tour_title: string
   tour_slug: string
   tour_status: string
+  tour_price?: number
+  tour_currency?: string
   start_date: string
   end_date: string
   seats_available: number
@@ -343,6 +348,7 @@ export const EMPTY_TOUR_CONTENT: TourContent = {
   meals: '',
   price_includes: [],
   price_excludes: [],
+  not_included: [],
   price_notes: '',
   transfer: '',
   documents: '',
@@ -406,7 +412,7 @@ export const toursApi = {
     ),
 
   // Заявки
-  createInquiry: (body: { tour_id: number; departure_id: number; party_size: number; phone?: string; notes?: string }) =>
+  createInquiry: (body: { tour_id: number; departure_id: number; party_size: number; phone?: string; telegram?: string; notes?: string }) =>
     api<TourInquiry>('/api/v1/tour-inquiries', json('POST', body)),
   myInquiries: (status?: string) => api<{ items: TourInquiry[] }>(`/api/v1/tour-inquiries${qs({ status })}`),
   inquiry: (id: number) => api<{ inquiry: TourInquiry; role: 'tourist' | 'organizer' | 'admin' }>(`/api/v1/tour-inquiries/${id}`),
@@ -432,4 +438,45 @@ export const toursApi = {
   adminOrganizers: () => api<{ items: TourOrganizer[]; total: number }>('/api/v1/admin/tour-organizers'),
   adminSetOrganizerStatus: (id: number, status: 'active' | 'blocked') =>
     api(`/api/v1/admin/tour-organizers/${id}/status`, json('POST', { status })),
+  adminLongExcursionsDryRun: () =>
+    api<{ candidates: LongExcursionCandidate[]; needs_review: LongExcursionCandidate[] }>('/api/v1/admin/excursions/long/dry-run'),
+  adminMigrateLongExcursions: (excursion_ids: number[]) =>
+    api<{ migrated: { excursion_id: number; tour_id: number; title: string; skipped?: boolean }[] }>(
+      '/api/v1/admin/excursions/long/migrate',
+      json('POST', { excursion_ids }),
+    ),
+  adminRollbackLongExcursion: (migration_id: number) =>
+    api<{ status: string }>('/api/v1/admin/excursions/long/rollback', json('POST', { migration_id })),
+  adminLongExcursionsHistory: () =>
+    api<{ items: ExcursionMigrationHistoryRow[] }>('/api/v1/admin/excursions/long/history'),
+}
+
+export type LongExcursionCandidate = {
+  id: number
+  title: string
+  slug: string
+  status: string
+  duration_minutes: number
+  duration_days: number
+  city_name: string
+  country_name: string
+  guide_id: number
+  guide_name: string
+  price_from: number
+  currency: string
+  decision: 'migrate' | 'review'
+}
+
+export type ExcursionMigrationHistoryRow = {
+  id: number
+  excursion_id: number
+  excursion_title: string
+  tour_id: number
+  tour_title: string
+  tour_slug: string
+  prev_excursion_status: string
+  status: 'migrated' | 'rolled_back'
+  duration_minutes: number
+  created_at: string
+  rolled_back_at?: string | null
 }

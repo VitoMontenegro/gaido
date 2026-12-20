@@ -26,6 +26,7 @@ func publicOrganizerDTO(o *tour.Organizer) map[string]any {
 		"about":      o.About,
 		"logo_url":   o.LogoURL,
 		"guide_slug": o.GuideSlug,
+		"is_guide":   o.GuideID != nil && o.GuideSlug != "",
 		"contacts": map[string]any{
 			"phone":    o.Phone,
 			"email":    o.Email,

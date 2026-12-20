@@ -103,6 +103,7 @@ func Normalize(f *Fields, s Sanitizers) {
 	c.Meals = s.text(c.Meals)
 	c.PriceIncludes = cleanList(c.PriceIncludes, s)
 	c.PriceExcludes = cleanList(c.PriceExcludes, s)
+	c.NotIncluded = cleanList(c.NotIncluded, s)
 	c.PriceNotes = s.text(c.PriceNotes)
 	c.Transfer = s.text(c.Transfer)
 	c.Documents = s.text(c.Documents)
@@ -230,6 +231,7 @@ func ValidateFields(f Fields) []FieldError {
 		"content.route_points":   c.RoutePoints,
 		"content.price_includes": c.PriceIncludes,
 		"content.price_excludes": c.PriceExcludes,
+		"content.not_included":   c.NotIncluded,
 		"content.packing_list":   c.PackingList,
 	} {
 		if len(list) > maxListItems {

@@ -62,35 +62,50 @@ export default function GuidesFooter() {
               )}
             </div>
 
-            {(footer?.columns ?? []).length > 0 && (
-              <div className="flex min-w-0 flex-1 flex-col gap-6 md:flex-row">
-                {footer!.columns.map((col) => (
-                  <div key={col.title} className="min-w-0 flex-1 pr-20">
-                    <p className="mb-3 font-display text-lg font-medium uppercase text-ink">{col.title}</p>
-                    <ul className="flex flex-wrap gap-x-4 gap-y-2">
-                      {col.links.map((link) => (
-                        <li key={link.label}>
-                          {link.url.startsWith('http') ? (
-                            <a
-                              href={link.url}
-                              className="text-base text-[#4b4b4b] transition hover:underline"
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {link.label}
-                            </a>
-                          ) : (
-                            <Link to={link.url} className="text-base text-[#4b4b4b] transition hover:underline">
-                              {link.label}
-                            </Link>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )}
+            {(() => {
+              const baseCols = footer?.columns ?? []
+              const hasOrganizers = baseCols.some((c) => c.title.toLowerCase().includes('організатор'))
+              const organizerCol = {
+                title: 'Організаторам турів',
+                links: [
+                  { label: 'Стати організатором туру', url: '/register/organizer' },
+                  { label: 'Кабінет організатора', url: '/account/tours' },
+                  { label: 'Правила користування платформою', url: '/legal/terms' },
+                  { label: 'Політика конфіденційності', url: '/legal/privacy' },
+                ],
+              }
+              const cols = hasOrganizers ? baseCols : [...baseCols, organizerCol]
+              if (cols.length === 0) return null
+              return (
+                <div className="grid min-w-0 flex-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {cols.map((col) => (
+                    <div key={col.title} className="min-w-0">
+                      <p className="mb-3 font-display text-lg font-medium uppercase text-ink">{col.title}</p>
+                      <ul className="flex flex-col gap-y-2">
+                        {col.links.map((link) => (
+                          <li key={link.label}>
+                            {link.url.startsWith('http') ? (
+                              <a
+                                href={link.url}
+                                className="text-base text-[#4b4b4b] transition hover:underline"
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {link.label}
+                              </a>
+                            ) : (
+                              <Link to={link.url} className="text-base text-[#4b4b4b] transition hover:underline">
+                                {link.label}
+                              </Link>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )
+            })()}
           </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-divider pt-6 text-sm text-muted">

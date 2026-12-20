@@ -432,6 +432,7 @@ func (h *Handlers) SubmitOrganizerTour(w http.ResponseWriter, r *http.Request) {
 	}
 	payload, _ := json.Marshal(map[string]any{"tour_id": t.ID, "title": f.Title, "organizer": o.Name})
 	h.NotifyAdmins(r.Context(), "TOUR_REVIEW_REQUESTED", string(payload))
+	h.emailTourSubmitted(o, t.ID, f.Title)
 	h.respondOwnerTour(w, r, t.ID, 200)
 }
 

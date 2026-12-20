@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { catalogApi } from '@gaido/api-client/api/client'
@@ -10,12 +10,14 @@ import {
   type OwnerTour,
   type TourFields,
 } from '@gaido/api-client/api/tours'
+import { lazyRichTextEditor } from '@gaido/ui-primitives/lazyRichTextEditor'
 import GalleryField from '../../components/GalleryField'
-import RichTextEditor from '../../components/RichTextEditor'
 import DeparturesEditor from '../../components/tours/DeparturesEditor'
 import { ExtraSectionsField, Field, ListField, ProgramField } from '../../components/tours/TourFormFields'
-import { OWNER_STATE_LABELS, TOUR_CURRENCIES, TOUR_MAX_DAYS, TOUR_MAX_PARTICIPANTS, TOUR_MIN_DAYS, TOUR_MIN_PHOTOS, todayKyiv, tourRequirements, type TourRequirement } from '../../lib/tours'
+import { OWNER_STATE_HINTS, OWNER_STATE_LABELS, TOUR_CURRENCIES, TOUR_MAX_DAYS, TOUR_MAX_PARTICIPANTS, TOUR_MIN_DAYS, TOUR_MIN_PHOTOS, todayKyiv, tourPrice, tourRequirements, type TourRequirement } from '../../lib/tours'
 import { fieldErrors } from './OrganizerPages'
+
+const RichTextEditor = lazyRichTextEditor(() => import('../../components/RichTextEditor'))
 
 const EMPTY: TourFields = {
   title: '',
@@ -69,7 +71,15 @@ export default function OrganizerTourEditPage() {
   const [form, setForm] = useState<TourFields>(EMPTY)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState('')
+  const [toast, setToast] = useState('')
+  const [summaryMode, setSummaryMode] = useState(false)
   const [dirty, setDirty] = useState(false)
+
+  useEffect(() => {
+    if (!toast) return
+    const t = window.setTimeout(() => setToast(''), 4000)
+    return () => window.clearTimeout(t)
+  }, [toast])
 
   const tourQ = useQuery({ queryKey: ['organizer-tour', id], queryFn: () => toursApi.myTour(id), enabled: !isNew })
   const tour = tourQ.data
@@ -88,7 +98,19 @@ export default function OrganizerTourEditPage() {
     setNotice('')
     setForm((f) => ({ ...f, ...patch }))
   }
-  const setContent = (patch: Partial<TourFields['content']>) => set({ content: { ...form.content, ...patch } })
+  const toggleCategory = (catId: number) => {
+    setDirty(true)
+    setNotice('')
+    setForm((f) => ({
+      ...f,
+      category_ids: f.category_ids.includes(catId) ? f.category_ids.filter((x) => x !== catId) : [...f.category_ids, catId],
+    }))
+  }
+  const setContent = (patch: Partial<TourFields['content']>) => {
+    setDirty(true)
+    setNotice('')
+    setForm((f) => ({ ...f, content: { ...f.content, ...patch } }))
+  }
 
   const refresh = (t?: OwnerTour) => {
     if (t) qc.setQueryData(['organizer-tour', t.id], t)
@@ -104,13 +126,22 @@ export default function OrganizerTourEditPage() {
     },
     onSuccess: (t) => {
       setDirty(false)
+      setErrors({})
+      setToast('Збережено')
       if (isNew) {
         navigate(`/account/tours/${t.id}/edit`, { replace: true })
-        setNotice('Чернетку створено. Додайте дати заїздів і надішліть тур на погодження.')
+        setSummaryMode(true)
+        setNotice('Чернетку збережено. Додайте дату заїзду та натисніть «Відправити на модерацію».')
       } else {
-        setNotice(t.status === 'PUBLISHED' ? 'Зміни збережено. Відвідувачі бачать попередню версію, доки зміни не погоджено.' : 'Збережено.')
+        setSummaryMode(true)
+        setNotice(
+          t.status === 'PUBLISHED'
+            ? 'Зміни збережено. Перевірте підсумок і надішліть на модерацію, щоб оновити тур у каталозі.'
+            : 'Збережено. Перевірте готовність туру нижче та натисніть «Відправити на модерацію».',
+        )
       }
       refresh(t)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     },
     onError: (err) => setErrors(fieldErrors(err)),
   })
@@ -137,13 +168,17 @@ export default function OrganizerTourEditPage() {
       }
       setNotice(
         kind === 'submit'
-          ? 'Надіслано на погодження. Адміністратор звʼяжеться з вами щодо умов розміщення.'
+          ? 'Очікуйте, з вами звʼяжеться адміністрація щодо оплати та публікації.'
           : kind === 'withdraw'
             ? 'Тур відкликано з погодження — можна редагувати.'
             : kind === 'discard'
               ? 'Неопубліковані зміни скасовано.'
               : 'Тур знято з публікації і переведено в чернетки.',
       )
+      if (kind === 'submit') {
+        setToast('Тур відправлено на модерацію')
+        setSummaryMode(false)
+      }
       refresh(t ?? undefined)
     },
     onError: (err) => setErrors(fieldErrors(err)),
@@ -156,7 +191,21 @@ export default function OrganizerTourEditPage() {
     return groups.map((g) => ({ ...g, items: items.filter((c) => c.group === g.code) })).filter((g) => g.items.length)
   }, [categoriesQ.data])
 
-  if (!isNew && tourQ.isLoading) return <div className="card text-sm text-stone-500">Завантаження…</div>
+  if ((!isNew && tourQ.isLoading) || countriesQ.isLoading) {
+    return (
+      <div className="space-y-4" aria-busy="true">
+        <div className="h-8 w-48 animate-pulse rounded-xl bg-sand-100" />
+        <div className="card space-y-3">
+          <div className="h-5 w-40 animate-pulse rounded bg-sand-100" />
+          <div className="h-10 w-full animate-pulse rounded-xl bg-sand-100" />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="h-10 animate-pulse rounded-xl bg-sand-100" />
+            <div className="h-10 animate-pulse rounded-xl bg-sand-100" />
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (!isNew && (tourQ.isError || !tour)) return <div className="card text-sm text-red-600">Тур не знайдено.</div>
 
   const onSubmitForm = () => {
@@ -186,8 +235,76 @@ export default function OrganizerTourEditPage() {
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-xl font-bold">{isNew ? 'Новий тур' : form.title || 'Тур'}</h2>
-        {tour && <span className="rounded-full bg-sand-100 px-3 py-1 text-sm">{OWNER_STATE_LABELS[tour.state]}</span>}
+        {tour && (
+          <span className="rounded-full bg-sand-100 px-3 py-1 text-sm" title={OWNER_STATE_HINTS[tour.state]}>
+            {OWNER_STATE_LABELS[tour.state]}
+          </span>
+        )}
       </div>
+
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed right-4 bottom-20 z-50 rounded-2xl bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-lg"
+        >
+          ✓ {toast}
+        </div>
+      )}
+
+      {locked && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="alert">
+          <p className="font-semibold">Редагування недоступне, поки тур на погодженні</p>
+          <p className="mt-1">
+            Поля форми переведено в режим перегляду. Очікуйте, з вами звʼяжеться адміністрація щодо оплати та публікації. Якщо потрібно внести
+            правки зараз — відкличте тур на доопрацювання.
+          </p>
+          <button
+            type="button"
+            className="btn-secondary mt-3 text-sm"
+            disabled={action.isPending}
+            onClick={() => action.mutate('withdraw')}
+          >
+            Відкликати на доопрацювання
+          </button>
+        </div>
+      )}
+
+      {summaryMode && tour && !locked && (
+        <div className="card space-y-4 border-teal/40 bg-teal/5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-teal">Підсумок туру</p>
+              <h3 className="font-display text-lg font-bold text-ink">{form.title || 'Тур'}</h3>
+              <p className="mt-0.5 text-sm text-stone-600">
+                {tourPrice(form.price, form.currency)} · {form.duration_days} дн. · до {form.max_participants} учасників · майбутніх заїздів:{' '}
+                {(tour.departures ?? []).filter((d) => d.status !== 'cancelled' && d.start_date >= today).length}
+              </p>
+            </div>
+            <button type="button" className="btn-secondary text-sm" onClick={() => setSummaryMode(false)}>
+              Редагувати форму
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn-primary text-sm"
+              disabled={action.isPending || !canSubmit || !upcomingAny || missing.length > 0}
+              onClick={() => action.mutate('submit')}
+            >
+              {action.isPending ? 'Надсилаємо…' : 'Відправити на модерацію'}
+            </button>
+            <Link to={`/tour/${tour.slug || tour.id}?preview=1`} className="btn-secondary text-sm">
+              Попередній перегляд
+            </Link>
+          </div>
+          {(missing.length > 0 || !upcomingAny) && (
+            <p className="text-xs text-amber-900">
+              Щоб кнопка «Відправити на модерацію» стала активною, заповніть відсутні пункти нижче та додайте хоча б одну дату заїзду.
+            </p>
+          )}
+        </div>
+      )}
 
       {tour && (
         <ReviewPanel
@@ -203,12 +320,28 @@ export default function OrganizerTourEditPage() {
       )}
       {isNew && (
         <p className="rounded-xl bg-sand-50 p-3 text-sm text-stone-700">
-          Чернетку можна зберегти з неповними даними. Для погодження і публікації потрібні всі пункти, позначені «*», фото локацій
-          (мінімум {TOUR_MIN_PHOTOS}) і хоча б одна дата заїзду.
+          Чернетку можна зберегти з неповними даними. Для модерації і публікації потрібні всі пункти, позначені «*», фото локацій (мінімум{' '}
+          {TOUR_MIN_PHOTOS}) і хоча б одна дата заїзду.
         </p>
       )}
-      {notice && <p className="rounded-xl bg-teal/10 p-3 text-sm text-teal">{notice}</p>}
+      {notice && <p className="rounded-xl bg-teal/10 p-3 text-sm font-medium text-teal">{notice}</p>}
       {action.isError && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{formatApiError(action.error)}</p>}
+
+      {tour && (
+        <Card
+          title="Дати заїздів та вільні місця *"
+          hint="Додайте дати заїздів і керуйте кількістю вільних місць у верхній частині сторінки. Нові дати потребують погодження."
+        >
+          <DeparturesEditor
+            tourId={tour.id}
+            departures={tour.departures ?? []}
+            durationDays={tour.status === 'PUBLISHED' ? tour.live_duration_days : form.duration_days}
+            capacity={tour.status === 'PUBLISHED' ? tour.live_max_participants : form.max_participants}
+            locked={tour.status === 'PENDING'}
+            onChanged={() => refresh()}
+          />
+        </Card>
+      )}
 
       <form
         className="space-y-4"
@@ -315,9 +448,13 @@ export default function OrganizerTourEditPage() {
                         key={c.id}
                         type="button"
                         aria-pressed={on}
-                        className={`rounded-full border px-3 py-1 text-sm ${on ? 'border-teal bg-teal text-white' : 'border-border bg-surface'}`}
-                        onClick={() => set({ category_ids: on ? form.category_ids.filter((x) => x !== c.id) : [...form.category_ids, c.id] })}
+                        disabled={locked}
+                        className={`cursor-pointer select-none rounded-full border px-3 py-1.5 text-sm font-medium transition ${
+                          on ? 'border-teal bg-teal text-white shadow-xs' : 'border-border bg-surface text-ink hover:border-teal/60'
+                        }`}
+                        onClick={() => toggleCategory(c.id)}
                       >
+                        {on ? '✓ ' : ''}
                         {c.name}
                       </button>
                     )
@@ -333,7 +470,9 @@ export default function OrganizerTourEditPage() {
             </Field>
             <div className="space-y-1 text-sm">
               <p className="font-medium">Детальний опис</p>
-              <RichTextEditor value={form.content.description_html} onChange={(html) => setContent({ description_html: html })} disabled={locked} />
+              <Suspense fallback={<div className="h-44 animate-pulse rounded-xl bg-sand-100" />}>
+                <RichTextEditor value={form.content.description_html} onChange={(html) => setContent({ description_html: html })} disabled={locked} />
+              </Suspense>
             </div>
             <div data-field="content.gallery" />
             {errors['content.gallery'] && <p className="text-sm text-red-600">{errors['content.gallery']}</p>}
@@ -347,9 +486,6 @@ export default function OrganizerTourEditPage() {
           </Card>
 
           <Card title="Маршрут і програма">
-            <Field label="Маршрут" hint="Загальний опис маршруту">
-              <textarea className="input min-h-20" value={form.content.route} onChange={(e) => setContent({ route: e.target.value })} />
-            </Field>
             <ListField label="Точки маршруту" value={form.content.route_points} onChange={(route_points) => setContent({ route_points })} placeholder="Напр.: Львів" />
             <div data-field="content.program">
               <ProgramField value={form.content.program} onChange={(program) => setContent({ program })} durationDays={form.duration_days} error={errors['content.program']} />
@@ -374,8 +510,12 @@ export default function OrganizerTourEditPage() {
             {errors['content.price_includes'] && <p className="text-sm text-red-600">{errors['content.price_includes']}</p>}
             </div>
             <div data-field="content.price_excludes">
-              <ListField label="Що оплачується додатково *" value={form.content.price_excludes} onChange={(price_excludes) => setContent({ price_excludes })} placeholder="Напр.: авіаквитки, страхування" />
+              <ListField label="Що оплачується додатково *" value={form.content.price_excludes} onChange={(price_excludes) => setContent({ price_excludes })} placeholder="Напр.: вхідні квитки, дегустації" />
               {errors['content.price_excludes'] && <p className="text-sm text-red-600">{errors['content.price_excludes']}</p>}
+            </div>
+            <div data-field="content.not_included">
+              <ListField label="Що не входить у вартість" value={form.content.not_included} onChange={(not_included) => setContent({ not_included })} placeholder="Напр.: авіаквитки, медичне страхування, особисті витрати" />
+              {errors['content.not_included'] && <p className="text-sm text-red-600">{errors['content.not_included']}</p>}
             </div>
             <div data-field="content.booking_terms">
               <Field
@@ -414,29 +554,13 @@ export default function OrganizerTourEditPage() {
 
         <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-2xl border border-divider bg-page/95 p-3 backdrop-blur-sm" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
           <button type="submit" className="btn-primary" disabled={locked || save.isPending}>
-            {save.isPending ? 'Зберігаємо…' : isNew ? 'Створити чернетку' : tour?.status === 'PUBLISHED' ? 'Зберегти зміни' : 'Зберегти'}
+            {save.isPending ? 'Зберігаємо…' : isNew ? 'Зберегти чернетку' : tour?.status === 'PUBLISHED' ? 'Зберегти зміни' : 'Зберегти тур'}
           </button>
           {dirty && !isNew && <span className="text-sm text-amber-800">Є незбережені зміни</span>}
           {save.isError && !Object.keys(errors).length && <span className="text-sm text-red-600">{formatApiError(save.error)}</span>}
           {Object.keys(errors).length > 0 && <span className="text-sm text-red-600">Перевірте виділені поля</span>}
         </div>
       </form>
-
-      {tour && (
-        <Card
-          title="Дати заїздів"
-          hint="Кожен заїзд має свої дати й облік вільних місць. Минулі заїзди відвідувачам не показуються. Нові дати потребують погодження."
-        >
-          <DeparturesEditor
-            tourId={tour.id}
-            departures={tour.departures ?? []}
-            durationDays={tour.status === 'PUBLISHED' ? tour.live_duration_days : form.duration_days}
-            capacity={tour.status === 'PUBLISHED' ? tour.live_max_participants : form.max_participants}
-            locked={tour.status === 'PENDING'}
-            onChanged={() => refresh()}
-          />
-        </Card>
-      )}
     </div>
   )
 }
@@ -480,12 +604,12 @@ function ReviewPanel({
       <div className="flex flex-wrap gap-2">
         {!locked && (
           <button type="button" className="btn-primary text-sm" disabled={pending || !canSubmit || !hasDates || missing.length > 0} onClick={() => onAction('submit')}>
-            {tour.status === 'PUBLISHED' ? 'Надіслати зміни на погодження' : 'Надіслати на погодження'}
+            {tour.status === 'PUBLISHED' ? 'Відправити зміни на модерацію' : 'Відправити на модерацію'}
           </button>
         )}
         {locked && (
           <button type="button" className="btn-secondary text-sm" disabled={pending} onClick={() => onAction('withdraw')}>
-            Відкликати з погодження
+            Відкликати на доопрацювання
           </button>
         )}
         {tour.status === 'PUBLISHED' && tour.has_unpublished_changes && tour.changes_status !== 'pending' && (

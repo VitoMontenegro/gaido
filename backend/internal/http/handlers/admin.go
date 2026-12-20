@@ -474,7 +474,18 @@ func (h *Handlers) UploadMedia(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, mediaUploadError(err))
 		return
 	}
-	response.JSON(w, r, 201, map[string]string{"public_key": pub})
+	out := map[string]string{"public_key": pub}
+	if origFile, origHdr, errOrig := r.FormFile("original"); errOrig == nil {
+		defer origFile.Close()
+		if _, origPub, _, errSave := h.Media.SaveUpload(origFile, origHdr.Header.Get("Content-Type"), h.Cfg.MediaMaxUploadBytes); errSave == nil && origPub != "" {
+			out["original_key"] = origPub
+			_, _ = h.DB.Pool.Exec(r.Context(), `
+				INSERT INTO media_variants (public_key, original_key) VALUES ($1, $2)
+				ON CONFLICT (public_key) DO UPDATE SET original_key = EXCLUDED.original_key
+			`, pub, origPub)
+		}
+	}
+	response.JSON(w, r, 201, out)
 }
 func (h *Handlers) ServePublicMedia(w http.ResponseWriter, r *http.Request) {
 	key := chi.URLParam(r, "key")

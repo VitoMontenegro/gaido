@@ -253,45 +253,47 @@ export default function CountriesDirectory({
         <RegionSelect id={isHome ? 'home-countries-region' : 'countries-list-region'} value={region} onChange={setRegion} />
       </form>
 
-      <nav aria-label="Алфавіт" className="mt-4 -mx-5 min-w-0 overflow-x-auto px-5 md:mx-0 md:px-0">
-        <ul className="flex min-w-max gap-1">
-          <li>
-            <button
-              type="button"
-              aria-pressed={!activeLetter}
-              className={cn(
-                'min-h-8 rounded-lg px-2.5 text-sm font-medium transition',
-                !activeLetter ? 'bg-teal text-white' : 'text-ink hover:bg-sand-100',
-              )}
-              onClick={() => setLetter(null)}
-            >
-              Усі
-            </button>
-          </li>
-          {UK_ALPHABET.map((char) => {
-            const enabled = availableLetters.has(char)
-            const pressed = activeLetter === char
-            return (
-              <li key={char}>
-                <button
-                  type="button"
-                  disabled={!enabled}
-                  aria-pressed={pressed}
-                  className={cn(
-                    'min-h-8 min-w-7 rounded-md px-1 text-sm font-medium transition',
-                    pressed && 'bg-teal/10 text-teal',
-                    enabled && !pressed && 'text-ink hover:text-teal',
-                    !enabled && 'cursor-default text-muted-light',
-                  )}
-                  onClick={() => setLetter((current) => (current === char ? null : char))}
-                >
-                  {char}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </nav>
+      {!isHome && (
+        <nav aria-label="Алфавіт" className="mt-4 -mx-5 min-w-0 overflow-x-auto px-5 md:mx-0 md:px-0">
+          <ul className="flex min-w-max gap-1">
+            <li>
+              <button
+                type="button"
+                aria-pressed={!activeLetter}
+                className={cn(
+                  'min-h-8 rounded-lg px-2.5 text-sm font-medium transition',
+                  !activeLetter ? 'bg-teal text-white' : 'text-ink hover:bg-sand-100',
+                )}
+                onClick={() => setLetter(null)}
+              >
+                Усі
+              </button>
+            </li>
+            {UK_ALPHABET.map((char) => {
+              const enabled = availableLetters.has(char)
+              const pressed = activeLetter === char
+              return (
+                <li key={char}>
+                  <button
+                    type="button"
+                    disabled={!enabled}
+                    aria-pressed={pressed}
+                    className={cn(
+                      'min-h-8 min-w-7 rounded-md px-1 text-sm font-medium transition',
+                      pressed && 'bg-teal/10 text-teal',
+                      enabled && !pressed && 'text-ink hover:text-teal',
+                      !enabled && 'cursor-default text-muted-light',
+                    )}
+                    onClick={() => setLetter((current) => (current === char ? null : char))}
+                  >
+                    {char}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
+      )}
 
       {visibleCountries.length === 0 ? (
         <p className="mt-6 text-sm text-muted">Нічого не знайдено. Спробуйте іншу назву або регіон.</p>

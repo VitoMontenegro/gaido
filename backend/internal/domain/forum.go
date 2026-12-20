@@ -32,6 +32,7 @@ type Forum struct {
 	LastPost    *ForumLastPost `json:"last_post,omitempty"`
 	CanRead     bool           `json:"can_read"`
 	CanWrite    bool           `json:"can_write"`
+	UnreadCount int            `json:"unread_count,omitempty"`
 }
 
 type ForumTopic struct {
@@ -45,8 +46,10 @@ type ForumTopic struct {
 	Author        *ForumAuthor `json:"author,omitempty"`
 	PostCount     int          `json:"post_count"`
 	LastPostAt    *time.Time   `json:"last_post_at,omitempty"`
-	LastAuthor    *ForumAuthor `json:"last_author,omitempty"`
-	CreatedAt     time.Time    `json:"created_at"`
+	LastAuthor        *ForumAuthor `json:"last_author,omitempty"`
+	CreatedAt         time.Time    `json:"created_at"`
+	UnreadCount       int          `json:"unread_count,omitempty"`
+	FirstUnreadPostID int64        `json:"first_unread_post_id,omitempty"`
 }
 
 type ForumPost struct {

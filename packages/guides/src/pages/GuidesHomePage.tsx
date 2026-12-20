@@ -11,6 +11,7 @@ import GuideCard from '../components/GuideCard'
 import HorizontalSwiper from '../components/HorizontalSwiper'
 import HomeHero from '../components/HomeHero'
 import PopularDestinationsRow from '../components/home/PopularDestinationsRow'
+import ToursPromoBanner from '../components/home/ToursPromoBanner'
 import CountriesDirectory from '../components/countries/CountriesDirectory'
 import ApiErrorBanner from '../components/ApiErrorBanner'
 import { Seo } from '../lib/seo'
@@ -231,6 +232,8 @@ export default function GuidesHomePage() {
         ) : undefined}
       />
 
+      <ToursPromoBanner />
+
       <section className="container-site pt-10 md:pt-12">
         <CountriesDirectory
           variant="home"
@@ -308,17 +311,6 @@ export default function GuidesHomePage() {
         </section>
       )}
 
-      {seoTextParagraphs.length > 0 && (
-        <section className="container-site py-12">
-          <h2 className="section-title-sm mb-4">Екскурсії українською за кордоном</h2>
-          {seoTextParagraphs.map((paragraph, i) => (
-            <p key={i} className={`max-w-4xl text-base leading-relaxed text-muted${i > 0 ? ' mt-4' : ''}`}>
-              {paragraph}
-            </p>
-          ))}
-        </section>
-      )}
-
       {journalArticles.length > 0 && (
         <section className="border-y border-divider bg-surface py-8 md:py-10">
           <div className="container-site">
@@ -339,27 +331,30 @@ export default function GuidesHomePage() {
         </section>
       )}
 
+      {seoTextParagraphs.length > 0 && (
+        <section className="container-site py-12">
+          <h2 className="section-title-sm mb-4">Екскурсії українською за кордоном</h2>
+          {seoTextParagraphs.map((paragraph, i) => (
+            <p key={i} className={`max-w-4xl text-base leading-relaxed text-muted${i > 0 ? ' mt-4' : ''}`}>
+              {paragraph}
+            </p>
+          ))}
+        </section>
+      )}
+
       {showAbout && (
-        <section className="bg-surface py-14">
-          <div className="container-site grid items-center gap-10 md:grid-cols-2">
+        <section className="bg-surface py-12">
+          <div className="container-site grid items-center gap-8 md:grid-cols-2">
             <div>
-              <h2 className="section-title-sm mb-4">{content.about_title || 'Про нас'}</h2>
-              {aboutParagraphs.map((paragraph, i) => (
-                <p key={i} className={`text-base leading-relaxed text-muted${i > 0 ? ' mt-4' : ''}`}>
+              <h2 className="section-title-sm mb-3">{content.about_title || 'Про нас'}</h2>
+              {aboutParagraphs.slice(0, 1).map((paragraph, i) => (
+                <p key={i} className="text-base leading-relaxed text-muted">
                   {paragraph}
                 </p>
               ))}
-              {aboutButtonLabel && aboutButtonUrl && (
-                aboutButtonUrl.startsWith('http') ? (
-                  <a href={aboutButtonUrl} className="btn-accent mt-6">
-                    {aboutButtonLabel}
-                  </a>
-                ) : (
-                  <Link to={aboutButtonUrl} className="btn-accent mt-6">
-                    {aboutButtonLabel}
-                  </Link>
-                )
-              )}
+              <Link to={aboutButtonUrl.startsWith('http') ? '/about' : aboutButtonUrl} className="btn-accent mt-5">
+                {aboutButtonLabel || 'Дізнатися більше'}
+              </Link>
             </div>
             {aboutImage ? (
               <img
