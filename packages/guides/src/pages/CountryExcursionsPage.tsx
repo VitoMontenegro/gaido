@@ -26,6 +26,7 @@ import {
 import { pageTitle } from '@gaido/site-urls/brand'
 import { cn } from '@gaido/ui-primitives/cn'
 import { rankGuidesByExcursions } from '../lib/rankGuides'
+import { trackCatalogEvent } from '../lib/funnelSession'
 
 function lowestOffer(items: ExcursionItem[]) {
   let price = 0
@@ -61,6 +62,11 @@ export default function CountryExcursionsPage() {
   useEffect(() => {
     setShown(EXCURSIONS_PAGE)
   }, [countrySlug])
+  useEffect(() => {
+    if (country?.id) {
+      void trackCatalogEvent({ event_type: 'country_view', country_id: country.id })
+    }
+  }, [country?.id])
   const { data: excursions, isLoading } = useQuery({
     queryKey: ['excursions', 'country', countrySlug],
     queryFn: async () => {

@@ -815,13 +815,9 @@ func (h *Handlers) TrackGuideEvent(w http.ResponseWriter, r *http.Request) {
 	if uid > 0 {
 		userPtr = &uid
 	}
-	// Свой профиль гид не засчитывает ни в визиты, ни в клики.
-	// Админ и сессия «войти как гид» не попадают только в визиты профиля и экскурсий.
-	if uid > 0 && uid == g.UserID {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	if unique && internalFunnelViewer(r.Context(), uid, g.UserID) {
+	// Ігноруємо внутрішній трафік (адмін, модератор, сесія «увійти як гід», сам гід) та ботів
+	// як для переглядів, так і для всіх кліків по кнопках/контактах.
+	if internalFunnelViewer(r.Context(), uid, g.UserID) || isLikelyBotUA(r.UserAgent()) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -829,11 +825,15 @@ func (h *Handlers) TrackGuideEvent(w http.ResponseWriter, r *http.Request) {
 	if utf8.RuneCountInString(session) > 64 {
 		session = session[:64]
 	}
-	_ = h.Inquiries.InsertFunnel(r.Context(), g.ID, req.ExcursionID, userPtr, session, req.EventType, unique)
+	contactType := strings.ToLower(strings.TrimSpace(req.ContactType))
+	if len(contactType) > 32 {
+		contactType = contactType[:32]
+	}
+	_ = h.Inquiries.InsertFunnelWithContact(r.Context(), g.ID, req.ExcursionID, userPtr, session, req.EventType, contactType, unique)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// internalFunnelViewer — сам гид, администратор или админ в режиме «войти как гид».
+// internalFunnelViewer — сам гид, администратор, модератор или админ в режиме «войти как гид».
 func internalFunnelViewer(ctx context.Context, viewerID, guideUserID int64) bool {
 	if viewerID > 0 && viewerID == guideUserID {
 		return true
@@ -841,5 +841,5 @@ func internalFunnelViewer(ctx context.Context, viewerID, guideUserID int64) bool
 	if impersonate.FromContext(ctx) != nil {
 		return true
 	}
-	return hasAnyRole(middleware.RolesFromContext(ctx), domain.RoleAdmin)
+	return hasAnyRole(middleware.RolesFromContext(ctx), domain.RoleAdmin, domain.RoleModerator)
 }

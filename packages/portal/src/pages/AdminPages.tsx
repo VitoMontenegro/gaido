@@ -10,6 +10,7 @@ import { useHasRole, useMe } from '@gaido/api-client/hooks/useAuth'
 import { SiteContentEditor } from '../components/SiteContentEditor'
 import { AdminExcursionsList, AdminGuidesList, AdminReviewsList, AdminUsersList, AdminCarriersList, AdminTransportRidesList, AdminProvidersList, AdminOfferingsList, AdminComplaintsList } from '../components/AdminEntityLists'
 import AdminInquiriesPanel from '../components/AdminInquiriesPanel'
+import AdminAnalyticsRankings from '../components/AdminAnalyticsRankings'
 import { ArticlesEditor } from '../components/ArticlesEditor'
 import { PlacePagesEditor } from '../components/PlacePagesEditor'
 import { formatPrice } from '../components/excursionUi'
@@ -135,20 +136,25 @@ export default function AdminPage() {
           </div>
         )}
 
-        {tab === 'analytics' && analytics && (
-          <AnalyticsDashboard
-            data={analytics}
-            onOpenUsers={() => setTab('users')}
-            onOpenGuides={() => { setGuidesFilter('ACTIVE'); setTab('guides') }}
-            onOpenExcursions={() => setTab('excursions')}
-            onOpenReviews={() => setTab('reviews')}
-            onOpenCarriers={() => { setCarriersFilter(undefined); setTab('carriers') }}
-            onOpenVezu={() => { setVezuFilter(undefined); setTab('vezu') }}
-            onOpenProviders={() => { setProvidersFilter(undefined); setTab('providers') }}
-            onOpenOfferings={() => { setOfferingsFilter(undefined); setTab('offerings') }}
-            onOpenComplaints={() => { setComplaintsFilter('open'); setTab('complaints') }}
-            onOpenInquiries={() => setTab('inquiries')}
-          />
+        {tab === 'analytics' && (
+          <div className="space-y-6">
+            {analytics && (
+              <AnalyticsDashboard
+                data={analytics}
+                onOpenUsers={() => setTab('users')}
+                onOpenGuides={() => { setGuidesFilter('ACTIVE'); setTab('guides') }}
+                onOpenExcursions={() => setTab('excursions')}
+                onOpenReviews={() => setTab('reviews')}
+                onOpenCarriers={() => { setCarriersFilter(undefined); setTab('carriers') }}
+                onOpenVezu={() => { setVezuFilter(undefined); setTab('vezu') }}
+                onOpenProviders={() => { setProvidersFilter(undefined); setTab('providers') }}
+                onOpenOfferings={() => { setOfferingsFilter(undefined); setTab('offerings') }}
+                onOpenComplaints={() => { setComplaintsFilter('open'); setTab('complaints') }}
+                onOpenInquiries={() => setTab('inquiries')}
+              />
+            )}
+            <AdminAnalyticsRankings />
+          </div>
         )}
 
         {tab === 'users' && <AdminUsersList />}

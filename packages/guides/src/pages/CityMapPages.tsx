@@ -26,6 +26,7 @@ import {
 } from '../lib/seoTemplates'
 import { pageTitle } from '@gaido/site-urls/brand'
 import { rankGuidesByExcursions } from '../lib/rankGuides'
+import { trackCatalogEvent } from '../lib/funnelSession'
 
 const CITY_EXCURSIONS_PAGE = 12
 
@@ -117,6 +118,11 @@ export default function CityPage() {
   useEffect(() => {
     setShownExcursions(CITY_EXCURSIONS_PAGE)
   }, [slug])
+  useEffect(() => {
+    if (city?.id) {
+      void trackCatalogEvent({ event_type: 'city_view', city_id: city.id, country_id: city.country_id })
+    }
+  }, [city?.id, city?.country_id])
   const { data: placePage } = useQuery({
     queryKey: ['place-page', 'city', slug],
     queryFn: () => placePagesApi.public('city', slug),
