@@ -321,6 +321,7 @@ export type AdminAnalyticsRankingsResponse = {
     city_id: number
     city_slug: string
     city_name: string
+    country_id: number
     country_name: string
     views: number
     clicks: number
@@ -331,6 +332,8 @@ export type AdminAnalyticsRankingsResponse = {
     guide_id: number
     display_name: string
     slug: string
+    city_name: string
+    country_name: string
     profile_views: number
     excursion_views: number
     card_clicks: number
@@ -340,9 +343,39 @@ export type AdminAnalyticsRankingsResponse = {
   }[]
 }
 
+export type AdminAnalyticsEventRow = {
+  id: number
+  source: 'catalog' | 'guide'
+  event_type: string
+  contact_type: string
+  created_at: string
+  country_id: number
+  country_name: string
+  country_slug: string
+  city_id: number
+  city_name: string
+  city_slug: string
+  guide_id: number
+  guide_name: string
+  guide_slug: string
+  excursion_title: string
+  excursion_slug: string
+  visitor_country: string
+  visitor_city: string
+}
+
 export const adminApi = {
   analytics: () => api<AdminAnalytics>('/api/v1/admin/analytics'),
   analyticsRankings: (days = 28) => api<AdminAnalyticsRankingsResponse>(`/api/v1/admin/analytics/rankings?days=${days}`),
+  analyticsEvents: (params: { days?: number; scope?: string; country_id?: number; city_id?: number; guide_id?: number }) => {
+    const sp = new URLSearchParams()
+    if (params.days) sp.set('days', String(params.days))
+    if (params.scope) sp.set('scope', params.scope)
+    if (params.country_id) sp.set('country_id', String(params.country_id))
+    if (params.city_id) sp.set('city_id', String(params.city_id))
+    if (params.guide_id) sp.set('guide_id', String(params.guide_id))
+    return api<{ items: AdminAnalyticsEventRow[] }>(`/api/v1/admin/analytics/events?${sp.toString()}`)
+  },
   settings: () => api<AdminSettings>('/api/v1/admin/settings'),
   updateSettings: (body: Partial<AdminSettings>) =>
     api<AdminSettings>('/api/v1/admin/settings', { method: 'PUT', body: JSON.stringify(body) }),

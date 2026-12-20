@@ -444,6 +444,11 @@ func (r *InquiryRepo) InsertFunnel(ctx context.Context, guideID int64, excursion
 }
 
 func (r *InquiryRepo) InsertFunnelWithContact(ctx context.Context, guideID int64, excursionID *int64, userID *int64, sessionKey, eventType, contactType string, uniqueDaily bool) error {
+	_, err := r.InsertFunnelDetailed(ctx, guideID, excursionID, userID, sessionKey, eventType, contactType, "", "", "", uniqueDaily)
+	return err
+}
+
+func (r *InquiryRepo) InsertFunnelDetailed(ctx context.Context, guideID int64, excursionID *int64, userID *int64, sessionKey, eventType, contactType, visitorCountry, visitorCity, visitorIP string, uniqueDaily bool) (int64, error) {
 	if uniqueDaily {
 		var exists int
 		err := r.db.Pool.QueryRow(ctx, `
@@ -456,17 +461,19 @@ func (r *InquiryRepo) InsertFunnelWithContact(ctx context.Context, guideID int64
 			LIMIT 1
 		`, guideID, eventType, excursionID, userID, sessionKey).Scan(&exists)
 		if err == nil {
-			return nil
+			return 0, nil
 		}
 		if err != pgx.ErrNoRows {
-			return err
+			return 0, err
 		}
 	}
-	_, err := r.db.Pool.Exec(ctx, `
-		INSERT INTO guide_funnel_events (guide_id, excursion_id, user_id, session_key, event_type, contact_type)
-		VALUES ($1,$2,$3,$4,$5,$6)
-	`, guideID, excursionID, userID, sessionKey, eventType, contactType)
-	return err
+	var id int64
+	err := r.db.Pool.QueryRow(ctx, `
+		INSERT INTO guide_funnel_events (guide_id, excursion_id, user_id, session_key, event_type, contact_type, visitor_country, visitor_city, visitor_ip)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+		RETURNING id
+	`, guideID, excursionID, userID, sessionKey, eventType, contactType, visitorCountry, visitorCity, visitorIP).Scan(&id)
+	return id, err
 }
 
 func (r *InquiryRepo) FunnelStats(ctx context.Context, guideID int64, from, to time.Time) (domain.GuideFunnelStats, error) {
