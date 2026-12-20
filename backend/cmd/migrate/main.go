@@ -39,7 +39,7 @@ func main() {
 
 	switch *cmd {
 	case "up":
-		err = goose.Up(db, "migrations")
+		err = goose.Up(db, "migrations", goose.WithAllowMissing())
 	case "down":
 		err = goose.Down(db, "migrations")
 	default:

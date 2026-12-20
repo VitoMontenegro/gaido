@@ -440,6 +440,10 @@ func (r *InquiryRepo) ListClients(ctx context.Context, guideID int64) ([]domain.
 }
 
 func (r *InquiryRepo) InsertFunnel(ctx context.Context, guideID int64, excursionID *int64, userID *int64, sessionKey, eventType string, uniqueDaily bool) error {
+	return r.InsertFunnelWithContact(ctx, guideID, excursionID, userID, sessionKey, eventType, "", uniqueDaily)
+}
+
+func (r *InquiryRepo) InsertFunnelWithContact(ctx context.Context, guideID int64, excursionID *int64, userID *int64, sessionKey, eventType, contactType string, uniqueDaily bool) error {
 	if uniqueDaily {
 		var exists int
 		err := r.db.Pool.QueryRow(ctx, `
@@ -459,9 +463,9 @@ func (r *InquiryRepo) InsertFunnel(ctx context.Context, guideID int64, excursion
 		}
 	}
 	_, err := r.db.Pool.Exec(ctx, `
-		INSERT INTO guide_funnel_events (guide_id, excursion_id, user_id, session_key, event_type)
-		VALUES ($1,$2,$3,$4,$5)
-	`, guideID, excursionID, userID, sessionKey, eventType)
+		INSERT INTO guide_funnel_events (guide_id, excursion_id, user_id, session_key, event_type, contact_type)
+		VALUES ($1,$2,$3,$4,$5,$6)
+	`, guideID, excursionID, userID, sessionKey, eventType, contactType)
 	return err
 }
 

@@ -101,6 +101,7 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 		api.With(optionalAuth).Get("/excursions/{slug}/dates", h.ListExcursionDatesPublic)
 		api.With(optionalAuth).Get("/excursions/{slug}", h.GetExcursion)
 		api.With(optionalAuth, middleware.AuthRateLimit(60, time.Minute, cfg.TrustProxy)).Post("/guide-events", h.TrackGuideEvent)
+		api.With(optionalAuth, middleware.AuthRateLimit(120, time.Minute, cfg.TrustProxy)).Post("/analytics/event", h.TrackCatalogEvent)
 
 		// Тури (багатоденні збірні поїздки).
 		api.Get("/tours", h.ListTours)
@@ -324,6 +325,7 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 			ar.Patch("/admin/providers/{id}/slug", h.AdminUpdateProviderSlug)
 			ar.Patch("/admin/carriers/{id}/slug", h.AdminUpdateCarrierSlug)
 			ar.Get("/admin/analytics", h.AdminAnalytics)
+			ar.Get("/admin/analytics/rankings", h.AdminAnalyticsRankings)
 			ar.Get("/admin/inquiries", h.AdminListInquiries)
 			ar.Get("/admin/plans", h.ListPlans)
 			ar.Get("/admin/settings", h.AdminGetSettings)

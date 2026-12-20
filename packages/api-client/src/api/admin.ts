@@ -298,8 +298,51 @@ function adminListQuery(params?: AdminListParams): string {
 /** Ролі, які адміністратор може видавати й знімати вручну. */
 export type AdminManagedRole = 'ROLE_GUIDE' | 'ROLE_CARRIER' | 'ROLE_PROVIDER'
 
+export type AdminAnalyticsRankingsResponse = {
+  days: number
+  from: string
+  to: string
+  summary: {
+    country_views: number
+    city_views: number
+    guide_profile_views: number
+    guide_clicks: number
+  }
+  countries: {
+    country_id: number
+    country_slug: string
+    country_name: string
+    views: number
+    clicks: number
+    unique_sessions: number
+    total_actions: number
+  }[]
+  cities: {
+    city_id: number
+    city_slug: string
+    city_name: string
+    country_name: string
+    views: number
+    clicks: number
+    unique_sessions: number
+    total_actions: number
+  }[]
+  guides: {
+    guide_id: number
+    display_name: string
+    slug: string
+    profile_views: number
+    excursion_views: number
+    card_clicks: number
+    contact_clicks: number
+    inquiries: number
+    total_clicks: number
+  }[]
+}
+
 export const adminApi = {
   analytics: () => api<AdminAnalytics>('/api/v1/admin/analytics'),
+  analyticsRankings: (days = 28) => api<AdminAnalyticsRankingsResponse>(`/api/v1/admin/analytics/rankings?days=${days}`),
   settings: () => api<AdminSettings>('/api/v1/admin/settings'),
   updateSettings: (body: Partial<AdminSettings>) =>
     api<AdminSettings>('/api/v1/admin/settings', { method: 'PUT', body: JSON.stringify(body) }),
