@@ -284,6 +284,7 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 			ar.Patch("/admin/carriers/{id}/slug", h.AdminUpdateCarrierSlug)
 			ar.Get("/admin/analytics", h.AdminAnalytics)
 			ar.Get("/admin/analytics/rankings", h.AdminAnalyticsRankings)
+			ar.Get("/admin/analytics/events", h.AdminAnalyticsEvents)
 			ar.Get("/admin/inquiries", h.AdminListInquiries)
 			ar.Get("/admin/plans", h.ListPlans)
 			ar.Get("/admin/settings", h.AdminGetSettings)

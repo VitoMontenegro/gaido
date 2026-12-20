@@ -829,7 +829,10 @@ func (h *Handlers) TrackGuideEvent(w http.ResponseWriter, r *http.Request) {
 	if len(contactType) > 32 {
 		contactType = contactType[:32]
 	}
-	_ = h.Inquiries.InsertFunnelWithContact(r.Context(), g.ID, req.ExcursionID, userPtr, session, req.EventType, contactType, unique)
+	vIP, vCountry, vCity, needsLookup := extractVisitorGeo(r)
+	if id, err := h.Inquiries.InsertFunnelDetailed(r.Context(), g.ID, req.ExcursionID, userPtr, session, req.EventType, contactType, vCountry, vCity, vIP, unique); err == nil && id > 0 && needsLookup {
+		h.enrichVisitorGeoAsync("guide_funnel_events", id, vIP)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
