@@ -237,15 +237,17 @@ export default function TourPage() {
             )}
           </Section>
 
-          {(content.route || content.route_points.length > 0 || content.start_city || content.end_city) && (
+          {(content.route_points.length > 0 || content.route || content.start_city || content.end_city) && (
             <Section title="Маршрут">
-              {(content.start_city || content.end_city) && (
+              {content.route_points.length > 0 ? (
+                <p className="font-medium">{content.route_points.join(' → ')}</p>
+              ) : content.route ? (
+                <Paragraphs text={content.route} />
+              ) : (
                 <p className="font-medium">
                   {content.start_city || '—'} → {content.end_city || '—'}
                 </p>
               )}
-              <Paragraphs text={content.route} />
-              {content.route_points.length > 0 && <p className="font-medium">{content.route_points.join(' → ')}</p>}
             </Section>
           )}
 
