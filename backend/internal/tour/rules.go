@@ -77,6 +77,22 @@ func Normalize(f *Fields, s Sanitizers) {
 	if f.CountryID != nil && *f.CountryID <= 0 {
 		f.CountryID = nil
 	}
+	seenC := map[int64]bool{}
+	cids := make([]int64, 0, len(f.CountryIDs))
+	for _, id := range f.CountryIDs {
+		if id > 0 && !seenC[id] {
+			seenC[id] = true
+			cids = append(cids, id)
+		}
+	}
+	f.CountryIDs = cids
+	if len(f.CountryIDs) == 0 && f.CountryID != nil {
+		f.CountryIDs = []int64{*f.CountryID}
+	}
+	if len(f.CountryIDs) > 0 {
+		id := f.CountryIDs[0]
+		f.CountryID = &id
+	}
 	if f.StartCityID != nil && *f.StartCityID <= 0 {
 		f.StartCityID = nil
 	}
@@ -171,7 +187,7 @@ func ValidateFields(f Fields) []FieldError {
 	case n > maxTitleLen:
 		add("title", fmt.Sprintf("Назва — максимум %d символів", maxTitleLen))
 	}
-	if f.CountryID == nil {
+	if len(f.CountryIDs) == 0 && f.CountryID == nil {
 		add("country_id", "Оберіть країну (напрямок) тура")
 	}
 	if runes(f.Destination) > maxDestinationLen {
@@ -273,6 +289,54 @@ func ValidateFields(f Fields) []FieldError {
 	return errs
 }
 
+// ValidateSave — межі полів для чернетки. Порожні обовʼязкові поля дозволені:
+// «Зберегти чернетку» не блокує незаповнену форму.
+func ValidateSave(f Fields) []FieldError {
+	filled := f
+	if runes(filled.Title) < minTitleLen {
+		filled.Title = "Чернетка тура"
+	}
+	if len(filled.CountryIDs) == 0 && filled.CountryID == nil {
+		id := int64(1)
+		filled.CountryID = &id
+	}
+	if filled.DurationDays < MinDurationDays {
+		filled.DurationDays = MinDurationDays
+	}
+	if filled.Price <= 0 {
+		filled.Price = 1
+	}
+	if !validCurrency(filled.Currency) {
+		filled.Currency = "EUR"
+	}
+	if filled.MaxParticipants < 1 {
+		filled.MaxParticipants = 1
+	}
+	var errs []FieldError
+	for _, e := range ValidateFields(filled) {
+		switch e.Field {
+		case "title", "country_id", "duration_days", "price", "currency", "max_participants":
+			continue
+		default:
+			errs = append(errs, e)
+		}
+	}
+	if n := runes(f.Title); n > maxTitleLen {
+		errs = append(errs, FieldError{Field: "title", Message: fmt.Sprintf("Назва — максимум %d символів", maxTitleLen)})
+	}
+	if f.DurationDays != 0 && (f.DurationDays < MinDurationDays || f.DurationDays > MaxDurationDays) {
+		msg := fmt.Sprintf("Тривалість — максимум %d днів", MaxDurationDays)
+		if f.DurationDays < MinDurationDays {
+			msg = "Тур триває щонайменше 2 дні. Одноденні поїздки додавайте як екскурсії"
+		}
+		errs = append(errs, FieldError{Field: "duration_days", Message: msg})
+	}
+	if math.IsNaN(f.Price) || f.Price < 0 || f.Price > maxPrice {
+		errs = append(errs, FieldError{Field: "price", Message: "Некоректна ціна"})
+	}
+	return errs
+}
+
 // MinGalleryPhotos — мінімум фото локацій для публікації.
 const MinGalleryPhotos = 3
 
@@ -300,6 +364,23 @@ func ValidateForSubmit(f Fields) []FieldError {
 		if len(missing) > 0 {
 			add("content.program", "Опишіть програму на кожен день (бракує: "+strings.Join(missing, ", ")+")")
 		}
+	}
+	if f.MultiCountry && len(f.CountryIDs) < 2 {
+		add("country_ids", "Додайте щонайменше 2 країни")
+	}
+	if len(f.CategoryIDs) == 0 {
+		add("category_ids", "Оберіть вид туру")
+	}
+	if runes(c.Summary) == 0 {
+		add("content.summary", "Заповніть це поле")
+	}
+	if f.CoverImageURL == "" && len(c.Gallery) == 0 {
+		add("cover_image_url", "Заповніть це поле")
+	}
+	if len(f.CountryIDs) > 1 {
+		// кілька країн — ок; 1 країна теж ок. 0 уже перевірено в ValidateFields.
+	} else if len(f.CountryIDs) == 0 && f.CountryID == nil {
+		add("country_id", "Заповніть це поле")
 	}
 	if c.StartCity == "" {
 		add("content.start_city", "Вкажіть місто старту")

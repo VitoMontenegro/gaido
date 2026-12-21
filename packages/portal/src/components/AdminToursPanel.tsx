@@ -205,7 +205,7 @@ function TourReview({ id }: { id: number }) {
   )
 }
 
-const EMPTY_CAT: Partial<TourCategory> = { name: '', slug: '', group: 'main', sort_order: 100, is_active: true, seo_title: '', seo_description: '', intro: '' }
+const EMPTY_CAT: Partial<TourCategory> = { name: '', slug: '', group: 'main', sort_order: 100, is_active: true, seo_title: '', seo_description: '', intro: '', image_url: '' }
 
 function CategoriesEditor() {
   const qc = useQueryClient()
@@ -277,6 +277,10 @@ function CategoriesEditor() {
             <label className="text-sm sm:col-span-2">
               <span className="mb-1 block">Вступний текст сторінки добірки</span>
               <textarea className="input min-h-24" value={edit.intro ?? ''} onChange={(e) => setEdit({ ...edit, intro: e.target.value })} />
+            </label>
+            <label className="text-sm sm:col-span-2">
+              <span className="mb-1 block">Картинка плитки (URL)</span>
+              <input className="input" value={edit.image_url ?? ''} onChange={(e) => setEdit({ ...edit, image_url: e.target.value })} placeholder="/images/tours/slug.jpg" />
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={edit.is_active ?? true} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} />

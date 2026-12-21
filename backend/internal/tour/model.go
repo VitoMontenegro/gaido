@@ -123,6 +123,8 @@ type Content struct {
 type Fields struct {
 	Title           string  `json:"title"`
 	CountryID       *int64  `json:"country_id"`
+	CountryIDs      []int64 `json:"country_ids"`
+	MultiCountry    bool    `json:"multi_country"`
 	StartCityID     *int64  `json:"start_city_id"`
 	Destination     string  `json:"destination"`
 	DurationDays    int     `json:"duration_days"`
@@ -132,6 +134,14 @@ type Fields struct {
 	CoverImageURL   string  `json:"cover_image_url"`
 	CategoryIDs     []int64 `json:"category_ids"`
 	Content         Content `json:"content"`
+}
+
+// TourCountry — країна маршруту (порядок = position).
+type TourCountry struct {
+	ID       int64  `json:"id"`
+	Slug     string `json:"slug"`
+	Name     string `json:"name"`
+	Position int    `json:"position"`
 }
 
 type Category struct {
@@ -144,6 +154,7 @@ type Category struct {
 	SEOTitle       string `json:"seo_title"`
 	SEODescription string `json:"seo_description"`
 	Intro          string `json:"intro"`
+	ImageURL       string `json:"image_url"`
 	TourCount      int    `json:"tour_count"`
 }
 
@@ -213,20 +224,36 @@ type Tour struct {
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
 
-	Categories []Category  `json:"categories"`
-	Departures []Departure `json:"departures,omitempty"`
-	Organizer  *Organizer  `json:"organizer,omitempty"`
+	Categories []Category    `json:"categories"`
+	Countries  []TourCountry `json:"countries"`
+	Departures []Departure   `json:"departures,omitempty"`
+	Organizer  *Organizer    `json:"organizer,omitempty"`
 
 	// Агрегати для списків.
-	NextDeparture     *Departure `json:"next_departure,omitempty"`
-	UpcomingCount     int        `json:"upcoming_count"`
-	PendingDepartures int        `json:"pending_departures"`
-	DraftDepartures   int        `json:"draft_departures"`
-	HasUnpublished    bool       `json:"has_unpublished_changes"`
-	OrganizerName     string     `json:"organizer_name,omitempty"`
-	OrganizerUserID   int64      `json:"-"`
-	OrganizerStatus   string     `json:"-"`
-	draftPayload      []byte
+	NextDeparture      *Departure `json:"next_departure,omitempty"`
+	UpcomingCount      int        `json:"upcoming_count"`
+	PendingDepartures  int        `json:"pending_departures"`
+	DraftDepartures    int        `json:"draft_departures"`
+	HasUnpublished     bool       `json:"has_unpublished_changes"`
+	OrganizerName      string     `json:"organizer_name,omitempty"`
+	OrganizerLogoURL   string     `json:"organizer_logo_url,omitempty"`
+	OrganizerUserID    int64      `json:"-"`
+	OrganizerStatus    string     `json:"-"`
+	draftPayload       []byte
+}
+
+// CategorySlugAliases — старі адреси видів турів → актуальний slug (порожнє = увесь каталог).
+var CategorySlugAliases = map[string]string{
+	"rizdvyani-novorichni": "svyatkovi-tury",
+	"fototury":             "",
+	"hiking":               "pokhody-velo-sport",
+}
+
+func ResolveCategorySlug(slug string) string {
+	if next, ok := CategorySlugAliases[slug]; ok {
+		return next
+	}
+	return slug
 }
 
 // DraftPayload — сирі неопубліковані правки (для репозиторію/хендлерів).

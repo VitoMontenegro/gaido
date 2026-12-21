@@ -35,6 +35,12 @@ export function GuideOverviewPage() {
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h2 className="font-display text-xl font-bold">Кабінет гіда</h2>
+        <Link className="btn-secondary py-2 text-sm" to="/account/tours">
+          Кабінет турів →
+        </Link>
+      </div>
       <section className="card flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-semibold">Багатоденні тури</h2>

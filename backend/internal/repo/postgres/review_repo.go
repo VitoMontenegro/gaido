@@ -15,18 +15,21 @@ type ReviewRepo struct{ db *DB }
 func NewReviewRepo(db *DB) *ReviewRepo { return &ReviewRepo{db: db} }
 
 var reviewListSelect = `
-	SELECT r.id, r.guide_id, r.author_id, r.rating, r.text, r.status, r.excursion_id,
+	SELECT r.id, COALESCE(r.guide_id, 0), r.author_id, r.rating, r.text, r.status, COALESCE(r.excursion_id, 0),
 		r.created_at,
 		COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login) AS author_name,
 		COALESCE(e.title, '') AS excursion_title,
 		COALESCE(e.slug, '') AS excursion_slug,
 		CASE WHEN gp.status = 'ACTIVE' AND ` + GuideHasPublicContactSQL("gp") + ` THEN COALESCE(gp.display_name, '') ELSE '' END,
 		COALESCE(` + PublicGuideSlugExpr("gp") + `, ''),
-		CASE WHEN gp.status = 'ACTIVE' AND ` + GuideHasPublicContactSQL("gp") + ` THEN COALESCE(gp.avatar_url, '') ELSE '' END
+		CASE WHEN gp.status = 'ACTIVE' AND ` + GuideHasPublicContactSQL("gp") + ` THEN COALESCE(gp.avatar_url, '') ELSE '' END,
+		COALESCE(r.tour_id, 0), COALESCE(t.title, ''), COALESCE(t.slug, ''), COALESCE(o.name, ''), COALESCE(o.logo_url, '')
 	FROM guide_reviews r
 	JOIN users u ON u.id = r.author_id
 	LEFT JOIN excursions e ON e.id = r.excursion_id
-	LEFT JOIN guide_profiles gp ON gp.id = r.guide_id`
+	LEFT JOIN guide_profiles gp ON gp.id = r.guide_id
+	LEFT JOIN tours t ON t.id = r.tour_id
+	LEFT JOIN tour_organizers o ON o.id = t.organizer_id`
 
 func (r *ReviewRepo) Create(ctx context.Context, guideID, authorID, excursionID int64, rating int, text string) (int64, error) {
 	var id int64
@@ -52,11 +55,11 @@ func (r *ReviewRepo) SavePhotos(ctx context.Context, reviewID int64, keys []stri
 
 func (r *ReviewRepo) GetByID(ctx context.Context, id int64) (*domain.Review, error) {
 	row := r.db.Pool.QueryRow(ctx, `
-		SELECT id, guide_id, author_id, rating, text, status, excursion_id
+		SELECT id, COALESCE(guide_id, 0), author_id, rating, text, status, COALESCE(excursion_id, 0), COALESCE(tour_id, 0)
 		FROM guide_reviews WHERE id=$1
 	`, id)
 	var rv domain.Review
-	err := row.Scan(&rv.ID, &rv.GuideID, &rv.AuthorID, &rv.Rating, &rv.Text, &rv.Status, &rv.ExcursionID)
+	err := row.Scan(&rv.ID, &rv.GuideID, &rv.AuthorID, &rv.Rating, &rv.Text, &rv.Status, &rv.ExcursionID, &rv.TourID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -99,7 +102,7 @@ func (r *ReviewRepo) ListRecentPublished(ctx context.Context, limit, offset int)
 		offset = 0
 	}
 	return r.listReviews(ctx, reviewListSelect+`
-		WHERE r.status=$1
+		WHERE r.status=$1 AND r.excursion_id IS NOT NULL
 		ORDER BY r.created_at DESC, r.id DESC
 		LIMIT $2 OFFSET $3
 	`, domain.ReviewPublished, limit, offset)
@@ -108,7 +111,7 @@ func (r *ReviewRepo) ListRecentPublished(ctx context.Context, limit, offset int)
 func (r *ReviewRepo) CountPublished(ctx context.Context) (int, error) {
 	var total int
 	err := r.db.Pool.QueryRow(ctx, `
-		SELECT COUNT(*) FROM guide_reviews WHERE status=$1
+		SELECT COUNT(*) FROM guide_reviews WHERE status=$1 AND excursion_id IS NOT NULL
 	`, domain.ReviewPublished).Scan(&total)
 	return total, err
 }
@@ -117,9 +120,65 @@ func (r *ReviewRepo) PublishedRatingStats(ctx context.Context) (avg float64, cou
 	err = r.db.Pool.QueryRow(ctx, `
 		SELECT COALESCE(AVG(rating)::float8, 0), COUNT(*)::int
 		FROM guide_reviews
-		WHERE status=$1
+		WHERE status=$1 AND excursion_id IS NOT NULL
 	`, domain.ReviewPublished).Scan(&avg, &count)
 	return avg, count, err
+}
+
+func (r *ReviewRepo) ListRecentTours(ctx context.Context, limit, offset int) ([]domain.Review, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 6
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	return r.listReviews(ctx, reviewListSelect+`
+		WHERE r.status=$1 AND r.tour_id IS NOT NULL
+		ORDER BY r.created_at DESC, r.id DESC
+		LIMIT $2 OFFSET $3
+	`, domain.ReviewPublished, limit, offset)
+}
+
+func (r *ReviewRepo) CountPublishedTours(ctx context.Context) (int, error) {
+	var total int
+	err := r.db.Pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM guide_reviews WHERE status=$1 AND tour_id IS NOT NULL
+	`, domain.ReviewPublished).Scan(&total)
+	return total, err
+}
+
+func (r *ReviewRepo) PublishedTourRatingStats(ctx context.Context) (avg float64, count int, err error) {
+	err = r.db.Pool.QueryRow(ctx, `
+		SELECT COALESCE(AVG(rating)::float8, 0), COUNT(*)::int
+		FROM guide_reviews
+		WHERE status=$1 AND tour_id IS NOT NULL
+	`, domain.ReviewPublished).Scan(&avg, &count)
+	return avg, count, err
+}
+
+func (r *ReviewRepo) ListByTour(ctx context.Context, tourID int64, limit, offset int) ([]domain.Review, error) {
+	return r.listReviews(ctx, reviewListSelect+`
+		WHERE r.tour_id=$1 AND r.status=$2
+		ORDER BY r.id DESC
+		LIMIT $3 OFFSET $4
+	`, tourID, domain.ReviewPublished, limit, offset)
+}
+
+func (r *ReviewRepo) CountByTour(ctx context.Context, tourID int64) (int, error) {
+	var total int
+	err := r.db.Pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM guide_reviews WHERE tour_id=$1 AND status=$2
+	`, tourID, domain.ReviewPublished).Scan(&total)
+	return total, err
+}
+
+func (r *ReviewRepo) CreateForTour(ctx context.Context, guideID *int64, authorID, tourID int64, rating int, text string) (int64, error) {
+	var id int64
+	err := r.db.Pool.QueryRow(ctx, `
+		INSERT INTO guide_reviews (guide_id, author_id, excursion_id, tour_id, rating, text, status)
+		VALUES ($1,$2,NULL,$3,$4,$5,$6) RETURNING id
+	`, guideID, authorID, tourID, rating, text, domain.ReviewPending).Scan(&id)
+	return id, err
 }
 
 func (r *ReviewRepo) ListByGuide(ctx context.Context, guideID int64, limit, offset int) ([]domain.Review, error) {
@@ -148,7 +207,7 @@ func (r *ReviewRepo) listReviews(ctx context.Context, sql string, args ...any) (
 	for rows.Next() {
 		var rv domain.Review
 		var createdAt time.Time
-		if err := rows.Scan(&rv.ID, &rv.GuideID, &rv.AuthorID, &rv.Rating, &rv.Text, &rv.Status, &rv.ExcursionID, &createdAt, &rv.AuthorName, &rv.ExcursionTitle, &rv.ExcursionSlug, &rv.GuideName, &rv.GuideSlug, &rv.GuideAvatarURL); err != nil {
+		if err := rows.Scan(&rv.ID, &rv.GuideID, &rv.AuthorID, &rv.Rating, &rv.Text, &rv.Status, &rv.ExcursionID, &createdAt, &rv.AuthorName, &rv.ExcursionTitle, &rv.ExcursionSlug, &rv.GuideName, &rv.GuideSlug, &rv.GuideAvatarURL, &rv.TourID, &rv.TourTitle, &rv.TourSlug, &rv.OrganizerName, &rv.OrganizerLogoURL); err != nil {
 			return nil, err
 		}
 		rv.CreatedAt = createdAt.UTC().Format(time.RFC3339)
@@ -212,12 +271,54 @@ func (r *ReviewRepo) ListPhotosByReviewIDs(ctx context.Context, reviewIDs []int6
 
 func (r *ReviewRepo) CountPublishedPhotos(ctx context.Context) (int, error) {
 	var total int
-	err := r.db.Pool.QueryRow(ctx, `SELECT COUNT(*) FROM review_photos p JOIN guide_reviews r ON r.id = p.review_id WHERE r.status = $1`, domain.ReviewPublished).Scan(&total)
+	err := r.db.Pool.QueryRow(ctx, `SELECT COUNT(*) FROM review_photos p JOIN guide_reviews r ON r.id = p.review_id WHERE r.status = $1 AND r.excursion_id IS NOT NULL`, domain.ReviewPublished).Scan(&total)
 	return total, err
 }
 
+func (r *ReviewRepo) CountPublishedTourPhotos(ctx context.Context) (int, error) {
+	var total int
+	err := r.db.Pool.QueryRow(ctx, `SELECT COUNT(*) FROM review_photos p JOIN guide_reviews r ON r.id = p.review_id WHERE r.status = $1 AND r.tour_id IS NOT NULL`, domain.ReviewPublished).Scan(&total)
+	return total, err
+}
+
+func (r *ReviewRepo) ListPublishedTourPhotos(ctx context.Context, limit, offset int) ([]domain.ReviewPhotoItem, error) {
+	rows, err := r.db.Pool.Query(ctx, `SELECT p.public_key, p.review_id FROM review_photos p JOIN guide_reviews r ON r.id = p.review_id WHERE r.status = $1 AND r.tour_id IS NOT NULL ORDER BY r.id DESC, p.sort_order ASC, p.id ASC LIMIT $2 OFFSET $3`, domain.ReviewPublished, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanReviewPhotoItems(rows)
+}
+
 func (r *ReviewRepo) ListPublishedPhotos(ctx context.Context, limit, offset int) ([]domain.ReviewPhotoItem, error) {
-	rows, err := r.db.Pool.Query(ctx, `SELECT p.public_key, p.review_id FROM review_photos p JOIN guide_reviews r ON r.id = p.review_id WHERE r.status = $1 ORDER BY r.id DESC, p.sort_order ASC, p.id ASC LIMIT $2 OFFSET $3`, domain.ReviewPublished, limit, offset)
+	rows, err := r.db.Pool.Query(ctx, `SELECT p.public_key, p.review_id FROM review_photos p JOIN guide_reviews r ON r.id = p.review_id WHERE r.status = $1 AND r.excursion_id IS NOT NULL ORDER BY r.id DESC, p.sort_order ASC, p.id ASC LIMIT $2 OFFSET $3`, domain.ReviewPublished, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanReviewPhotoItems(rows)
+}
+
+func (r *ReviewRepo) CountPhotosByTour(ctx context.Context, tourID int64) (int, error) {
+	var total int
+	err := r.db.Pool.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM review_photos p
+		JOIN guide_reviews r ON r.id = p.review_id
+		WHERE r.tour_id = $1 AND r.status = $2
+	`, tourID, domain.ReviewPublished).Scan(&total)
+	return total, err
+}
+
+func (r *ReviewRepo) ListPhotosByTour(ctx context.Context, tourID int64, limit, offset int) ([]domain.ReviewPhotoItem, error) {
+	rows, err := r.db.Pool.Query(ctx, `
+		SELECT p.public_key, p.review_id
+		FROM review_photos p
+		JOIN guide_reviews r ON r.id = p.review_id
+		WHERE r.tour_id = $1 AND r.status = $2
+		ORDER BY r.id DESC, p.sort_order ASC, p.id ASC
+		LIMIT $3 OFFSET $4
+	`, tourID, domain.ReviewPublished, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -299,11 +400,13 @@ func (r *ReviewRepo) ListCommentsByReviewIDs(ctx context.Context, reviewIDs []in
 	rows, err := r.db.Pool.Query(ctx, `
 		SELECT c.id, c.review_id, c.author_id, c.text,
 			COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login) AS author_name,
-			(gp.user_id = c.author_id) AS is_guide
+			COALESCE(gp.user_id = c.author_id OR o.user_id = c.author_id, FALSE) AS is_guide
 		FROM review_comments c
 		JOIN users u ON u.id = c.author_id
 		JOIN guide_reviews r ON r.id = c.review_id
-		JOIN guide_profiles gp ON gp.id = r.guide_id
+		LEFT JOIN guide_profiles gp ON gp.id = r.guide_id
+		LEFT JOIN tours t ON t.id = r.tour_id
+		LEFT JOIN tour_organizers o ON o.id = t.organizer_id
 		WHERE c.review_id = ANY($1)
 		ORDER BY c.id ASC
 	`, reviewIDs)
@@ -352,7 +455,7 @@ func (r *ReviewRepo) RecalcRating(ctx context.Context, guideID int64) error {
 }
 
 func (r *ReviewRepo) PublishAllPending(ctx context.Context) ([]int64, error) {
-	rows, err := r.db.Pool.Query(ctx, `SELECT DISTINCT guide_id FROM guide_reviews WHERE status=$1`, domain.ReviewPending)
+	rows, err := r.db.Pool.Query(ctx, `SELECT DISTINCT guide_id FROM guide_reviews WHERE status=$1 AND guide_id IS NOT NULL`, domain.ReviewPending)
 	if err != nil {
 		return nil, err
 	}
@@ -384,13 +487,13 @@ func (r *ReviewRepo) AddComment(ctx context.Context, reviewID, authorID int64, t
 
 func (r *ReviewRepo) GetGuideID(ctx context.Context, reviewID int64) (int64, error) {
 	var gid int64
-	err := r.db.Pool.QueryRow(ctx, `SELECT guide_id FROM guide_reviews WHERE id=$1`, reviewID).Scan(&gid)
+	err := r.db.Pool.QueryRow(ctx, `SELECT COALESCE(guide_id, 0) FROM guide_reviews WHERE id=$1`, reviewID).Scan(&gid)
 	return gid, err
 }
 
 func (r *ReviewRepo) ListByStatus(ctx context.Context, status string) ([]domain.Review, error) {
 	rows, err := r.db.Pool.Query(ctx, `
-		SELECT id, guide_id, author_id, rating, text, status FROM guide_reviews WHERE status=$1`, status)
+		SELECT id, COALESCE(guide_id, 0), author_id, rating, text, status FROM guide_reviews WHERE status=$1`, status)
 	if err != nil {
 		return nil, err
 	}
@@ -407,7 +510,7 @@ func (r *ReviewRepo) ListByStatus(ctx context.Context, status string) ([]domain.
 }
 
 func (r *ReviewRepo) Delete(ctx context.Context, id int64) (guideID int64, err error) {
-	err = r.db.Pool.QueryRow(ctx, `DELETE FROM guide_reviews WHERE id=$1 RETURNING guide_id`, id).Scan(&guideID)
+	err = r.db.Pool.QueryRow(ctx, `DELETE FROM guide_reviews WHERE id=$1 RETURNING COALESCE(guide_id, 0)`, id).Scan(&guideID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, pgx.ErrNoRows
 	}

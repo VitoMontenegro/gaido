@@ -1,4 +1,33 @@
-import type { TourFields, TourInquiryStatus, TourOwnerState, TourRecurrence } from '@gaido/api-client/api/tours'
+import type { TourCountry, TourFields, TourInquiryStatus, TourOwnerState, TourRecurrence } from '@gaido/api-client/api/tours'
+
+/** Старі адреси видів турів → актуальний slug (порожнє = увесь каталог). */
+export const TOUR_CATEGORY_ALIASES: Record<string, string> = {
+  'rizdvyani-novorichni': 'svyatkovi-tury',
+  fototury: '',
+  hiking: 'pokhody-velo-sport',
+}
+
+export function resolveTourCategorySlug(slug: string) {
+  if (Object.prototype.hasOwnProperty.call(TOUR_CATEGORY_ALIASES, slug)) return TOUR_CATEGORY_ALIASES[slug]
+  return slug
+}
+
+export function tourCountries(t: { countries?: TourCountry[]; country_name?: string }): string[] {
+  const fromList = (t.countries ?? []).map((c) => c.name).filter(Boolean)
+  if (fromList.length) return fromList
+  return t.country_name ? [t.country_name] : []
+}
+
+export function countriesCountLabel(n: number) {
+  return `${n} ${plural(n, 'країна', 'країни', 'країн')}`
+}
+
+export function tourCountriesLine(t: { countries?: TourCountry[]; country_name?: string }, max = 4) {
+  const names = tourCountries(t)
+  if (names.length === 0) return ''
+  if (names.length <= max) return names.join(' · ')
+  return `${names.slice(0, 3).join(' · ')} +${names.length - 3}`
+}
 
 /** Мінімальна тривалість тура: одноденні поїздки — це екскурсії. */
 export const TOUR_MIN_DAYS = 2
@@ -215,7 +244,14 @@ export function tourRequirements(f: TourFields): TourRequirement[] {
   const r = (field: string, label: string, message: string, done: boolean): TourRequirement => ({ field, label, message, done })
   return [
     r('title', 'Назва', 'Вкажіть назву тура (від 5 символів)', f.title.trim().length >= 5),
-    r('country_id', 'Країна', 'Оберіть країну', !!f.country_id),
+    r(
+      f.multi_country ? 'country_ids' : 'country_id',
+      f.multi_country ? 'Країни маршруту' : 'Країна',
+      f.multi_country ? 'Додайте щонайменше 2 країни' : 'Оберіть країну',
+      f.multi_country ? (f.country_ids?.length ?? 0) >= 2 : !!f.country_id,
+    ),
+    r('content.summary', 'Короткий опис', 'Заповніть це поле', f.content.summary.trim().length > 0),
+    r('category_ids', 'Вид туру', 'Оберіть вид туру', f.category_ids.length > 0),
     r('max_participants', 'Кількість людей у групі', 'Вкажіть кількість учасників', f.max_participants >= 1),
     r('duration_days', 'Кількість днів', 'Тур — від 2 днів', f.duration_days >= TOUR_MIN_DAYS && f.duration_days <= TOUR_MAX_DAYS),
     r(

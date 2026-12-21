@@ -127,11 +127,11 @@ func (r *Repo) SetOrganizerStatus(ctx context.Context, id int64, status string) 
 
 // ================================ Категорії ================================
 
-const categoryCols = `c.id, c.slug, c.name, c.group_code, c.sort_order, c.is_active, c.seo_title, c.seo_description, c.intro`
+const categoryCols = `c.id, c.slug, c.name, c.group_code, c.sort_order, c.is_active, c.seo_title, c.seo_description, c.intro, c.image_url`
 
 func scanCategory(row pgx.Row, withCount bool) (*Category, error) {
 	var c Category
-	dest := []any{&c.ID, &c.Slug, &c.Name, &c.Group, &c.SortOrder, &c.IsActive, &c.SEOTitle, &c.SEODescription, &c.Intro}
+	dest := []any{&c.ID, &c.Slug, &c.Name, &c.Group, &c.SortOrder, &c.IsActive, &c.SEOTitle, &c.SEODescription, &c.Intro, &c.ImageURL}
 	if withCount {
 		dest = append(dest, &c.TourCount)
 	}
@@ -174,6 +174,10 @@ func (r *Repo) ListCategories(ctx context.Context, activeOnly bool) ([]Category,
 }
 
 func (r *Repo) GetCategoryBySlug(ctx context.Context, slug string) (*Category, error) {
+	slug = ResolveCategorySlug(strings.TrimSpace(slug))
+	if slug == "" {
+		return nil, nil
+	}
 	return scanCategory(r.pool.QueryRow(ctx, `SELECT `+categoryCols+`,
 			(SELECT COUNT(*) FROM tour_category_links l
 				JOIN tours t ON t.id = l.tour_id
@@ -208,6 +212,14 @@ func (r *Repo) ActiveCategoryIDs(ctx context.Context, ids []int64) ([]int64, err
 }
 
 func (r *Repo) CategoriesBySlugs(ctx context.Context, slugs []string) ([]Category, error) {
+	resolved := make([]string, 0, len(slugs))
+	for _, s := range slugs {
+		s = ResolveCategorySlug(strings.TrimSpace(s))
+		if s != "" {
+			resolved = append(resolved, s)
+		}
+	}
+	slugs = resolved
 	if len(slugs) == 0 {
 		return nil, nil
 	}
@@ -236,15 +248,15 @@ func (r *Repo) CategorySlugTaken(ctx context.Context, slug string, exceptID int6
 func (r *Repo) SaveCategory(ctx context.Context, c *Category) error {
 	if c.ID == 0 {
 		return r.pool.QueryRow(ctx, `
-			INSERT INTO tour_categories (slug, name, group_code, sort_order, is_active, seo_title, seo_description, intro)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-			c.Slug, c.Name, c.Group, c.SortOrder, c.IsActive, c.SEOTitle, c.SEODescription, c.Intro).Scan(&c.ID)
+			INSERT INTO tour_categories (slug, name, group_code, sort_order, is_active, seo_title, seo_description, intro, image_url)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+			c.Slug, c.Name, c.Group, c.SortOrder, c.IsActive, c.SEOTitle, c.SEODescription, c.Intro, c.ImageURL).Scan(&c.ID)
 	}
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE tour_categories SET slug=$2, name=$3, group_code=$4, sort_order=$5, is_active=$6,
-			seo_title=$7, seo_description=$8, intro=$9, updated_at=NOW()
+			seo_title=$7, seo_description=$8, intro=$9, image_url=$10, updated_at=NOW()
 		WHERE id = $1`,
-		c.ID, c.Slug, c.Name, c.Group, c.SortOrder, c.IsActive, c.SEOTitle, c.SEODescription, c.Intro)
+		c.ID, c.Slug, c.Name, c.Group, c.SortOrder, c.IsActive, c.SEOTitle, c.SEODescription, c.Intro, c.ImageURL)
 	if err != nil {
 		return err
 	}
@@ -283,7 +295,7 @@ func (r *Repo) categoriesForTours(ctx context.Context, ids []int64) (map[int64][
 	for rows.Next() {
 		var tourID int64
 		var c Category
-		if err := rows.Scan(&tourID, &c.ID, &c.Slug, &c.Name, &c.Group, &c.SortOrder, &c.IsActive, &c.SEOTitle, &c.SEODescription, &c.Intro); err != nil {
+		if err := rows.Scan(&tourID, &c.ID, &c.Slug, &c.Name, &c.Group, &c.SortOrder, &c.IsActive, &c.SEOTitle, &c.SEODescription, &c.Intro, &c.ImageURL); err != nil {
 			return nil, err
 		}
 		out[tourID] = append(out[tourID], c)
@@ -318,7 +330,7 @@ func (r *Repo) CategoriesByIDs(ctx context.Context, ids []int64) ([]Category, er
 const tourCols = `t.id, t.organizer_id, t.slug, t.status, t.title, t.country_id, t.start_city_id, t.destination,
 	t.duration_days, t.price::float8, t.currency, t.max_participants, t.cover_image_url, t.content, t.draft_payload,
 	t.changes_status, t.review_note, t.submitted_at, t.published_at, t.reviewed_at, t.created_at, t.updated_at,
-	COALESCE(co.name, ''), COALESCE(co.slug, ''), COALESCE(sc.name, ''), o.name, o.user_id, o.status`
+	COALESCE(co.name, ''), COALESCE(co.slug, ''), COALESCE(sc.name, ''), o.name, o.user_id, o.status, COALESCE(o.logo_url, '')`
 
 const tourFrom = ` FROM tours t
 	JOIN tour_organizers o ON o.id = t.organizer_id
@@ -331,7 +343,7 @@ func scanTour(row pgx.Row, extra ...any) (*Tour, error) {
 	dest := []any{&t.ID, &t.OrganizerID, &t.Slug, &t.Status, &t.Title, &t.CountryID, &t.StartCityID, &t.Destination,
 		&t.DurationDays, &t.Price, &t.Currency, &t.MaxParticipants, &t.CoverImageURL, &content, &payload,
 		&t.ChangesStatus, &t.ReviewNote, &t.SubmittedAt, &t.PublishedAt, &t.ReviewedAt, &t.CreatedAt, &t.UpdatedAt,
-		&t.CountryName, &t.CountrySlug, &t.StartCityName, &t.OrganizerName, &t.OrganizerUserID, &t.OrganizerStatus}
+		&t.CountryName, &t.CountrySlug, &t.StartCityName, &t.OrganizerName, &t.OrganizerUserID, &t.OrganizerStatus, &t.OrganizerLogoURL}
 	dest = append(dest, extra...)
 	err := row.Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -381,6 +393,9 @@ func (r *Repo) GetTour(ctx context.Context, id int64) (*Tour, error) {
 	if err := r.attachCategories(ctx, []*Tour{t}); err != nil {
 		return nil, err
 	}
+	if err := r.attachCountries(ctx, []*Tour{t}); err != nil {
+		return nil, err
+	}
 	return t, nil
 }
 
@@ -390,6 +405,9 @@ func (r *Repo) GetTourBySlug(ctx context.Context, slug string) (*Tour, error) {
 		return t, err
 	}
 	if err := r.attachCategories(ctx, []*Tour{t}); err != nil {
+		return nil, err
+	}
+	if err := r.attachCountries(ctx, []*Tour{t}); err != nil {
 		return nil, err
 	}
 	return t, nil
@@ -436,6 +454,9 @@ func (r *Repo) CreateTour(ctx context.Context, organizerID int64, f Fields) (int
 		return 0, err
 	}
 	if err := setCategories(ctx, tx, id, f.CategoryIDs); err != nil {
+		return 0, err
+	}
+	if err := setCountries(ctx, tx, id, f.CountryIDs, f.CountryID); err != nil {
 		return 0, err
 	}
 	return id, tx.Commit(ctx)
@@ -486,7 +507,37 @@ func applyFieldsTx(ctx context.Context, tx pgx.Tx, id int64, f Fields) error {
 			AND end_date <> start_date + ($2::int - 1)`, id, f.DurationDays); err != nil {
 		return err
 	}
-	return setCategories(ctx, tx, id, f.CategoryIDs)
+	if err := setCategories(ctx, tx, id, f.CategoryIDs); err != nil {
+		return err
+	}
+	return setCountries(ctx, tx, id, f.CountryIDs, f.CountryID)
+}
+
+func setCountries(ctx context.Context, tx pgx.Tx, tourID int64, ids []int64, primary *int64) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM tour_countries WHERE tour_id = $1`, tourID); err != nil {
+		return err
+	}
+	if len(ids) == 0 && primary != nil && *primary > 0 {
+		ids = []int64{*primary}
+	}
+	for i, id := range ids {
+		if id <= 0 {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO tour_countries (tour_id, country_id, position)
+			VALUES ($1, $2, $3)
+			ON CONFLICT (tour_id, country_id) DO UPDATE SET position = EXCLUDED.position`,
+			tourID, id, i+1); err != nil {
+			return err
+		}
+	}
+	if len(ids) > 0 {
+		if _, err := tx.Exec(ctx, `UPDATE tours SET country_id = $2 WHERE id = $1`, tourID, ids[0]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UpdateLive — редагування тура, який ще не опубліковано (DRAFT / REJECTED).
@@ -595,7 +646,51 @@ func (r *Repo) listWithAggregates(ctx context.Context, tail string, args ...any)
 	if err := r.attachCategories(ctx, out); err != nil {
 		return nil, err
 	}
+	if err := r.attachCountries(ctx, out); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+func (r *Repo) attachCountries(ctx context.Context, tours []*Tour) error {
+	ids := make([]int64, 0, len(tours))
+	byID := map[int64]*Tour{}
+	for _, t := range tours {
+		ids = append(ids, t.ID)
+		byID[t.ID] = t
+		t.Countries = []TourCountry{}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := r.pool.Query(ctx, `
+		SELECT tc.tour_id, co.id, co.slug, co.name, tc.position
+		FROM tour_countries tc
+		JOIN countries co ON co.id = tc.country_id
+		WHERE tc.tour_id = ANY($1)
+		ORDER BY tc.tour_id, tc.position, co.name`, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var tourID int64
+		var c TourCountry
+		if err := rows.Scan(&tourID, &c.ID, &c.Slug, &c.Name, &c.Position); err != nil {
+			return err
+		}
+		if t := byID[tourID]; t != nil {
+			t.Countries = append(t.Countries, c)
+			t.CountryIDs = append(t.CountryIDs, c.ID)
+		}
+	}
+	for _, t := range tours {
+		if len(t.Countries) == 0 && t.CountryID != nil && t.CountryName != "" {
+			t.Countries = []TourCountry{{ID: *t.CountryID, Slug: t.CountrySlug, Name: t.CountryName, Position: 1}}
+			t.CountryIDs = []int64{*t.CountryID}
+		}
+	}
+	return rows.Err()
 }
 
 // PublicQuery — пошук і фільтри каталогу.
@@ -648,7 +743,12 @@ func (r *Repo) ListPublic(ctx context.Context, q PublicQuery) ([]*Tour, int, err
 		where = append(where, `EXISTS (SELECT 1 FROM tour_category_links l WHERE l.tour_id = t.id AND l.category_id = ANY(`+arg(ids)+`))`)
 	}
 	if q.CountrySlug != "" {
-		where = append(where, `co.slug = `+arg(q.CountrySlug))
+		p := arg(q.CountrySlug)
+		where = append(where, `EXISTS (
+			SELECT 1 FROM tour_countries tc
+			JOIN countries c2 ON c2.id = tc.country_id
+			WHERE tc.tour_id = t.id AND (c2.slug = `+p+` OR LOWER(c2.name) = LOWER(`+p+`))
+		)`)
 	}
 	if q.PriceMin != nil {
 		where = append(where, `t.price >= `+arg(*q.PriceMin))
@@ -672,7 +772,7 @@ func (r *Repo) ListPublic(ctx context.Context, q PublicQuery) ([]*Tour, int, err
 		return nil, 0, err
 	}
 
-	order := `nd.start_date ASC, t.id DESC`
+	order := `t.published_at DESC NULLS LAST, t.id DESC`
 	switch q.Sort {
 	case "price_asc":
 		order = `t.price ASC, nd.start_date ASC`
@@ -680,7 +780,9 @@ func (r *Repo) ListPublic(ctx context.Context, q PublicQuery) ([]*Tour, int, err
 		order = `t.price DESC, nd.start_date ASC`
 	case "duration":
 		order = `t.duration_days ASC, nd.start_date ASC`
-	case "new":
+	case "dates", "soon":
+		order = `nd.start_date ASC, t.id DESC`
+	case "new", "":
 		order = `t.published_at DESC NULLS LAST, t.id DESC`
 	}
 	limit := q.Limit
@@ -730,14 +832,21 @@ func (r *Repo) ListPublic(ctx context.Context, q PublicQuery) ([]*Tour, int, err
 	if err := r.attachCategories(ctx, out); err != nil {
 		return nil, 0, err
 	}
+	if err := r.attachCountries(ctx, out); err != nil {
+		return nil, 0, err
+	}
 	return out, total, nil
 }
 
 // PublicCountries — країни, у яких є тури в каталозі.
 func (r *Repo) PublicCountries(ctx context.Context) ([][3]string, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT co.slug, co.name, COUNT(*)::text`+tourFrom+`
-		WHERE `+publicTourSQL+` AND co.slug IS NOT NULL
+		SELECT co.slug, co.name, COUNT(DISTINCT t.id)::text
+		FROM tours t
+		JOIN tour_organizers o ON o.id = t.organizer_id
+		JOIN tour_countries tc ON tc.tour_id = t.id
+		JOIN countries co ON co.id = tc.country_id
+		WHERE `+publicTourSQL+`
 		GROUP BY co.slug, co.name ORDER BY co.name`)
 	if err != nil {
 		return nil, err
@@ -1292,6 +1401,12 @@ func (r *Repo) GetInquiry(ctx context.Context, id, viewerUserID int64) (*Inquiry
 func (r *Repo) FindOpenInquiry(ctx context.Context, touristUserID, departureID int64) (*Inquiry, error) {
 	return scanInquiry(r.pool.QueryRow(ctx, inquirySelect+` WHERE i.tourist_user_id = $2 AND i.departure_id = $3
 		AND i.status IN ('new', 'discussing', 'pending', 'booked') ORDER BY i.id DESC LIMIT 1`, touristUserID, touristUserID, departureID))
+}
+
+// FindOpenInquiryByTour — будь-яка відкрита заявка туриста на цей тур.
+func (r *Repo) FindOpenInquiryByTour(ctx context.Context, touristUserID, tourID int64) (*Inquiry, error) {
+	return scanInquiry(r.pool.QueryRow(ctx, inquirySelect+` WHERE i.tourist_user_id = $2 AND i.tour_id = $3
+		AND i.status IN ('new', 'discussing', 'pending', 'booked') ORDER BY i.id DESC LIMIT 1`, touristUserID, touristUserID, tourID))
 }
 
 func inquiryStatusClause(filter string) string {

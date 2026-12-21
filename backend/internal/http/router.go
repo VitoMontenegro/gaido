@@ -109,6 +109,7 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 		api.Get("/tour-countries", h.ListTourCountries)
 		api.Get("/tour-categories", h.ListTourCategories)
 		api.Get("/tour-categories/{slug}", h.GetTourCategory)
+		api.With(optionalAuth, middleware.AuthRateLimit(60, time.Minute, cfg.TrustProxy)).Post("/tours/contact-events", h.TrackTourContact)
 
 		api.Get("/articles", h.ListArticlesPublic)
 		api.Get("/articles/{slug}", h.GetArticlePublic)
@@ -191,6 +192,7 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 			pr.Post("/account/organizer/tours/{id}/departures/{depId}/seats", h.AdjustOrganizerSeats)
 			pr.Get("/account/organizer/tours/{id}/departures/{depId}/seat-log", h.OrganizerSeatLog)
 			pr.Get("/account/organizer/inquiries", h.ListOrganizerInquiries)
+			pr.Get("/tours/{id}/my-chat", h.GetMyTourChat)
 			pr.With(middleware.UserRateLimit(10, time.Minute, cfg.TrustProxy)).Post("/tour-inquiries", h.CreateTourInquiry)
 			pr.Get("/tour-inquiries", h.ListMyTourInquiries)
 			pr.Get("/tour-inquiries/{id}", h.GetTourInquiry)

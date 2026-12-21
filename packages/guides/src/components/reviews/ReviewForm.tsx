@@ -12,6 +12,7 @@ const MAX_PHOTOS = 8
 export default function ReviewForm({
   excursions,
   fixedExcursionId,
+  fixedTourId,
   onSubmit,
   submitting,
   error,
@@ -19,7 +20,8 @@ export default function ReviewForm({
 }: {
   excursions?: ExcursionItem[]
   fixedExcursionId?: number
-  onSubmit: (v: { excursion_id: number; rating: number; text: string; photos: string[] }) => void
+  fixedTourId?: number
+  onSubmit: (v: { excursion_id?: number; tour_id?: number; rating: number; text: string; photos: string[] }) => void
   submitting?: boolean
   error?: unknown
   success?: boolean
@@ -63,7 +65,9 @@ export default function ReviewForm({
     }
   }
 
-  if (!fixedExcursionId && list.length === 0) {
+  const isTour = !!fixedTourId
+
+  if (!fixedExcursionId && !fixedTourId && list.length === 0) {
     return (
       <p className="card text-sm text-stone-600">
         Відгуки можна залишити лише після появи опублікованих екскурсій.
@@ -89,6 +93,15 @@ export default function ReviewForm({
       onSubmit={(e) => {
         e.preventDefault()
         const fd = new FormData(e.currentTarget)
+        if (fixedTourId) {
+          onSubmit({
+            tour_id: fixedTourId,
+            rating,
+            text: String(fd.get('text') ?? ''),
+            photos,
+          })
+          return
+        }
         const excursionId = fixedExcursionId ?? Number(fd.get('excursion_id'))
         if (!excursionId) return
         onSubmit({
@@ -104,8 +117,8 @@ export default function ReviewForm({
         error={error}
         hint={{
           UNAUTHORIZED: 'Увійдіть в акаунт, щоб залишити відгук',
-          CONFLICT: 'Ви вже залишили відгук на цю екскурсію',
-          REVIEW_ALREADY_EXISTS: 'Ви вже залишили відгук на цю екскурсію',
+          CONFLICT: isTour ? 'Ви вже залишили відгук на цей тур' : 'Ви вже залишили відгук на цю екскурсію',
+          REVIEW_ALREADY_EXISTS: isTour ? 'Ви вже залишили відгук на цей тур' : 'Ви вже залишили відгук на цю екскурсію',
         }}
       />
       {success && !error && (
@@ -113,7 +126,7 @@ export default function ReviewForm({
           Дякуємо! Відгук надіслано на модерацію.
         </p>
       )}
-      {!fixedExcursionId && (
+      {!fixedExcursionId && !fixedTourId && (
         <label className="block space-y-1">
           <span className="text-sm text-stone-600">Екскурсія</span>
           <select name="excursion_id" className="input" required defaultValue="" disabled={submitting || uploading}>
@@ -139,14 +152,14 @@ export default function ReviewForm({
       <textarea
         name="text"
         className="input min-h-24"
-        placeholder="Поділіться враженнями від екскурсії"
+        placeholder={isTour ? 'Поділіться враженнями від туру' : 'Поділіться враженнями від екскурсії'}
         required
         disabled={submitting || uploading}
       />
 
       <div className="space-y-2">
         <p className="text-sm text-stone-600">
-          Фото з екскурсії <span className="text-stone-400">(необовʼязково, до {MAX_PHOTOS})</span>
+          {isTour ? 'Фото з туру' : 'Фото з екскурсії'} <span className="text-stone-400">(необовʼязково, до {MAX_PHOTOS})</span>
         </p>
         {photos.length > 0 && (
           <div className="flex flex-wrap gap-2">

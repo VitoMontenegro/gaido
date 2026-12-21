@@ -25,7 +25,8 @@ export function ReviewQuote({ review, full = false }: { review: Review; full?: b
   const text = review.text?.trim() || ''
   const photos = (review.photos ?? []).map(resolveMediaUrl).filter(Boolean)
   const date = formatReviewDate(review.created_at)
-  const excursionUrl = review.excursion_slug ? `/excursion/${review.excursion_slug}` : ''
+  const excursionUrl = review.excursion_slug ? `/excursion/${review.excursion_slug}` : review.tour_slug ? `/tour/${review.tour_slug}` : ''
+  const itemTitle = review.excursion_title || review.tour_title
   const long = text.length > (full ? 450 : 220)
   const displayedText = long && !expanded ? `${text.slice(0, full ? 450 : 220).trim()}…` : text
 
@@ -47,9 +48,9 @@ export function ReviewQuote({ review, full = false }: { review: Review; full?: b
             <p className="text-[11px] font-medium uppercase tracking-wide text-teal">
               {review.excursion_title ? 'Екскурсія' : 'Гід'}
             </p>
-            {excursionUrl && review.excursion_title ? (
+            {excursionUrl && itemTitle ? (
               <Link to={excursionUrl} className="line-clamp-2 text-sm font-semibold leading-snug text-ink hover:text-teal">
-                {review.excursion_title}
+                {itemTitle}
               </Link>
             ) : review.guide_slug && review.guide_name ? (
               <Link to={`/guide/${review.guide_slug}`} className="line-clamp-1 text-sm font-semibold text-ink hover:text-teal">
@@ -58,8 +59,8 @@ export function ReviewQuote({ review, full = false }: { review: Review; full?: b
             ) : (
               <p className="line-clamp-2 text-sm font-semibold text-ink">{review.excursion_title || review.guide_name}</p>
             )}
-            {review.excursion_title && review.guide_name && (
-              <p className="truncate text-xs text-stone-500">Гід: {review.guide_name}</p>
+            {(review.excursion_title || review.tour_title) && (review.guide_name || review.organizer_name) && (
+              <p className="truncate text-xs text-stone-500">{review.tour_title ? 'Організатор' : 'Гід'}: {review.organizer_name || review.guide_name}</p>
             )}
           </div>
         </div>
@@ -76,7 +77,7 @@ export function ReviewQuote({ review, full = false }: { review: Review; full?: b
       <aside className="hidden rounded-2xl bg-stone-50 p-5 md:block">
         <p className="mb-2 text-xs font-semibold text-stone-700">Оцінка</p>
         <div className="flex items-center gap-2"><StarRating value={review.rating} size="sm" /><span className="text-sm text-stone-500">({review.rating.toFixed(1)})</span></div>
-        {excursionUrl && review.excursion_title && <div className="mt-5"><p className="mb-1 text-xs font-semibold text-stone-700">Екскурсія</p><Link to={excursionUrl} className="text-sm font-medium text-teal underline underline-offset-2">{review.excursion_title}</Link></div>}
+        {excursionUrl && itemTitle && <div className="mt-5"><p className="mb-1 text-xs font-semibold text-stone-700">{review.tour_title ? 'Тур' : 'Екскурсія'}</p><Link to={excursionUrl} className="text-sm font-medium text-teal underline underline-offset-2">{itemTitle}</Link></div>}
         {review.guide_name && <div className="mt-5">
           <p className="mb-2 text-xs font-semibold text-stone-700">Гід</p>
           <div className="flex items-center justify-between gap-3">
@@ -93,7 +94,7 @@ export function ReviewQuote({ review, full = false }: { review: Review; full?: b
     <div className="flex items-start justify-between gap-2">{header}{photos.length > 0 && <button type="button" onClick={() => openImageGallery(photos)} className="shrink-0 rounded-full bg-teal px-2 py-1 text-xs font-semibold text-white">{photos.length} фото</button>}</div>
     <div className="mt-3"><StarRating value={review.rating} size="sm" /></div>
     {content}
-    {excursionUrl && review.excursion_title && <Link to={excursionUrl} className="mt-3 inline-block text-xs font-medium text-teal hover:underline">{review.excursion_title} →</Link>}
+    {excursionUrl && itemTitle && <Link to={excursionUrl} className="mt-3 inline-block text-xs font-medium text-teal hover:underline">{itemTitle} →</Link>}
   </article>
 }
 

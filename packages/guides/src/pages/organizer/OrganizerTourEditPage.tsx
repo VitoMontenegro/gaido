@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { catalogApi } from '@gaido/api-client/api/client'
@@ -10,18 +10,18 @@ import {
   type OwnerTour,
   type TourFields,
 } from '@gaido/api-client/api/tours'
-import { lazyRichTextEditor } from '@gaido/ui-primitives/lazyRichTextEditor'
 import GalleryField from '../../components/GalleryField'
 import DeparturesEditor from '../../components/tours/DeparturesEditor'
 import { ExtraSectionsField, Field, ListField, ProgramField } from '../../components/tours/TourFormFields'
 import { OWNER_STATE_HINTS, OWNER_STATE_LABELS, TOUR_CURRENCIES, TOUR_MAX_DAYS, TOUR_MAX_PARTICIPANTS, TOUR_MIN_DAYS, TOUR_MIN_PHOTOS, todayKyiv, tourPrice, tourRequirements, type TourRequirement } from '../../lib/tours'
 import { fieldErrors } from './OrganizerPages'
 
-const RichTextEditor = lazyRichTextEditor(() => import('../../components/RichTextEditor'))
 
 const EMPTY: TourFields = {
   title: '',
   country_id: null,
+  country_ids: [],
+  multi_country: false,
   start_city_id: null,
   destination: '',
   duration_days: 3,
@@ -33,18 +33,17 @@ const EMPTY: TourFields = {
   content: EMPTY_TOUR_CONTENT,
 }
 
-/** Клієнтська перевірка — ті самі правила, що й на сервері (tour.ValidateFields). */
+/** Межі полів для збереження чернетки (обовʼязкові — лише при надсиланні на погодження). */
 export function validateTourFields(f: TourFields): Record<string, string> {
   const e: Record<string, string> = {}
-  const title = f.title.trim()
-  if (!title) e.title = 'Вкажіть назву тура'
-  else if (title.length < 5) e.title = 'Назва — щонайменше 5 символів'
-  if (!f.country_id) e.country_id = 'Оберіть країну (напрямок) тура'
-  if (!f.duration_days || f.duration_days < TOUR_MIN_DAYS) e.duration_days = 'Тур триває щонайменше 2 дні. Одноденні поїздки додавайте як екскурсії'
-  else if (f.duration_days > TOUR_MAX_DAYS) e.duration_days = `Тривалість — максимум ${TOUR_MAX_DAYS} днів`
-  if (!f.price || f.price <= 0) e.price = 'Вкажіть ціну тура'
-  if (!f.max_participants || f.max_participants < 1) e.max_participants = 'Вкажіть кількість учасників (від 1)'
-  else if (f.max_participants > TOUR_MAX_PARTICIPANTS) e.max_participants = `Учасників — максимум ${TOUR_MAX_PARTICIPANTS}`
+  if (f.title.trim().length > 200) e.title = 'Назва — максимум 200 символів'
+  if (f.content.summary.length > 600) e['content.summary'] = 'Короткий опис — максимум 600 символів'
+  if (f.duration_days && (f.duration_days < TOUR_MIN_DAYS || f.duration_days > TOUR_MAX_DAYS)) {
+    e.duration_days = f.duration_days < TOUR_MIN_DAYS
+      ? 'Тур триває щонайменше 2 дні. Одноденні поїздки додавайте як екскурсії'
+      : `Тривалість — максимум ${TOUR_MAX_DAYS} днів`
+  }
+  if (f.max_participants > TOUR_MAX_PARTICIPANTS) e.max_participants = `Учасників — максимум ${TOUR_MAX_PARTICIPANTS}`
   const late = f.content.program.find((d) => d.day > f.duration_days)
   if (late && f.duration_days >= TOUR_MIN_DAYS) e['content.program'] = `День ${late.day} виходить за тривалість тура (${f.duration_days} дн.)`
   return e
@@ -85,7 +84,15 @@ export default function OrganizerTourEditPage() {
   const tour = tourQ.data
   useEffect(() => {
     if (!tour) return
-    setForm({ ...EMPTY, ...tour.fields, category_ids: tour.fields.category_ids ?? [], content: normalizeTourContent(tour.fields.content) })
+    const ids = tour.fields.country_ids?.length ? tour.fields.country_ids : tour.fields.country_id ? [tour.fields.country_id] : []
+    setForm({
+      ...EMPTY,
+      ...tour.fields,
+      category_ids: tour.fields.category_ids ?? [],
+      country_ids: ids,
+      multi_country: !!tour.fields.multi_country || ids.length > 1,
+      content: normalizeTourContent(tour.fields.content),
+    })
     setDirty(false)
   }, [tour])
 
@@ -121,7 +128,14 @@ export default function OrganizerTourEditPage() {
   const save = useMutation({
     mutationFn: () => {
       // Дні програми понад тривалість не зберігаємо (тривалість могли зменшити).
-      const payload: TourFields = { ...form, content: { ...form.content, program: form.content.program.filter((d) => d.day >= 1 && d.day <= form.duration_days) } }
+      const ids = form.multi_country ? form.country_ids ?? [] : form.country_id ? [form.country_id] : []
+      const payload: TourFields = {
+        ...form,
+        country_ids: ids,
+        country_id: ids[0] ?? null,
+        multi_country: !!form.multi_country,
+        content: { ...form.content, program: form.content.program.filter((d) => d.day >= 1 && d.day <= form.duration_days) },
+      }
       return isNew ? toursApi.create(payload) : toursApi.update(id, payload)
     },
     onSuccess: (t) => {
@@ -222,11 +236,40 @@ export default function OrganizerTourEditPage() {
   const missing = tourRequirements(form).filter((r) => !r.done)
   const today = todayKyiv()
   const upcomingAny = (tour?.departures ?? []).some((d) => d.status !== 'cancelled' && d.start_date >= today)
+  const allMissing: TourRequirement[] = [
+    ...missing,
+    ...(!upcomingAny
+      ? [{ field: 'departures', label: 'Дата заїзду', message: 'Додайте хоча б одну майбутню дату заїзду', done: false }]
+      : []),
+  ]
   const canSubmit =
     !!tour &&
     !locked &&
     !dirty &&
     (tour.status !== 'PUBLISHED' || tour.has_unpublished_changes || tour.draft_departures > 0)
+
+  const trySubmit = () => {
+    if (allMissing.length) {
+      const e: Record<string, string> = {}
+      for (const m of missing) e[m.field] = m.field === 'country_ids' ? m.message : 'Заповніть це поле'
+      setErrors(e)
+      setNotice('Заповніть усі обовʼязкові поля')
+      const first = allMissing[0]?.field ?? 'title'
+      const el = document.querySelector<HTMLElement>(`[data-field="${first}"]`)
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      window.setTimeout(() => el?.querySelector<HTMLElement>('input,select,textarea,button')?.focus(), 300)
+      return
+    }
+    if (dirty || isNew) {
+      setNotice('Спочатку збережіть зміни у формі, а потім надішліть на погодження.')
+      return
+    }
+    if (!canSubmit) {
+      setNotice(tour?.status === 'PUBLISHED' ? 'Немає змін для погодження' : 'Спочатку збережіть тур')
+      return
+    }
+    action.mutate('submit')
+  }
 
   return (
     <div className="space-y-4">
@@ -289,8 +332,8 @@ export default function OrganizerTourEditPage() {
             <button
               type="button"
               className="btn-primary text-sm"
-              disabled={action.isPending || !canSubmit || !upcomingAny || missing.length > 0}
-              onClick={() => action.mutate('submit')}
+              disabled={action.isPending || dirty}
+              onClick={() => trySubmit()}
             >
               {action.isPending ? 'Надсилаємо…' : 'Відправити на модерацію'}
             </button>
@@ -310,11 +353,10 @@ export default function OrganizerTourEditPage() {
         <ReviewPanel
           tour={tour}
           locked={locked}
-          canSubmit={canSubmit}
           dirty={dirty}
           hasDates={upcomingAny}
           missing={missing}
-          onAction={(k) => action.mutate(k)}
+          onAction={(k) => (k === 'submit' ? trySubmit() : action.mutate(k))}
           pending={action.isPending}
         />
       )}
@@ -324,23 +366,53 @@ export default function OrganizerTourEditPage() {
           {TOUR_MIN_PHOTOS}) і хоча б одна дата заїзду.
         </p>
       )}
-      {notice && <p className="rounded-xl bg-teal/10 p-3 text-sm font-medium text-teal">{notice}</p>}
+      {notice && (
+        <div role="alert" className={`rounded-xl p-3 text-sm font-medium ${notice.startsWith('Заповніть') ? 'border border-red-200 bg-red-50 text-red-700' : 'bg-teal/10 text-teal'}`}>
+          {notice.startsWith('Заповніть') ? (
+            <>
+              <p className="font-semibold">Заповніть усі обовʼязкові поля: {allMissing.length}</p>
+              <p className="mt-1 font-normal">
+                {allMissing.map((m, i) => (
+                  <span key={m.field}>
+                    {i > 0 ? ', ' : ''}
+                    <button
+                      type="button"
+                      className="underline hover:text-red-900"
+                      onClick={() => {
+                        const el = document.querySelector<HTMLElement>(`[data-field="${m.field}"]`)
+                        el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                        window.setTimeout(() => el?.querySelector<HTMLElement>('input,select,textarea,button')?.focus(), 300)
+                      }}
+                    >
+                      {m.label}
+                    </button>
+                  </span>
+                ))}
+              </p>
+            </>
+          ) : (
+            notice
+          )}
+        </div>
+      )}
       {action.isError && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{formatApiError(action.error)}</p>}
 
       {tour && (
-        <Card
-          title="Дати заїздів та вільні місця *"
-          hint="Додайте дати заїздів і керуйте кількістю вільних місць у верхній частині сторінки. Нові дати потребують погодження."
-        >
-          <DeparturesEditor
-            tourId={tour.id}
-            departures={tour.departures ?? []}
-            durationDays={tour.status === 'PUBLISHED' ? tour.live_duration_days : form.duration_days}
-            capacity={tour.status === 'PUBLISHED' ? tour.live_max_participants : form.max_participants}
-            locked={tour.status === 'PENDING'}
-            onChanged={() => refresh()}
-          />
-        </Card>
+        <div data-field="departures">
+          <Card
+            title="Дати заїздів та вільні місця *"
+            hint="Додайте дати заїздів і керуйте кількістю вільних місць у верхній частині сторінки. Нові дати потребують погодження."
+          >
+            <DeparturesEditor
+              tourId={tour.id}
+              departures={tour.departures ?? []}
+              durationDays={tour.status === 'PUBLISHED' ? tour.live_duration_days : form.duration_days}
+              capacity={tour.status === 'PUBLISHED' ? tour.live_max_participants : form.max_participants}
+              locked={tour.status === 'PENDING'}
+              onChanged={() => refresh()}
+            />
+          </Card>
+        </div>
       )}
 
       <form
@@ -351,20 +423,50 @@ export default function OrganizerTourEditPage() {
         }}
       >
         <fieldset disabled={locked} className="space-y-4">
-          <Card title="Основне" hint="Обовʼязкові лише поля із зірочкою — решту можна заповнити пізніше.">
+          <Card title="Основне" hint="Чернетку можна зберегти незаповненою. Щоб надіслати на погодження, заповніть усі поля із зірочкою.">
             <div data-field="title">
               <Field label="Назва тура" required error={errors.title}>
-                <input className="input" value={form.title} onChange={(e) => set({ title: e.target.value })} maxLength={200} aria-invalid={!!errors.title} />
+                <input className="input" value={form.title} onChange={(e) => set({ title: e.target.value })} maxLength={200} aria-invalid={!!errors.title} aria-required />
               </Field>
             </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={!!form.multi_country}
+                onChange={(e) => {
+                  const on = e.target.checked
+                  if (!on && (form.country_ids?.length ?? 0) > 1 && !window.confirm('Залишиться лише перша країна маршруту. Продовжити?')) return
+                  const first = form.country_ids?.[0] ?? form.country_id
+                  set({ multi_country: on, country_id: first ?? null, country_ids: first ? [first] : [] })
+                }}
+              />
+              <span>
+                <span className="font-medium">Кілька країн</span>
+                <span className="block text-xs text-stone-500">Тур проходить більше ніж однією країною</span>
+              </span>
+            </label>
             <div className="grid gap-3 sm:grid-cols-2">
+              {form.multi_country ? (
+                <div data-field="country_ids" className="sm:col-span-2">
+                  <Field label="Країни маршруту" required error={errors.country_ids} hint="Мінімум 2 країни. Порядок — як у маршруті; перша країна — основна. Перетягніть, щоб змінити порядок." asDiv>
+                    <CountryRouteEditor
+                      countries={countries}
+                      ids={form.country_ids ?? []}
+                      locked={locked}
+                      onChange={(country_ids) => set({ country_ids, country_id: country_ids[0] ?? null })}
+                    />
+                  </Field>
+                </div>
+              ) : (
               <div data-field="country_id">
-                <Field label="Країна (напрямок)" required error={errors.country_id}>
+                <Field label="Країна" required error={errors.country_id}>
                   <select
                     className="input"
                     value={form.country_id ?? ''}
-                    onChange={(e) => set({ country_id: e.target.value ? Number(e.target.value) : null, start_city_id: null })}
+                    onChange={(e) => set({ country_id: e.target.value ? Number(e.target.value) : null, country_ids: e.target.value ? [Number(e.target.value)] : [], start_city_id: null })}
                     aria-invalid={!!errors.country_id}
+                    aria-required
                   >
                     <option value="">Оберіть країну</option>
                     {countries.map((c) => (
@@ -375,17 +477,18 @@ export default function OrganizerTourEditPage() {
                   </select>
                 </Field>
               </div>
+              )}
               <Field label="Регіон / напрямок" hint="Напр.: Карпати, Тоскана, острів Сал">
                 <input className="input" value={form.destination} onChange={(e) => set({ destination: e.target.value })} maxLength={200} />
               </Field>
               <div data-field="content.start_city">
                 <Field label="Старт із міста" required error={errors['content.start_city']} hint="Напр.: Львів, Краків, Пассау">
-                  <input className="input" value={form.content.start_city} onChange={(e) => setContent({ start_city: e.target.value })} maxLength={120} />
+                  <input className="input" value={form.content.start_city} onChange={(e) => setContent({ start_city: e.target.value })} maxLength={120} aria-invalid={!!errors['content.start_city']} aria-required="true" />
                 </Field>
               </div>
               <div data-field="content.end_city">
                 <Field label="Закінчення в місті" required error={errors['content.end_city']} hint="Де група завершує тур">
-                  <input className="input" value={form.content.end_city} onChange={(e) => setContent({ end_city: e.target.value })} maxLength={120} />
+                  <input className="input" value={form.content.end_city} onChange={(e) => setContent({ end_city: e.target.value })} maxLength={120} aria-invalid={!!errors['content.end_city']} aria-required="true" />
                 </Field>
               </div>
               <div data-field="duration_days">
@@ -396,6 +499,7 @@ export default function OrganizerTourEditPage() {
                     value={form.duration_days || ''}
                     onChange={(e) => set({ duration_days: Number(e.target.value.replace(/[^\d]/g, '')) || 0 })}
                     aria-invalid={!!errors.duration_days}
+                    aria-required="true"
                   />
                 </Field>
               </div>
@@ -407,6 +511,7 @@ export default function OrganizerTourEditPage() {
                     value={form.max_participants || ''}
                     onChange={(e) => set({ max_participants: Number(e.target.value.replace(/[^\d]/g, '')) || 0 })}
                     aria-invalid={!!errors.max_participants}
+                    aria-required="true"
                   />
                 </Field>
               </div>
@@ -418,6 +523,7 @@ export default function OrganizerTourEditPage() {
                     value={form.price || ''}
                     onChange={(e) => set({ price: Number(e.target.value.replace(',', '.').replace(/[^\d.]/g, '')) || 0 })}
                     aria-invalid={!!errors.price}
+                    aria-required="true"
                   />
                 </Field>
                 <Field label="Валюта" required>
@@ -436,7 +542,8 @@ export default function OrganizerTourEditPage() {
             </p>
           </Card>
 
-          <Card title="Вид туру" hint="Оберіть один або кілька видів — тур зʼявиться в кожній із цих добірок каталогу. Наприклад, новорічний йога-ретрит — «Дівочі тури та йога-тури», «Ретрити та wellness» і «Різдвяні та новорічні».">
+          <Card title="Вид туру" hint="Оберіть один або кілька видів — тур зʼявиться в кожній із цих добірок каталогу.">
+            <div data-field="category_ids" />
             {grouped.map((g) => (
               <fieldset key={g.code} className="space-y-1.5">
                 <legend className="text-sm font-medium">{g.label}</legend>
@@ -465,14 +572,24 @@ export default function OrganizerTourEditPage() {
           </Card>
 
           <Card title="Опис і фото">
-            <Field label="Короткий опис" hint="1–2 речення для картки в каталозі (до 600 символів)">
-              <textarea className="input min-h-20" value={form.content.summary} onChange={(e) => setContent({ summary: e.target.value })} maxLength={600} />
-            </Field>
-            <div className="space-y-1 text-sm">
-              <p className="font-medium">Детальний опис</p>
-              <Suspense fallback={<div className="h-44 animate-pulse rounded-xl bg-sand-100" />}>
-                <RichTextEditor value={form.content.description_html} onChange={(html) => setContent({ description_html: html })} disabled={locked} />
-              </Suspense>
+            <div data-field="content.summary">
+              <Field
+                label="Короткий опис"
+                required
+                error={errors['content.summary']}
+                hint="1–2 речення для картки в каталозі (до 600 символів)"
+              >
+                <textarea
+                  className={`input min-h-20 ${form.content.summary.length >= 600 ? 'border-red-500' : ''}`}
+                  value={form.content.summary}
+                  onChange={(e) => setContent({ summary: e.target.value.slice(0, 600) })}
+                  maxLength={600}
+                  aria-required
+                />
+                <span className={`mt-1 block text-right text-xs ${form.content.summary.length >= 600 ? 'font-medium text-red-600' : 'text-stone-500'}`}>
+                  {form.content.summary.length} / 600
+                </span>
+              </Field>
             </div>
             <div data-field="content.gallery" />
             {errors['content.gallery'] && <p className="text-sm text-red-600">{errors['content.gallery']}</p>}
@@ -524,7 +641,7 @@ export default function OrganizerTourEditPage() {
                 error={errors['content.booking_terms']}
                 hint="Передоплата, строки й способи оплати, умови скасування та повернення"
               >
-                <textarea className="input min-h-28" value={form.content.booking_terms} onChange={(e) => setContent({ booking_terms: e.target.value })} />
+                <textarea className="input min-h-28" value={form.content.booking_terms} onChange={(e) => setContent({ booking_terms: e.target.value })} aria-invalid={!!errors['content.booking_terms']} aria-required="true" />
               </Field>
             </div>
             <Field label="Примітки до вартості" hint="Передоплата, знижки, доплата за одномісне розміщення">
@@ -552,13 +669,21 @@ export default function OrganizerTourEditPage() {
           </Card>
         </fieldset>
 
-        <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-2xl border border-divider bg-page/95 p-3 backdrop-blur-sm" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-          <button type="submit" className="btn-primary" disabled={locked || save.isPending}>
-            {save.isPending ? 'Зберігаємо…' : isNew ? 'Зберегти чернетку' : tour?.status === 'PUBLISHED' ? 'Зберегти зміни' : 'Зберегти тур'}
-          </button>
-          {dirty && !isNew && <span className="text-sm text-amber-800">Є незбережені зміни</span>}
-          {save.isError && !Object.keys(errors).length && <span className="text-sm text-red-600">{formatApiError(save.error)}</span>}
-          {Object.keys(errors).length > 0 && <span className="text-sm text-red-600">Перевірте виділені поля</span>}
+        <div className="sticky bottom-0 z-10 -mx-1 space-y-2 rounded-2xl border border-divider bg-page/95 p-3 backdrop-blur-sm" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="submit" className={tour ? 'btn-secondary' : 'btn-primary'} disabled={locked || save.isPending}>
+              {save.isPending ? 'Зберігаємо…' : isNew ? 'Зберегти чернетку' : tour?.status === 'PUBLISHED' ? 'Зберегти зміни' : 'Зберегти чернетку'}
+            </button>
+            {!locked && (
+              <button type="button" className="btn-primary" disabled={action.isPending || save.isPending} onClick={() => trySubmit()}>
+                {action.isPending ? 'Надсилаємо…' : 'Надіслати на погодження'}
+              </button>
+            )}
+            {dirty && !isNew && <span className="text-sm text-amber-800">Є незбережені зміни</span>}
+            {save.isError && !Object.keys(errors).length && <span className="text-sm text-red-600">{formatApiError(save.error)}</span>}
+            {Object.keys(errors).length > 0 && <span className="text-sm text-red-600">Перевірте виділені поля</span>}
+          </div>
+          <p className="text-xs text-stone-500">Чернетку можна зберегти з порожніми полями, на погодження — лише коли все заповнено.</p>
         </div>
       </form>
     </div>
@@ -568,7 +693,6 @@ export default function OrganizerTourEditPage() {
 function ReviewPanel({
   tour,
   locked,
-  canSubmit,
   dirty,
   hasDates,
   missing,
@@ -577,7 +701,6 @@ function ReviewPanel({
 }: {
   tour: OwnerTour
   locked: boolean
-  canSubmit: boolean
   dirty: boolean
   hasDates: boolean
   missing: TourRequirement[]
@@ -603,7 +726,7 @@ function ReviewPanel({
       )}
       <div className="flex flex-wrap gap-2">
         {!locked && (
-          <button type="button" className="btn-primary text-sm" disabled={pending || !canSubmit || !hasDates || missing.length > 0} onClick={() => onAction('submit')}>
+          <button type="button" className="btn-primary text-sm" disabled={pending || dirty} onClick={() => onAction('submit')}>
             {tour.status === 'PUBLISHED' ? 'Відправити зміни на модерацію' : 'Відправити на модерацію'}
           </button>
         )}
@@ -653,6 +776,99 @@ function ReviewPanel({
         </div>
       )}
       {dirty && <p className="text-xs text-amber-800">Спершу збережіть зміни у формі.</p>}
+    </div>
+  )
+}
+
+function CountryRouteEditor({
+  countries,
+  ids,
+  onChange,
+  locked,
+}: {
+  countries: { id: number; name: string }[]
+  ids: number[]
+  onChange: (ids: number[]) => void
+  locked?: boolean
+}) {
+  const [pick, setPick] = useState('')
+  const [dragIndex, setDragIndex] = useState<number | null>(null)
+  const byId = new Map(countries.map((c) => [c.id, c.name]))
+  const unused = countries.filter((c) => !ids.includes(c.id))
+  const move = (i: number, dir: -1 | 1) => {
+    const j = i + dir
+    if (j < 0 || j >= ids.length) return
+    const next = [...ids]
+    ;[next[i], next[j]] = [next[j], next[i]]
+    onChange(next)
+  }
+  const reorder = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0 || from >= ids.length || to >= ids.length) return
+    const next = [...ids]
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
+    onChange(next)
+  }
+  const add = () => {
+    const id = Number(pick)
+    if (!id || ids.includes(id)) return
+    onChange([...ids, id])
+    setPick('')
+  }
+  return (
+    <div className="space-y-2">
+      {ids.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {ids.map((id, i) => (
+            <li
+              key={id}
+              draggable={!locked}
+              onDragStart={(e) => {
+                setDragIndex(i)
+                e.dataTransfer.effectAllowed = 'move'
+              }}
+              onDragOver={(e) => {
+                if (dragIndex !== null && dragIndex !== i) e.preventDefault()
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                if (dragIndex !== null) reorder(dragIndex, i)
+                setDragIndex(null)
+              }}
+              onDragEnd={() => setDragIndex(null)}
+              className={`inline-flex items-center gap-1 rounded-full border py-1 pr-1 pl-2.5 text-sm transition ${
+                dragIndex === i ? 'border-teal bg-teal/10 opacity-60' : 'border-border bg-sand-50'
+              } ${!locked ? 'cursor-grab active:cursor-grabbing' : ''}`}
+            >
+              <span className="font-medium">
+                {i + 1} · {byId.get(id) ?? id}
+              </span>
+              <button type="button" className="h-8 w-8 rounded-full hover:bg-white sm:hidden" aria-label="Вище" disabled={locked || i === 0} onClick={() => move(i, -1)}>
+                ↑
+              </button>
+              <button type="button" className="h-8 w-8 rounded-full hover:bg-white sm:hidden" aria-label="Нижче" disabled={locked || i === ids.length - 1} onClick={() => move(i, 1)}>
+                ↓
+              </button>
+              <button type="button" className="h-8 w-8 rounded-full hover:bg-white" aria-label="Прибрати країну" disabled={locked} onClick={() => onChange(ids.filter((x) => x !== id))}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <select className="input flex-1" value={pick} disabled={locked} onChange={(e) => setPick(e.target.value)} aria-label="Оберіть країну">
+          <option value="">Оберіть країну</option>
+          {unused.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="btn-secondary shrink-0" disabled={locked || !pick} onClick={add}>
+          + Додати країну
+        </button>
+      </div>
     </div>
   )
 }

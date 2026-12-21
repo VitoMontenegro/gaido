@@ -9,8 +9,11 @@ import type { Review } from './types'
 type Props = {
   excursionId?: number
   guideId?: number
+  tourId?: number
   fixedExcursionId?: number
+  fixedTourId?: number
   excursions?: ExcursionItem[]
+  showForm?: boolean
   canReply: (review: Review) => boolean
   canDispute?: (review: Review) => boolean
   showExcursion?: boolean
@@ -21,8 +24,11 @@ type Props = {
 export default function ReviewsSection({
   excursionId,
   guideId,
+  tourId,
   fixedExcursionId,
+  fixedTourId,
   excursions,
+  showForm = true,
   canReply,
   canDispute,
   showExcursion = true,
@@ -30,6 +36,8 @@ export default function ReviewsSection({
   className,
 }: Props) {
   const qc = useQueryClient()
+  const scope = tourId ? 'tour' : excursionId ? 'excursion' : 'guide'
+  const scopeId = tourId ?? excursionId ?? guideId
 
   const {
     data,
@@ -38,11 +46,12 @@ export default function ReviewsSection({
     isFetchingNextPage,
     isLoading,
   } = useInfiniteQuery({
-    queryKey: ['reviews', excursionId ? 'excursion' : 'guide', excursionId ?? guideId],
+    queryKey: ['reviews', scope, scopeId],
     queryFn: ({ pageParam = 0 }) =>
       reviewsApi.list({
         excursion_id: excursionId,
         guide_id: guideId,
+        tour_id: tourId,
         limit: REVIEWS_PAGE_SIZE,
         offset: pageParam,
       }),
@@ -51,7 +60,7 @@ export default function ReviewsSection({
       const next = last.offset + last.items.length
       return next < last.total ? next : undefined
     },
-    enabled: !!(excursionId || guideId),
+    enabled: !!(tourId || excursionId || guideId),
   })
 
   const reviewMutation = useMutation({
@@ -61,7 +70,7 @@ export default function ReviewsSection({
         qc.invalidateQueries({ queryKey: key })
       }
       qc.invalidateQueries({
-        queryKey: ['review-photos', excursionId ? 'excursion' : 'guide', excursionId ?? guideId],
+        queryKey: ['review-photos', scope, scopeId],
       })
     },
   })
@@ -80,16 +89,19 @@ export default function ReviewsSection({
     <section id="reviews" className={className ?? 'scroll-mt-28'}>
       <h2 className="excursion-parus-section__title mb-4 font-display text-2xl font-bold">Відгуки</h2>
       <div className="space-y-4">
-        <ReviewForm
-          excursions={excursions}
-          fixedExcursionId={fixedExcursionId}
-          submitting={reviewMutation.isPending}
-          error={reviewMutation.error}
-          success={reviewMutation.isSuccess}
-          onSubmit={(v) => reviewMutation.mutate(v)}
-        />
+        {showForm && (
+          <ReviewForm
+            excursions={excursions}
+            fixedExcursionId={fixedExcursionId}
+            fixedTourId={fixedTourId}
+            submitting={reviewMutation.isPending}
+            error={reviewMutation.error}
+            success={reviewMutation.isSuccess}
+            onSubmit={(v) => reviewMutation.mutate(v)}
+          />
+        )}
 
-        <ReviewPhotosGallery excursionId={excursionId} guideId={guideId} />
+        <ReviewPhotosGallery excursionId={excursionId} guideId={guideId} tourId={tourId} />
 
         {isLoading ? (
           <p className="excursion-parus-muted text-sm">Завантаження відгуків…</p>

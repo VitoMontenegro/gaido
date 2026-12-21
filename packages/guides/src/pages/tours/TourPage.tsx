@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { normalizeTourContent, toursApi, type TourDeparture, type TourDetail } from '@gaido/api-client/api/tours'
+import { normalizeTourContent, toursApi, type TourDeparture } from '@gaido/api-client/api/tours'
 import { getApiErrorCode, resolveMediaUrl } from '@gaido/api-client/api/http'
 import { useMe } from '@gaido/api-client/hooks/useAuth'
 import { pageTitle } from '@gaido/site-urls/brand'
@@ -9,12 +9,12 @@ import Breadcrumbs from '../../components/Breadcrumbs'
 import CatalogNotFound from '../../components/CatalogNotFound'
 import ExcursionCover from '../../components/ExcursionCover'
 import ExcursionHeroGallery from '../../components/ExcursionHeroGallery'
-import GuideContactPills from '../../components/GuideContactPills'
+import ReviewsSection from '../../components/reviews/ReviewsSection'
 import TourInquiryDialog from '../../components/tours/TourInquiryDialog'
-import { guideContactLinks } from '../../lib/guideContactLinks'
+import TourOrganizerContact, { type ContactMenu } from '../../components/tours/TourOrganizerContact'
 import { sanitizeHtml } from '../../lib/html'
 import { Seo } from '../../lib/seo'
-import { formatDate, formatDateRange, nightsLabel, tourDays, tourPrice } from '../../lib/tours'
+import { formatDate, formatDateRange, nightsLabel, tourCountries, tourDays, tourPrice } from '../../lib/tours'
 
 function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
@@ -82,12 +82,14 @@ function DepartureRow({ d, onPick }: { d: TourDeparture; onPick?: () => void }) 
 
 export default function TourPage() {
   const { slug = '' } = useParams()
-  const [search] = useSearchParams()
+  const [search, setSearch] = useSearchParams()
   const navigate = useNavigate()
   const { data: me } = useMe()
   const preview = search.get('preview') === '1'
+  const openChatParam = search.get('openChat') === '1'
   const [inquiryOpen, setInquiryOpen] = useState(false)
   const [pickedDeparture, setPickedDeparture] = useState<number | undefined>()
+  const [contactMenu, setContactMenu] = useState<ContactMenu>('closed')
 
   const { data: tour, isLoading, isError } = useQuery({
     queryKey: ['tour', slug, preview],
@@ -100,6 +102,14 @@ export default function TourPage() {
     navigate(`/tour/${tour.slug}${preview ? '?preview=1' : ''}`, { replace: true })
   }, [tour?.slug, slug, preview, navigate])
 
+  useEffect(() => {
+    if (!openChatParam || !me || !tour || tour.preview) return
+    setContactMenu('chat')
+    const next = new URLSearchParams(search)
+    next.delete('openChat')
+    setSearch(next, { replace: true })
+  }, [openChatParam, me, tour, search, setSearch])
+
   const content = useMemo(() => normalizeTourContent(tour?.content), [tour?.content])
 
   if (isLoading) return <div className="container-site p-8 text-muted">Завантаження…</div>
@@ -108,14 +118,13 @@ export default function TourPage() {
   const isPreview = !!tour.preview
   const departures = tour.departures ?? []
   const gallery = content.gallery.filter(Boolean)
-  const where = [tour.destination, tour.country_name].filter(Boolean).join(', ')
+  const countryNames = tourCountries(tour)
+  const where = [tour.destination, countryNames.join(' · ')].filter(Boolean).join(', ')
   const ownTour = !!me && !!tour.organizer && (tour.can_edit || isPreview)
-  const contacts = tour.organizer?.contacts ?? {}
-  const contactLinks = guideContactLinks({ visible: true, ...contacts })
   const path = `/tour/${tour.slug || tour.id}`
   const breadcrumbs = [
     { label: 'Тури', to: '/tours' },
-    ...(tour.categories[0] ? [{ label: tour.categories[0].name, to: `/tours/${tour.categories[0].slug}` }] : []),
+    ...(tour.categories[0] ? [{ label: tour.categories[0].name, to: `/tours?cat=${tour.categories[0].slug}` }] : []),
     { label: tour.title },
   ]
 
@@ -125,27 +134,13 @@ export default function TourPage() {
   }
 
   const booking = (
-    <BookingPanel
+    <TourOrganizerContact
       tour={tour}
       departures={departures}
-      onInquiry={() => openInquiry()}
-      contacts={
-        <>
-          {contactLinks.length > 0 && <GuideContactPills links={contactLinks} className="mt-2" />}
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {contacts.phone && (
-              <a href={`tel:${contacts.phone.replace(/[^\d+]/g, '')}`} className="text-teal hover:underline">
-                {contacts.phone}
-              </a>
-            )}
-            {contacts.website && (
-              <a href={contacts.website} target="_blank" rel="noopener noreferrer nofollow" className="text-teal hover:underline">
-                Сайт організатора
-              </a>
-            )}
-          </div>
-        </>
-      }
+      pickedDepartureId={pickedDeparture}
+      ownTour={ownTour}
+      menu={contactMenu}
+      onMenuChange={setContactMenu}
     />
   )
 
@@ -181,12 +176,32 @@ export default function TourPage() {
         <p className="mt-2 excursion-parus-text text-stone-600">
           {[where, tourDays(tour.duration_days) + ' / ' + nightsLabel(tour.duration_days)].filter(Boolean).join(' · ')}
         </p>
+        {countryNames.length > 0 && (
+          <p className="mt-2 text-sm text-stone-600">
+            Країни маршруту:{' '}
+            {countryNames.map((name, i) => {
+              const slug = tour.countries?.[i]?.slug
+              return (
+                <span key={`${name}-${i}`}>
+                  {i > 0 ? ' → ' : ''}
+                  {slug ? (
+                    <Link to={`/tours?country=${encodeURIComponent(slug)}`} className="text-teal hover:underline">
+                      {name}
+                    </Link>
+                  ) : (
+                    name
+                  )}
+                </span>
+              )
+            })}
+          </p>
+        )}
         {tour.categories.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {tour.categories.map((c) => (
               <Link
                 key={c.slug}
-                to={`/tours/${c.slug}`}
+                to={`/tours?cat=${encodeURIComponent(c.slug)}`}
                 className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-ink hover:border-teal hover:text-teal"
               >
                 {c.name}
@@ -218,6 +233,10 @@ export default function TourPage() {
           </div>
 
           {content.summary && <p className="excursion-parus-text text-lg">{content.summary}</p>}
+
+          <div id="tour-contact-mobile" className="lg:hidden">
+            <div className="card space-y-4 border-brand-200 shadow-lg">{booking}</div>
+          </div>
 
           {content.description_html && (
             <Section title="Про тур">
@@ -352,6 +371,22 @@ export default function TourPage() {
               <Paragraphs text={tour.organizer.about} />
             </Section>
           )}
+
+          {!isPreview && (
+            <ReviewsSection
+              tourId={tour.id}
+              fixedTourId={tour.id}
+              showForm={!ownTour}
+              showExcursion={false}
+              canReply={(r) => !!me && (ownTour || r.author_id === me.id)}
+              invalidateKeys={[
+                ['reviews', 'tour', tour.id],
+                ['reviews', 'tours', 3],
+                ['reviews', 'tours', 'seo'],
+              ]}
+              className="excursion-parus-section scroll-mt-28 p-4"
+            />
+          )}
         </div>
 
         <aside className="hidden h-fit lg:sticky lg:top-26.25 lg:block">
@@ -371,36 +406,15 @@ export default function TourPage() {
             </p>
           </div>
           {!isPreview && (
-            <button type="button" className="btn-primary shrink-0 px-4 py-2.5 text-sm" onClick={() => openInquiry()}>
-              Залишити заявку
+            <button
+              type="button"
+              className="btn-primary min-h-11 shrink-0 px-4 py-2.5 text-sm"
+              aria-expanded={contactMenu === 'options' || contactMenu === 'contacts'}
+              onClick={() => setContactMenu((m) => (m === 'options' || m === 'contacts' ? 'closed' : 'options'))}
+            >
+              Написати організатору
             </button>
           )}
-          <button
-            type="button"
-            className="btn-secondary shrink-0 px-3 py-2.5 text-sm"
-            onClick={() => document.getElementById('organizer-contacts-mobile')?.scrollIntoView({ behavior: 'smooth' })}
-          >
-            Контакти
-          </button>
-        </div>
-      </div>
-
-      <div id="organizer-contacts-mobile" className="container-site pb-6 lg:hidden">
-        <div className="card space-y-3">
-          <p className="text-sm font-medium text-stone-800">Контакти організатора</p>
-          {contactLinks.length > 0 && <GuideContactPills links={contactLinks} />}
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {contacts.phone && (
-              <a href={`tel:${contacts.phone.replace(/[^\d+]/g, '')}`} className="text-teal hover:underline">
-                {contacts.phone}
-              </a>
-            )}
-            {contacts.website && (
-              <a href={contacts.website} target="_blank" rel="noopener noreferrer nofollow" className="text-teal hover:underline">
-                Сайт організатора
-              </a>
-            )}
-          </div>
         </div>
       </div>
 
@@ -410,6 +424,15 @@ export default function TourPage() {
         </Link>
       </div>
 
+      <TourOrganizerContact
+        host
+        tour={tour}
+        departures={departures}
+        pickedDepartureId={pickedDeparture}
+        ownTour={ownTour}
+        menu={contactMenu}
+        onMenuChange={setContactMenu}
+      />
       <TourInquiryDialog
         open={inquiryOpen}
         onClose={() => setInquiryOpen(false)}
@@ -431,53 +454,3 @@ function Fact({ label, value }: { label: string; value: string }) {
   )
 }
 
-function BookingPanel({
-  tour,
-  departures,
-  onInquiry,
-  contacts,
-}: {
-  tour: TourDetail
-  departures: TourDeparture[]
-  onInquiry: () => void
-  contacts: ReactNode
-}) {
-  const next = departures[0]
-  const anySeats = departures.some((d) => d.seats_available > 0)
-  return (
-    <>
-      <div>
-        <p className="font-display text-3xl font-bold text-teal">{tourPrice(tour.price, tour.currency)}</p>
-        <p className="excursion-parus-muted">за одного учасника · {tourDays(tour.duration_days)}</p>
-      </div>
-      {next && (
-        <p className="text-sm">
-          Найближчий заїзд: <span className="font-medium">{formatDate(next.start_date, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-          {departures.length > 1 && (
-            <>
-              {' · '}
-              <a href="#dates" className="text-teal hover:underline">
-                усі дати ({departures.length})
-              </a>
-            </>
-          )}
-        </p>
-      )}
-      <div className="rounded-xl border border-sand-200 bg-sand-50/70 p-3 text-xs text-stone-700">
-        <p className="font-semibold text-ink">Оплата туру — напряму організатору</p>
-        <p className="mt-1">
-          Онлайн-оплати на сайті немає. Заявка відкриває чат з організатором для узгодження передоплати, способів та строків оплати.
-        </p>
-      </div>
-      {!tour.preview && (
-        <button type="button" className="btn-primary w-full" onClick={onInquiry} disabled={!anySeats}>
-          {anySeats ? 'Залишити заявку' : 'Місць немає'}
-        </button>
-      )}
-      <div className="border-t border-stone-100 pt-3">
-        <p className="text-sm font-medium text-stone-800">Контакти організатора</p>
-        {contacts}
-      </div>
-    </>
-  )
-}

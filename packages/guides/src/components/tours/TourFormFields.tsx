@@ -16,15 +16,18 @@ export function Field({
   error,
   required,
   children,
+  asDiv,
 }: {
   label: string
   hint?: string
   error?: string
   required?: boolean
   children: ReactNode
+  asDiv?: boolean
 }) {
+  const Tag = asDiv ? 'div' : 'label'
   return (
-    <label className="block space-y-1 text-sm">
+    <Tag className={`block space-y-1 text-sm ${error ? '[&_.input]:border-red-500' : ''}`}>
       <span className="font-medium">
         {label}
         {required && <span className="text-red-600"> *</span>}
@@ -32,7 +35,7 @@ export function Field({
       {children}
       {hint && !error && <span className="block text-xs text-stone-500">{hint}</span>}
       <FieldError message={error} />
-    </label>
+    </Tag>
   )
 }
 
@@ -135,12 +138,13 @@ export function ProgramField({
             <input className="input flex-1" placeholder="Заголовок дня (необовʼязково)" value={d.title} onChange={(e) => set(d.day, { title: e.target.value })} />
           </div>
           <textarea
-            className="input min-h-20"
+            className={`input min-h-20 ${error && !d.description.trim() ? 'border-red-500' : ''}`}
             placeholder="Що відбувається цього дня: переїзди, маршрут, екскурсії, ночівля"
             value={d.description}
             onChange={(e) => set(d.day, { description: e.target.value })}
             aria-label={`Опис дня ${d.day}`}
             aria-invalid={!!error && !d.description.trim()}
+            aria-required="true"
           />
         </div>
       ))}

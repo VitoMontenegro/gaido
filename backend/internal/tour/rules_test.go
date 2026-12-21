@@ -233,15 +233,17 @@ func TestValidateForSubmit(t *testing.T) {
 	f := validFields()
 	errs := ValidateForSubmit(f)
 	want := map[string]bool{"content.program": true, "content.start_city": true, "content.end_city": true, "content.price_includes": true,
-		"content.price_excludes": true, "content.booking_terms": true, "content.gallery": true}
+		"content.price_excludes": true, "content.booking_terms": true, "content.gallery": true, "content.summary": true, "category_ids": true}
 	for _, e := range errs {
 		delete(want, e.Field)
 	}
 	if len(want) != 0 {
 		t.Fatalf("missing submit errors: %v (%+v)", want, errs)
 	}
+	f.CategoryIDs = []int64{1}
 	f.Content = Content{
 		StartCity: "Львів", EndCity: "Львів", BookingTerms: "Передоплата 30%, решта на місці",
+		Summary: "Короткий опис тура для картки каталогу",
 		PriceIncludes: []string{"Проживання"}, PriceExcludes: []string{"Квитки"}, Gallery: []string{"a", "b", "c"},
 		Program: []ProgramDay{{Day: 1, Description: "x"}, {Day: 2, Description: "y"}, {Day: 3, Description: "z"}},
 	}

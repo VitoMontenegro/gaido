@@ -5,19 +5,23 @@ import type { ReviewListResponse, ReviewPhotoListResponse } from './types/review
 const PAGE_SIZE = 10
 
 export const reviewsApi = {
-  list: (params: { excursion_id?: number; guide_id?: number; limit?: number; offset?: number }) => {
+  list: (params: { excursion_id?: number; guide_id?: number; tour_id?: number; type?: 'tours'; limit?: number; offset?: number }) => {
     const q = new URLSearchParams()
     if (params.excursion_id) q.set('excursion_id', String(params.excursion_id))
     if (params.guide_id) q.set('guide_id', String(params.guide_id))
+    if (params.tour_id) q.set('tour_id', String(params.tour_id))
+    if (params.type) q.set('type', params.type)
     q.set('limit', String(params.limit ?? PAGE_SIZE))
     q.set('offset', String(params.offset ?? 0))
     return api<ReviewListResponse>(`/api/v1/reviews?${q}`)
   },
 
-  listPhotos: (params: { excursion_id?: number; guide_id?: number; limit?: number; offset?: number }) => {
+  listPhotos: (params: { excursion_id?: number; guide_id?: number; tour_id?: number; type?: 'tours'; limit?: number; offset?: number }) => {
     const q = new URLSearchParams()
     if (params.excursion_id) q.set('excursion_id', String(params.excursion_id))
     if (params.guide_id) q.set('guide_id', String(params.guide_id))
+    if (params.tour_id) q.set('tour_id', String(params.tour_id))
+    if (params.type) q.set('type', params.type)
     q.set('limit', String(params.limit ?? PAGE_SIZE))
     q.set('offset', String(params.offset ?? 0))
     return api<ReviewPhotoListResponse>(`/api/v1/reviews/photos?${q}`)
@@ -28,7 +32,7 @@ export const reviewsApi = {
     return api<{ public_key: string }>('/api/v1/reviews/photos', { method: 'POST', body: buildUploadForm(file) })
   },
 
-  create: (body: { excursion_id: number; rating: number; text: string; photos?: string[] }) => {
+  create: (body: { excursion_id?: number; tour_id?: number; rating: number; text: string; photos?: string[] }) => {
     requireAccessToken()
     return api('/api/v1/reviews', { method: 'POST', body: JSON.stringify(body) })
   },

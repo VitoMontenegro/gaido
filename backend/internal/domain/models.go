@@ -247,9 +247,14 @@ type Review struct {
 	GuideAvatarURL string          `json:"guide_avatar_url,omitempty"`
 	AuthorID       int64           `json:"author_id"`
 	AuthorName     string          `json:"author_name,omitempty"`
-	ExcursionID    int64           `json:"excursion_id"`
-	ExcursionTitle string          `json:"excursion_title,omitempty"`
-	ExcursionSlug  string          `json:"excursion_slug,omitempty"`
+	ExcursionID       int64           `json:"excursion_id"`
+	ExcursionTitle    string          `json:"excursion_title,omitempty"`
+	ExcursionSlug     string          `json:"excursion_slug,omitempty"`
+	TourID            int64           `json:"tour_id,omitempty"`
+	TourTitle         string          `json:"tour_title,omitempty"`
+	TourSlug          string          `json:"tour_slug,omitempty"`
+	OrganizerName     string          `json:"organizer_name,omitempty"`
+	OrganizerLogoURL  string          `json:"organizer_logo_url,omitempty"`
 	Rating         int             `json:"rating"`
 	Text           string          `json:"text"`
 	Status         string          `json:"status"`

@@ -24,6 +24,11 @@ export type Review = {
   excursion_id: number
   excursion_title?: string
   excursion_slug?: string
+  tour_id?: number
+  tour_title?: string
+  tour_slug?: string
+  organizer_name?: string
+  organizer_logo_url?: string
   created_at?: string
   photos?: string[]
   dispute?: ReviewDispute

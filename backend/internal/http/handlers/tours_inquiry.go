@@ -26,6 +26,23 @@ type createTourInquiryReq struct {
 	Phone       string `json:"phone"`
 	Telegram    string `json:"telegram"`
 	Notes       string `json:"notes"`
+	ChatOnly    bool   `json:"chat_only"`
+}
+
+// GetMyTourChat повертає вже відкритий чат поточного користувача по туру без створення нової заявки.
+func (h *Handlers) GetMyTourChat(w http.ResponseWriter, r *http.Request) {
+	tourID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || tourID <= 0 {
+		response.Error(w, r, apperrors.ErrValidation)
+		return
+	}
+	uid := middleware.UserIDFromContext(r.Context())
+	in, err := h.Tours.FindOpenInquiryByTour(r.Context(), uid, tourID)
+	if err != nil {
+		h.tourErr(w, r, "get my tour chat", err)
+		return
+	}
+	response.JSON(w, r, 200, map[string]any{"inquiry": in})
 }
 
 func (h *Handlers) CreateTourInquiry(w http.ResponseWriter, r *http.Request) {
@@ -52,12 +69,30 @@ func (h *Handlers) CreateTourInquiry(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.New("VALIDATION_ERROR", "Не можна створити заявку на власний тур", 400))
 		return
 	}
+	if req.ChatOnly {
+		if existing, err := h.Tours.FindOpenInquiryByTour(r.Context(), uid, t.ID); err == nil && existing != nil {
+			response.JSON(w, r, 200, existing)
+			return
+		}
+	}
 	d, err := h.Tours.GetDeparture(r.Context(), req.DepartureID)
 	if err != nil {
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
 	today := tour.Today(timeNow())
+	if req.ChatOnly && (d == nil || d.TourID != t.ID) {
+		deps, derr := h.Tours.PublicDepartures(r.Context(), t.ID)
+		if derr != nil {
+			response.Error(w, r, apperrors.ErrInternal)
+			return
+		}
+		if len(deps) == 0 {
+			response.Error(w, r, apperrors.New("VALIDATION_ERROR", "У тура поки немає дат заїзду", 400))
+			return
+		}
+		d = &deps[0]
+	}
 	if d == nil || d.TourID != t.ID || d.Status != tour.DepartureApproved || d.StartDate.Before(today.Time) {
 		response.Error(w, r, apperrors.New("VALIDATION_ERROR", "Оберіть дату заїзду зі списку", 400))
 		return
@@ -69,21 +104,25 @@ func (h *Handlers) CreateTourInquiry(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.New("VALIDATION_ERROR", "Учасників — максимум 100 в одній заявці", 400))
 		return
 	}
-	if d.SeatsAvailable <= 0 {
+	if !req.ChatOnly && d.SeatsAvailable <= 0 {
 		response.Error(w, r, apperrors.New("DEPARTURE_FULL", "На цей заїзд місць немає. Оберіть іншу дату або напишіть організатору напряму", 409))
 		return
 	}
-	if req.PartySize > d.SeatsAvailable {
+	if !req.ChatOnly && req.PartySize > d.SeatsAvailable {
 		response.Error(w, r, apperrors.New("NOT_ENOUGH_SEATS", "На цей заїзд залишилося місць: "+strconv.Itoa(d.SeatsAvailable), 409))
 		return
 	}
 	phone := clip(sanitize.Text(req.Phone), 64)
 	telegram := clip(sanitize.Text(req.Telegram), 100)
-	if phone == "" && telegram == "" {
+	if !req.ChatOnly && phone == "" && telegram == "" {
 		response.Error(w, r, apperrors.New("VALIDATION_ERROR", "Вкажіть телефон або Telegram для звʼязку", 400))
 		return
 	}
 	notes := strings.TrimSpace(sanitize.Text(req.Notes))
+	if req.ChatOnly && notes == "" {
+		response.Error(w, r, apperrors.New("VALIDATION_ERROR", "Введіть текст повідомлення", 400))
+		return
+	}
 	if utf8.RuneCountInString(notes) > 2000 {
 		response.Error(w, r, apperrors.New("VALIDATION_ERROR", "Побажання — максимум 2000 символів", 400))
 		return

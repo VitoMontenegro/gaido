@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/vitomonte/experts-tourister/internal/apperrors"
@@ -51,9 +53,24 @@ func publicDepartureDTO(d tour.Departure) map[string]any {
 func categoryDTOs(items []tour.Category) []map[string]any {
 	out := make([]map[string]any, 0, len(items))
 	for _, c := range items {
-		out = append(out, map[string]any{"id": c.ID, "slug": c.Slug, "name": c.Name, "group": c.Group})
+		out = append(out, map[string]any{"id": c.ID, "slug": c.Slug, "name": c.Name, "group": c.Group, "image_url": c.ImageURL})
 	}
 	return out
+}
+
+func countryDTOs(items []tour.TourCountry) []map[string]any {
+	out := make([]map[string]any, 0, len(items))
+	for _, c := range items {
+		out = append(out, map[string]any{"id": c.ID, "slug": c.Slug, "name": c.Name, "position": c.Position})
+	}
+	return out
+}
+
+func isNewTour(t *tour.Tour) bool {
+	if t == nil || t.PublishedAt == nil {
+		return false
+	}
+	return time.Since(*t.PublishedAt) <= 14*24*time.Hour
 }
 
 // tourCardDTO — картка тура в каталозі (лише публічні поля живої версії).
@@ -74,9 +91,13 @@ func tourCardDTO(t *tour.Tour) map[string]any {
 		"max_participants": t.MaxParticipants,
 		"cover_image_url":  t.CoverImageURL,
 		"summary":          t.Content.Summary,
-		"categories":       categoryDTOs(t.Categories),
-		"organizer_name":   t.OrganizerName,
-		"upcoming_count":   t.UpcomingCount,
+		"categories":          categoryDTOs(t.Categories),
+		"countries":           countryDTOs(t.Countries),
+		"organizer_name":      t.OrganizerName,
+		"organizer_logo_url":  t.OrganizerLogoURL,
+		"upcoming_count":      t.UpcomingCount,
+		"published_at":        t.PublishedAt,
+		"is_new":              isNewTour(t),
 	}
 	if t.NextDeparture != nil {
 		out["next_departure"] = publicDepartureDTO(*t.NextDeparture)
@@ -95,6 +116,8 @@ func tourDetailDTO(t *tour.Tour, f tour.Fields, cats []tour.Category, deps []tou
 		"status":           t.Status,
 		"title":            f.Title,
 		"country_id":       f.CountryID,
+		"country_ids":      f.CountryIDs,
+		"countries":        countryDTOs(t.Countries),
 		"country_name":     t.CountryName,
 		"country_slug":     t.CountrySlug,
 		"start_city_name":  firstNonEmptyStr(f.Content.StartCity, t.StartCityName),
@@ -146,22 +169,53 @@ func splitCSV(s string) []string {
 // price_min, price_max, days_min, days_max, sort, limit, offset.
 func (h *Handlers) tourQueryFromRequest(r *http.Request) (tour.PublicQuery, []tour.Category, error) {
 	v := r.URL.Query()
+	country := strings.TrimSpace(v.Get("country"))
+	priceMax := parseOptFloat(v.Get("price_max"))
+	if priceMax == nil {
+		priceMax = parseOptFloat(v.Get("price"))
+	}
+	daysMin := parseOptInt(v.Get("days_min"))
+	daysMax := parseOptInt(v.Get("days_max"))
+	if dur := strings.TrimSpace(v.Get("dur")); dur != "" {
+		switch dur {
+		case "2-3":
+			two, three := 2, 3
+			daysMin, daysMax = &two, &three
+		case "4-7":
+			a, b := 4, 7
+			daysMin, daysMax = &a, &b
+		case "8-14":
+			a, b := 8, 14
+			daysMin, daysMax = &a, &b
+		case "15+":
+			a := 15
+			daysMin, daysMax = &a, nil
+		}
+	}
 	q := tour.PublicQuery{
 		Q:           strings.TrimSpace(v.Get("q")),
-		CountrySlug: strings.TrimSpace(v.Get("country")),
+		CountrySlug: country,
 		PriceMin:    parseOptFloat(v.Get("price_min")),
-		PriceMax:    parseOptFloat(v.Get("price_max")),
-		DaysMin:     parseOptInt(v.Get("days_min")),
-		DaysMax:     parseOptInt(v.Get("days_max")),
+		PriceMax:    priceMax,
+		DaysMin:     daysMin,
+		DaysMax:     daysMax,
 		Sort:        v.Get("sort"),
 	}
 	if len([]rune(q.Q)) > 100 {
 		q.Q = string([]rune(q.Q)[:100])
 	}
-	if d, ok := tour.ParseDate(v.Get("date_from")); ok {
+	from := v.Get("from")
+	if from == "" {
+		from = v.Get("date_from")
+	}
+	to := v.Get("to")
+	if to == "" {
+		to = v.Get("date_to")
+	}
+	if d, ok := tour.ParseDate(from); ok {
 		q.DateFrom = &d
 	}
-	if d, ok := tour.ParseDate(v.Get("date_to")); ok {
+	if d, ok := tour.ParseDate(to); ok {
 		q.DateTo = &d
 	}
 	if n, err := strconv.Atoi(v.Get("limit")); err == nil {
@@ -173,6 +227,9 @@ func (h *Handlers) tourQueryFromRequest(r *http.Request) (tour.PublicQuery, []to
 	var slugs []string
 	for _, raw := range v["category"] {
 		slugs = append(slugs, splitCSV(raw)...)
+	}
+	if cat := strings.TrimSpace(v.Get("cat")); cat != "" {
+		slugs = append(slugs, splitCSV(cat)...)
 	}
 	if len(slugs) > 20 {
 		slugs = slugs[:20]
@@ -347,4 +404,44 @@ func reverseDepartures(d []tour.Departure) {
 	for i, j := 0, len(d)-1; i < j; i, j = i+1, j-1 {
 		d[i], d[j] = d[j], d[i]
 	}
+}
+
+type tourContactEventReq struct {
+	TourID    int64  `json:"tour_id"`
+	Channel   string `json:"channel"`
+	SessionKey string `json:"session_key"`
+}
+
+// TrackTourContact рахує кліки Viber / WhatsApp / Telegram / e-mail / телефон / чат.
+func (h *Handlers) TrackTourContact(w http.ResponseWriter, r *http.Request) {
+	if isAdminOrStaffContext(r) || isLikelyBotUA(r.UserAgent()) {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	var req tourContactEventReq
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&req); err != nil {
+		response.Error(w, r, apperrors.ErrValidation)
+		return
+	}
+	switch strings.ToLower(strings.TrimSpace(req.Channel)) {
+	case "viber", "whatsapp", "telegram", "email", "phone", "chat":
+	default:
+		response.Error(w, r, apperrors.ErrValidation)
+		return
+	}
+	session := strings.TrimSpace(req.SessionKey)
+	if len([]rune(session)) > 64 {
+		session = string([]rune(session)[:64])
+	}
+	var organizerID *int64
+	if req.TourID > 0 {
+		if t, err := h.Tours.GetTour(r.Context(), req.TourID); err == nil && t != nil {
+			id := t.OrganizerID
+			organizerID = &id
+		}
+	}
+	_, _ = h.DB.Pool.Exec(r.Context(), `
+		INSERT INTO tour_contact_events (tour_id, organizer_id, channel, session_key)
+		VALUES ($1, $2, $3, $4)`, req.TourID, organizerID, strings.ToLower(req.Channel), session)
+	w.WriteHeader(http.StatusNoContent)
 }

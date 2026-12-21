@@ -15,7 +15,15 @@ export type TourCategory = {
   seo_title?: string
   seo_description?: string
   intro?: string
+  image_url?: string
   tour_count?: number
+}
+
+export type TourCountry = {
+  id: number
+  slug: string
+  name: string
+  position?: number
 }
 
 export type TourGroupInfo = { code: TourCategoryGroup; label: string }
@@ -53,6 +61,8 @@ export type TourContent = {
 export type TourFields = {
   title: string
   country_id: number | null
+  country_ids?: number[]
+  multi_country?: boolean
   start_city_id: number | null
   destination: string
   duration_days: number
@@ -106,6 +116,7 @@ export type TourCard = {
   title: string
   country_name: string
   country_slug: string
+  countries?: TourCountry[]
   start_city_name: string
   start_city?: string
   end_city?: string
@@ -118,8 +129,11 @@ export type TourCard = {
   summary: string
   categories: TourCategory[]
   organizer_name: string
+  organizer_logo_url?: string
   upcoming_count: number
   next_departure?: TourDeparture
+  published_at?: string | null
+  is_new?: boolean
 }
 
 export type TourDetail = {
@@ -128,6 +142,8 @@ export type TourDetail = {
   status: string
   title: string
   country_id: number | null
+  country_ids?: number[]
+  countries?: TourCountry[]
   country_name: string
   country_slug: string
   start_city_name: string
@@ -304,13 +320,18 @@ export type TourSeatLogEntry = {
 export type TourCatalogParams = {
   q?: string
   category?: string[]
+  cat?: string
   country?: string
   date_from?: string
   date_to?: string
+  from?: string
+  to?: string
   price_min?: string
   price_max?: string
+  price?: string
   days_min?: string
   days_max?: string
+  dur?: string
   sort?: string
   limit?: number
   offset?: number
@@ -412,8 +433,18 @@ export const toursApi = {
     ),
 
   // Заявки
-  createInquiry: (body: { tour_id: number; departure_id: number; party_size: number; phone?: string; telegram?: string; notes?: string }) =>
-    api<TourInquiry>('/api/v1/tour-inquiries', json('POST', body)),
+  myChat: (tourId: number) => api<{ inquiry: TourInquiry | null }>(`/api/v1/tours/${tourId}/my-chat`),
+  createInquiry: (body: {
+    tour_id: number
+    departure_id?: number
+    party_size?: number
+    phone?: string
+    telegram?: string
+    notes?: string
+    chat_only?: boolean
+  }) => api<TourInquiry>('/api/v1/tour-inquiries', json('POST', body)),
+  trackContact: (body: { tour_id: number; channel: string; session_key?: string }) =>
+    api('/api/v1/tours/contact-events', json('POST', body)).catch(() => undefined),
   myInquiries: (status?: string) => api<{ items: TourInquiry[] }>(`/api/v1/tour-inquiries${qs({ status })}`),
   inquiry: (id: number) => api<{ inquiry: TourInquiry; role: 'tourist' | 'organizer' | 'admin' }>(`/api/v1/tour-inquiries/${id}`),
   patchInquiry: (id: number, body: { status?: TourInquiryStatus; cancel_reason?: string; party_size?: number }) =>

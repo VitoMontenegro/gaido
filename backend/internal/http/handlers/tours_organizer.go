@@ -306,10 +306,21 @@ func (h *Handlers) decodeTourFields(w http.ResponseWriter, r *http.Request) (tou
 		return f, false
 	}
 	tour.Normalize(&f, tourSanitizers)
-	errs := tour.ValidateFields(f)
-	if f.CountryID != nil {
-		if ok, err := h.Tours.CountryExists(r.Context(), *f.CountryID); err != nil || !ok {
+	if f.DurationDays == 0 {
+		f.DurationDays = tour.MinDurationDays
+	}
+	if f.MaxParticipants == 0 {
+		f.MaxParticipants = 1
+	}
+	errs := tour.ValidateSave(f)
+	ids := f.CountryIDs
+	if len(ids) == 0 && f.CountryID != nil {
+		ids = []int64{*f.CountryID}
+	}
+	for _, id := range ids {
+		if ok, err := h.Tours.CountryExists(r.Context(), id); err != nil || !ok {
 			errs = append(errs, tour.FieldError{Field: "country_id", Message: "Країну не знайдено"})
+			break
 		}
 	}
 	if f.StartCityID != nil {

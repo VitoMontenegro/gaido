@@ -9,6 +9,7 @@ import GuidesFooter from '../components/GuidesFooter'
 import CookieBanner from '../components/CookieBanner'
 import { useTelegramBotURL } from '../hooks/useTelegramBotURL'
 import AccountNavLink from '../components/crm/AccountNavLink'
+import MyProfilesNav from '../components/crm/MyProfilesNav'
 import { userDisplayName } from '@gaido/api-client/api/auth'
 
 export function GuidesPublicLayout() {
@@ -107,7 +108,7 @@ export function GuidesAccountLayout() {
               <AccountNavLink to="/account/guide/profile" alsoPrefixes={['/account/guide/documents']}>
                 Профіль
               </AccountNavLink>
-              <AccountNavLink to="/account/guide/excursions">Мої екскурсії</AccountNavLink>
+              <MyProfilesNav />
               <AccountNavLink to="/account/guide/reviews">Відгуки</AccountNavLink>
               <AccountNavLink to="/account/guide/articles">Статті</AccountNavLink>
               <AccountNavLink to="/account/guide/instructions">Інструкції</AccountNavLink>
@@ -142,7 +143,14 @@ export function GuidesAccountLayout() {
               <AccountNavLink to="/account/guide/profile">Стати гідом</AccountNavLink>
           )}
         </aside>
-        <div className="min-w-0"><Outlet /></div>
+        <div className="min-w-0">
+          {isGuide && pathname.startsWith('/account/guide') && (
+            <div className="mb-4 md:hidden">
+              <MyProfilesNav />
+            </div>
+          )}
+          <Outlet />
+        </div>
       </div>
 
     </div>

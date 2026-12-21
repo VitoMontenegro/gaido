@@ -211,6 +211,7 @@ func (h *Handlers) AdminSaveTourCategory(w http.ResponseWriter, r *http.Request)
 	c.SEOTitle = clip(sanitize.Text(c.SEOTitle), 200)
 	c.SEODescription = clip(sanitize.Text(c.SEODescription), 400)
 	c.Intro = clip(sanitize.Text(c.Intro), 4000)
+	c.ImageURL = clip(strings.TrimSpace(c.ImageURL), 500)
 	c.Slug = strings.TrimSpace(c.Slug)
 	if c.Slug == "" {
 		c.Slug = guidesvc.ArticleSlug("", c.Name)

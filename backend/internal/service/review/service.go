@@ -71,7 +71,9 @@ func (s *Service) Approve(ctx context.Context, reviewID int64) error {
 	if err := s.Reviews.SetStatus(ctx, reviewID, domain.ReviewPublished); err != nil {
 		return apperrors.ErrInternal
 	}
-	_ = s.Reviews.RecalcRating(ctx, gid)
+	if gid > 0 {
+		_ = s.Reviews.RecalcRating(ctx, gid)
+	}
 	return nil
 }
 

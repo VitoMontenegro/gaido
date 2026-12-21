@@ -37,6 +37,7 @@ func paginateReviews(r *http.Request) (int, int) {
 func (h *Handlers) CreateReview(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ExcursionID int64    `json:"excursion_id"`
+		TourID      int64    `json:"tour_id"`
 		Rating      int      `json:"rating"`
 		Text        string   `json:"text"`
 		Photos      []string `json:"photos"`
@@ -45,12 +46,20 @@ func (h *Handlers) CreateReview(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.ErrValidation)
 		return
 	}
-	if req.ExcursionID <= 0 || req.Rating < 1 || req.Rating > 5 || strings.TrimSpace(req.Text) == "" {
+	if req.Rating < 1 || req.Rating > 5 || strings.TrimSpace(req.Text) == "" {
+		response.Error(w, r, apperrors.ErrValidation)
+		return
+	}
+	if (req.ExcursionID <= 0 && req.TourID <= 0) || (req.ExcursionID > 0 && req.TourID > 0) {
 		response.Error(w, r, apperrors.ErrValidation)
 		return
 	}
 	if len(req.Photos) > maxReviewPhotos {
 		response.Error(w, r, apperrors.ErrValidation)
+		return
+	}
+	if req.TourID > 0 {
+		h.createTourReview(w, r, req.TourID, req.Rating, req.Text, req.Photos)
 		return
 	}
 	ex, err := h.Exc.GetByID(r.Context(), req.ExcursionID)
@@ -75,6 +84,48 @@ func (h *Handlers) CreateReview(w http.ResponseWriter, r *http.Request) {
 	if !h.IsModerationEnabled(r.Context()) {
 		_ = h.Reviews.SetStatus(r.Context(), id, domain.ReviewPublished)
 		_ = h.Reviews.RecalcRating(r.Context(), ex.GuideID)
+	}
+	response.JSON(w, r, 201, map[string]int64{"id": id})
+}
+
+func (h *Handlers) createTourReview(w http.ResponseWriter, r *http.Request, tourID int64, rating int, text string, photos []string) {
+	uid := middleware.UserIDFromContext(r.Context())
+	t, err := h.Tours.GetTour(r.Context(), tourID)
+	if err != nil || t == nil {
+		response.Error(w, r, apperrors.ErrValidation)
+		return
+	}
+	if t.OrganizerUserID == uid {
+		response.Error(w, r, apperrors.New("VALIDATION_ERROR", "Не можна залишити відгук на власний тур", 400))
+		return
+	}
+	if public, _ := h.Tours.IsPublic(r.Context(), t.ID); !public {
+		response.Error(w, r, apperrors.ErrValidation)
+		return
+	}
+	var guideID *int64
+	if org, err := h.Tours.GetOrganizerByID(r.Context(), t.OrganizerID); err == nil && org != nil && org.GuideID != nil {
+		guideID = org.GuideID
+	}
+	id, err := h.Reviews.CreateForTour(r.Context(), guideID, uid, tourID, rating, text)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			response.Error(w, r, apperrors.ErrReviewExists)
+			return
+		}
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
+	if err := h.Reviews.SavePhotos(r.Context(), id, sanitizeReviewPhotoKeys(photos)); err != nil {
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
+	if !h.IsModerationEnabled(r.Context()) {
+		_ = h.Reviews.SetStatus(r.Context(), id, domain.ReviewPublished)
+		if guideID != nil && *guideID > 0 {
+			_ = h.Reviews.RecalcRating(r.Context(), *guideID)
+		}
 	}
 	response.JSON(w, r, 201, map[string]int64{"id": id})
 }
@@ -140,9 +191,17 @@ func (h *Handlers) CreateReviewComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g, _ := h.Guides.GetByUserID(r.Context(), uid)
-	isGuide := g != nil && g.ID == rv.GuideID
+	isGuide := g != nil && rv.GuideID > 0 && g.ID == rv.GuideID
+	isOrganizer := false
+	var organizerUserID int64
+	if rv.TourID > 0 {
+		if t, _ := h.Tours.GetTour(r.Context(), rv.TourID); t != nil {
+			organizerUserID = t.OrganizerUserID
+			isOrganizer = t.OrganizerUserID == uid
+		}
+	}
 	isAuthor := rv.AuthorID == uid
-	if !isGuide && !isAuthor {
+	if !isGuide && !isOrganizer && !isAuthor {
 		response.Error(w, r, apperrors.ErrForbidden)
 		return
 	}
@@ -153,9 +212,13 @@ func (h *Handlers) CreateReviewComment(w http.ResponseWriter, r *http.Request) {
 	}
 	notifyUserID := rv.AuthorID
 	if uid == rv.AuthorID {
-		gp, _ := h.Guides.GetByID(r.Context(), rv.GuideID)
-		if gp != nil {
-			notifyUserID = gp.UserID
+		if organizerUserID > 0 {
+			notifyUserID = organizerUserID
+		} else if rv.GuideID > 0 {
+			gp, _ := h.Guides.GetByID(r.Context(), rv.GuideID)
+			if gp != nil {
+				notifyUserID = gp.UserID
+			}
 		}
 	}
 	if notifyUserID != uid {
@@ -167,6 +230,8 @@ func (h *Handlers) CreateReviewComment(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) ListReviewsPublic(w http.ResponseWriter, r *http.Request) {
 	excursionID, _ := strconv.ParseInt(r.URL.Query().Get("excursion_id"), 10, 64)
 	guideID, _ := strconv.ParseInt(r.URL.Query().Get("guide_id"), 10, 64)
+	tourID, _ := strconv.ParseInt(r.URL.Query().Get("tour_id"), 10, 64)
+	kind := strings.TrimSpace(r.URL.Query().Get("type"))
 	limit, offset := paginateReviews(r)
 	var (
 		items []domain.Review
@@ -174,6 +239,16 @@ func (h *Handlers) ListReviewsPublic(w http.ResponseWriter, r *http.Request) {
 		err   error
 	)
 	switch {
+	case tourID > 0:
+		items, err = h.Reviews.ListByTour(r.Context(), tourID, limit, offset)
+		if err == nil {
+			total, err = h.Reviews.CountByTour(r.Context(), tourID)
+		}
+	case kind == "tours":
+		items, err = h.Reviews.ListRecentTours(r.Context(), limit, offset)
+		if err == nil {
+			total, err = h.Reviews.CountPublishedTours(r.Context())
+		}
 	case excursionID > 0:
 		items, err = h.Reviews.ListByExcursion(r.Context(), excursionID, limit, offset)
 		if err == nil {
@@ -198,8 +273,16 @@ func (h *Handlers) ListReviewsPublic(w http.ResponseWriter, r *http.Request) {
 		items = []domain.Review{}
 	}
 	payload := map[string]any{"items": items, "total": total, "limit": limit, "offset": offset}
-	if excursionID <= 0 && guideID <= 0 {
-		if avg, count, statsErr := h.Reviews.PublishedRatingStats(r.Context()); statsErr == nil && count > 0 {
+	if excursionID <= 0 && guideID <= 0 && tourID <= 0 {
+		var avg float64
+		var count int
+		var statsErr error
+		if kind == "tours" {
+			avg, count, statsErr = h.Reviews.PublishedTourRatingStats(r.Context())
+		} else {
+			avg, count, statsErr = h.Reviews.PublishedRatingStats(r.Context())
+		}
+		if statsErr == nil && count > 0 {
 			payload["rating_avg"] = math.Round(avg*10) / 10
 			payload["rating_count"] = count
 		}
@@ -210,6 +293,8 @@ func (h *Handlers) ListReviewsPublic(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) ListReviewPhotosPublic(w http.ResponseWriter, r *http.Request) {
 	excursionID, _ := strconv.ParseInt(r.URL.Query().Get("excursion_id"), 10, 64)
 	guideID, _ := strconv.ParseInt(r.URL.Query().Get("guide_id"), 10, 64)
+	tourID, _ := strconv.ParseInt(r.URL.Query().Get("tour_id"), 10, 64)
+	kind := strings.TrimSpace(r.URL.Query().Get("type"))
 	limit, offset := paginateReviews(r)
 	var (
 		items []domain.ReviewPhotoItem
@@ -217,6 +302,16 @@ func (h *Handlers) ListReviewPhotosPublic(w http.ResponseWriter, r *http.Request
 		err   error
 	)
 	switch {
+	case tourID > 0:
+		items, err = h.Reviews.ListPhotosByTour(r.Context(), tourID, limit, offset)
+		if err == nil {
+			total, err = h.Reviews.CountPhotosByTour(r.Context(), tourID)
+		}
+	case kind == "tours":
+		items, err = h.Reviews.ListPublishedTourPhotos(r.Context(), limit, offset)
+		if err == nil {
+			total, err = h.Reviews.CountPublishedTourPhotos(r.Context())
+		}
 	case excursionID > 0:
 		items, err = h.Reviews.ListPhotosByExcursion(r.Context(), excursionID, limit, offset)
 		if err == nil {

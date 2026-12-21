@@ -91,7 +91,7 @@ function AddDepartures({
     onSuccess: (res) => {
       if (res.created.length > 0) {
         const addedLabel = formatDate(res.created[0], { day: 'numeric', month: 'long', year: 'numeric' })
-        setResult(`Дату ${addedLabel} додано! Додайте ще дату або збережіть тур і надішліть на модерацію.`)
+        setResult(`Дату ${addedLabel} збережено! Додайте ще дату або збережіть тур і надішліть на модерацію.`)
       } else if (res.skipped.length > 0) {
         setResult('Така дата заїзду вже є у списку.')
       }
@@ -115,7 +115,7 @@ function AddDepartures({
           Додати дату заїзду <span className="text-red-600">*</span>
         </p>
         <p className="mt-0.5 text-xs text-stone-500">
-          Оберіть дату початку в календарі та натисніть «Додати дату». Додайте ще дату або збережіть поточну.
+          Оберіть дату початку в календарі та натисніть «Зберегти дату». Додайте ще дату або збережіть поточну.
         </p>
       </div>
 
@@ -142,7 +142,7 @@ function AddDepartures({
           className="btn-primary text-sm"
           disabled={locked || add.isPending || !start || !!clientError}
         >
-          {add.isPending ? 'Додаємо…' : 'Додати дату'}
+          {add.isPending ? 'Зберігаємо…' : 'Зберегти дату'}
         </button>
       </div>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysWord, departureEnd, previewRecurrence } from './tours'
+import { countriesCountLabel, daysWord, departureEnd, previewRecurrence, resolveTourCategorySlug, tourCountriesLine } from './tours'
 
 // Ті самі випадки, що й у backend/internal/tour/rules_test.go — щоб розклад на клієнті і сервері збігався.
 describe('previewRecurrence', () => {
@@ -40,5 +40,39 @@ describe('dates', () => {
   })
   it('days word', () => {
     expect([1, 2, 5, 11, 21, 22].map(daysWord)).toEqual(['день', 'дні', 'днів', 'днів', 'день', 'дні'])
+  })
+})
+
+describe('tour category aliases', () => {
+  it('maps old slugs', () => {
+    expect(resolveTourCategorySlug('rizdvyani-novorichni')).toBe('svyatkovi-tury')
+    expect(resolveTourCategorySlug('fototury')).toBe('')
+    expect(resolveTourCategorySlug('hiking')).toBe('pokhody-velo-sport')
+    expect(resolveTourCategorySlug('ekskursiini')).toBe('ekskursiini')
+  })
+})
+
+describe('tourCountriesLine', () => {
+  it('joins up to 4 countries and truncates after', () => {
+    expect(tourCountriesLine({ country_name: 'Італія' })).toBe('Італія')
+    expect(tourCountriesLine({ countries: [{ id: 1, slug: 'fr', name: 'Франція' }, { id: 2, slug: 'it', name: 'Італія' }, { id: 3, slug: 'ch', name: 'Швейцарія' }] })).toBe(
+      'Франція · Італія · Швейцарія',
+    )
+    expect(
+      tourCountriesLine({
+        countries: [
+          { id: 1, slug: 'a', name: 'A' },
+          { id: 2, slug: 'b', name: 'B' },
+          { id: 3, slug: 'c', name: 'C' },
+          { id: 4, slug: 'd', name: 'D' },
+          { id: 5, slug: 'e', name: 'E' },
+        ],
+      }),
+    ).toBe('A · B · C +2')
+  })
+  it('country count label', () => {
+    expect(countriesCountLabel(1)).toBe('1 країна')
+    expect(countriesCountLabel(3)).toBe('3 країни')
+    expect(countriesCountLabel(5)).toBe('5 країн')
   })
 })
