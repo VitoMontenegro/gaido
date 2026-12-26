@@ -1,0 +1,98 @@
+import type { ReactNode } from 'react'
+import { CheckIcon, MapIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import type { BusinessSort } from '@gaido/api-client/api/types/businesses'
+import type { ServiceCategory } from '@gaido/api-client/api/types/discover'
+import { cn } from '@gaido/ui-primitives/cn'
+import type { CatalogState } from '../../lib/catalogUrl'
+import { FOCUS_RING } from './focusRing'
+
+const SORTS: Array<[BusinessSort, string]> = [
+  ['recommended', 'Рекомендовані'],
+  ['new', 'Нові'],
+  ['nearest', 'Поруч зі мною'],
+]
+
+type Props = {
+  state: CatalogState
+  categories: ServiceCategory[]
+  cityName: string
+  onChange: (patch: Partial<CatalogState>) => void
+  onSort: (sort: BusinessSort) => void
+  onOpenMap: () => void
+}
+
+function Toggle({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        'inline-flex min-h-12 items-center gap-1.5 rounded-xl border px-4 text-base transition',
+        pressed ? 'border-ink bg-ink text-white' : 'border-border bg-surface text-ink hover:bg-sand-100',
+        FOCUS_RING,
+      )}
+    >
+      {pressed && <CheckIcon className="h-4 w-4" aria-hidden />}
+      {children}
+    </button>
+  )
+}
+
+function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`Прибрати: ${label}`}
+      className={cn('inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-xl bg-brand-50 px-3 text-sm text-ink transition hover:bg-brand-100', FOCUS_RING)}
+    >
+      <span className="truncate">{label}</span>
+      <XMarkIcon className="h-4 w-4 shrink-0" aria-hidden />
+    </button>
+  )
+}
+
+export default function CatalogFilters({ state, categories, cityName, onChange, onSort, onOpenMap }: Props) {
+  const known = categories.some((c) => c.slug === state.category)
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 md:grid-cols-2 xl:flex xl:items-end">
+        <label className="block space-y-1.5 xl:w-72">
+          <span className="block text-sm font-medium text-ink">Категорія</span>
+          <select className="input" value={known ? state.category : ''} onChange={(e) => onChange({ category: e.target.value })}>
+            <option value="">Усі категорії</option>
+            {categories.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.name}
+                {c.count === undefined ? '' : ` (${c.count})`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block space-y-1.5 xl:w-60">
+          <span className="block text-sm font-medium text-ink">Сортування</span>
+          <select className="input" value={state.sort} onChange={(e) => onSort(e.target.value as BusinessSort)}>
+            {SORTS.map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
+        <div className="flex flex-wrap gap-3 md:col-span-2 xl:flex-1">
+          <Toggle pressed={state.verified} onClick={() => onChange({ verified: !state.verified })}>Перевірені</Toggle>
+          <Toggle pressed={state.online} onClick={() => onChange({ online: !state.online })}>Онлайн</Toggle>
+          <button type="button" className={cn('btn-secondary min-h-12 gap-2 px-4 max-sm:w-full sm:ml-auto', FOCUS_RING)} onClick={onOpenMap}>
+            <MapIcon className="h-5 w-5" aria-hidden />
+            Мапа на весь екран
+          </button>
+        </div>
+      </div>
+      {(state.city || state.q) && (
+        <div className="flex flex-wrap gap-2">
+          {state.city && <Chip label={cityName} onRemove={() => onChange({ city: '' })} />}
+          {state.q && <Chip label={`«${state.q}»`} onRemove={() => onChange({ q: '' })} />}
+        </div>
+      )}
+    </div>
+  )
+}

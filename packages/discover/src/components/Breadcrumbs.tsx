@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { absoluteUrl } from '@gaido/site-urls/site'
 import { useJsonLd } from '@gaido/ui-primitives/useJsonLd'
 
 export type BreadcrumbItem = {
@@ -8,12 +9,13 @@ export type BreadcrumbItem = {
 
 type Props = {
   items: BreadcrumbItem[]
+  /** false — розмітку BreadcrumbList уже дає сторінка (з /seo/page-meta). */
+  schema?: boolean
 }
 
 function buildSchema(items: BreadcrumbItem[]) {
   if (typeof window === 'undefined') return null
 
-  const origin = window.location.origin
   const trail: BreadcrumbItem[] = [{ label: 'Головна', to: '/' }, ...items]
 
   return {
@@ -21,7 +23,8 @@ function buildSchema(items: BreadcrumbItem[]) {
     '@type': 'BreadcrumbList',
     itemListElement: trail.map((item, index) => {
       const isLast = index === trail.length - 1
-      const href = isLast && !item.to ? window.location.href : `${origin}${item.to ?? ''}`
+      // item.to — шлях усередині розділу: absoluteUrl додає /servis.
+      const href = isLast && !item.to ? window.location.href : absoluteUrl(item.to ?? '/')
       return {
         '@type': 'ListItem',
         position: index + 1,
@@ -32,8 +35,8 @@ function buildSchema(items: BreadcrumbItem[]) {
   }
 }
 
-export default function Breadcrumbs({ items }: Props) {
-  const schema = items.length === 0 ? null : buildSchema(items)
+export default function Breadcrumbs({ items, schema: withSchema = true }: Props) {
+  const schema = withSchema && items.length > 0 ? buildSchema(items) : null
   useJsonLd(schema ? [schema] : [])
   if (items.length === 0) return null
 

@@ -1,9 +1,12 @@
+import type { BusinessCategoryRef } from './businesses'
 export type ServiceCategory = {
   id: number
   slug: string
   name: string
   icon?: string
   sort_order: number
+  /** Кількість видимих бізнесів (лише GET /categories). */
+  count?: number
 }
 
 export type DiscoverOffering = {
@@ -80,6 +83,14 @@ export type PublicProvider = {
   facebook?: string
   website?: string
   primary_city_id?: number
+  /** Ключі фото в порядку показу; перше — обкладинка. */
+  photos?: string[]
+  category?: BusinessCategoryRef | null
+  city_id?: number | null
+  city_name?: string
+  city_slug?: string
+  formats?: string[]
+  is_verified?: boolean
   offerings: Array<{
     id: number
     title: string
@@ -93,6 +104,8 @@ export type PublicProvider = {
   points: Array<{
     id: number
     label: string
+    address_text?: string
+    address_visibility?: AddressVisibility
     district?: string
     latitude: number
     longitude: number
@@ -110,12 +123,29 @@ export type ProviderAccountPoint = {
   id: number
   label: string
   address_text?: string
+  address_visibility?: AddressVisibility
 }
 
-export type ProviderAccount = {
+export type AddressVisibility = 'exact' | 'district' | 'approximate' | 'hidden'
+
+/** Дані, якими заповнюється форма бізнесу. */
+export type ProviderBusinessData = {
+  photos?: string[]
+  category?: BusinessCategoryRef | null
+  city_id?: number | null
+  city_name?: string
+  city_slug?: string
+  formats?: string[]
+}
+
+export type ProviderAccount = ProviderBusinessData & {
   profile: PublicProvider | null
+  /** Є дані профілю, але ще немає ролі автора (наприклад, перевізник). */
+  draft?: ProviderBusinessData & { profile: PublicProvider }
   offerings?: ProviderAccountOffering[]
   points?: ProviderAccountPoint[]
+  main_offering_id?: number
+  is_visible?: boolean
   identity_hint?: { display_name: string; website_slug: string }
 }
 

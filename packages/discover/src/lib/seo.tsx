@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { resolveMediaUrl } from '@gaido/api-client/api/http'
 import { clipMetaDescription, DEFAULT_OG_IMAGE_KEY, SITE_NAME } from '@gaido/site-urls/brand'
@@ -34,6 +35,36 @@ export function DefaultSocialMeta() {
   )
 }
 
+/**
+ * Серверні теги (data-rh із SeoHead) лишаються в документі й після переходів усередині SPA,
+ * а Helmet на React 19 лише додає свої поруч: canonical і опис першої сторінки «прилипали».
+ * Вузли належать React, тому не видаляємо їх, а знімаємо атрибут, що надає їм значення.
+ */
+function useRetireServerHead(hasUrl: boolean, hasDescription: boolean, hasImage: boolean) {
+  useEffect(() => {
+    const retire = (selector: string, attribute: string) =>
+      document.querySelectorAll(`${selector}[data-rh]`).forEach((node) => node.removeAttribute(attribute))
+    // Без свого robots сторінка індексується, тому старий noindex не має лишатися.
+    retire('meta[name="robots"]', 'name')
+    retire('meta[property="og:title"]', 'property')
+    retire('meta[name="twitter:title"]', 'name')
+    if (hasUrl) {
+      retire('link[rel="canonical"]', 'rel')
+      retire('link[rel="alternate"][hreflang]', 'rel')
+      retire('meta[property="og:url"]', 'property')
+    }
+    if (hasDescription) {
+      retire('meta[name="description"]', 'name')
+      retire('meta[property="og:description"]', 'property')
+      retire('meta[name="twitter:description"]', 'name')
+    }
+    if (hasImage) {
+      retire('meta[property="og:image"]', 'property')
+      retire('meta[name="twitter:image"]', 'name')
+    }
+  })
+}
+
 export function Seo({ title, description, path, image, noIndex, jsonLd }: SeoProps) {
   const url = path ? absoluteUrl(path) : undefined
   const desc = clipMetaDescription(description ?? '')
@@ -41,6 +72,7 @@ export function Seo({ title, description, path, image, noIndex, jsonLd }: SeoPro
   const scripts = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : []
   useDocumentTitle(title)
   useJsonLd(scripts)
+  useRetireServerHead(Boolean(url), Boolean(desc), Boolean(ogImage))
 
   return (
     <Helmet prioritizeSeoTags>

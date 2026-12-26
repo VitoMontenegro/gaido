@@ -17,12 +17,19 @@ export function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageFallback />}>{children}</Suspense>
 }
 
+/** Стара адреса /discover?…: параметри далі розбирає CatalogPage. */
+function DiscoverRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: '/', search }} replace />
+}
+
 function GuidesCanonicalRedirect() {
   const location = useLocation()
   return <ExternalRedirect to={redirectToGuides(location.pathname, location.search, location.hash)} />
 }
 
-const DiscoverPage = lazyImport(() => import('@gaido/discover/pages/DiscoverPage'))
+const CatalogPage = lazyImport(() => import('@gaido/discover/pages/CatalogPage'))
+const NotFoundPage = lazyImport(() => import('@gaido/discover/pages/NotFoundPage'))
 const ProviderPage = lazyImport(() => import('@gaido/discover/pages/ProviderPage'))
 const ProviderAccountPage = lazyImport(() => import('@gaido/discover/pages/provider/ProviderAccountPage'))
 const LoginPage = lazyImport(() => import('@gaido/discover/pages/AuthPages').then((m) => ({ default: m.default })))
@@ -40,20 +47,25 @@ const DeployPage = lazyImport(() => import('@gaido/portal-shell/pages/DeployPage
 export function discoverPublicRoutes() {
   return (
     <>
-      <Route index element={<Lazy><DiscoverPage /></Lazy>} />
-      <Route path="discover" element={<Navigate to="/" replace />} />
+      <Route index element={<Lazy><CatalogPage /></Lazy>} />
+      <Route path="discover" element={<DiscoverRedirect />} />
       <Route path="provider/:slug" element={<Lazy><ProviderPage /></Lazy>} />
       <Route path="login" element={<Lazy><LoginPage /></Lazy>} />
       <Route path="register" element={<Lazy><RegisterTouristPage /></Lazy>} />
       <Route path="forgot-password" element={<Lazy><ForgotPasswordPage /></Lazy>} />
       <Route path="reset-password" element={<Lazy><ResetPasswordPage /></Lazy>} />
-      <Route path="legal/:slug" element={<Lazy><LegalDocumentPage /></Lazy>} />
+      <Route path="legal/privacy" element={<Lazy><LegalDocumentPage /></Lazy>} />
+      <Route path="legal/site-rules" element={<Lazy><LegalDocumentPage /></Lazy>} />
+      <Route path="legal/placement-rules" element={<Lazy><LegalDocumentPage /></Lazy>} />
       <Route path="guides/*" element={<GuidesCanonicalRedirect />} />
       <Route path="guide/:slug" element={<GuidesCanonicalRedirect />} />
       <Route path="search" element={<GuidesCanonicalRedirect />} />
       <Route path="map" element={<GuidesCanonicalRedirect />} />
       <Route path="journal/*" element={<GuidesCanonicalRedirect />} />
       <Route path="excursion/:slug" element={<GuidesCanonicalRedirect />} />
+      <Route path=":category" element={<Lazy><CatalogPage /></Lazy>} />
+      <Route path=":category/:city" element={<Lazy><CatalogPage /></Lazy>} />
+      <Route path="*" element={<Lazy><NotFoundPage /></Lazy>} />
     </>
   )
 }

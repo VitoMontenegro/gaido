@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { catalogApi } from '@gaido/api-client/api/catalog'
 import { legalPath, LEGAL_SLUGS } from '@gaido/ui-primitives/legalPaths'
 import Breadcrumbs from './Breadcrumbs'
@@ -8,7 +8,8 @@ import { sanitizeHtml } from '../lib/html'
 import { Seo } from '../lib/seo'
 
 export default function LegalDocumentPage() {
-  const { slug = '' } = useParams()
+  // Маршрути документів явні (без :slug): інші /legal/<x> — це категорія «Юридичні послуги» в місті.
+  const slug = useLocation().pathname.split('/').filter(Boolean).pop() ?? ''
   const key = LEGAL_SLUGS[slug]
   const { data, isLoading } = useQuery({
     queryKey: ['site'],

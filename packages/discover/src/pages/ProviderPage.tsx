@@ -1,129 +1,214 @@
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { CheckBadgeIcon, GlobeAltIcon, MapPinIcon, StarIcon } from '@heroicons/react/24/solid'
 import { discoverApi } from '@gaido/api-client/api/discover'
-import { FORMAT_LABELS, LANG_LABELS, RESPONSE_LABELS } from '@gaido/api-client/api/types/discover'
-import { useRevealContacts } from '@gaido/api-client/hooks/useRevealContacts'
-import RevealContactsButton from '@gaido/ui-primitives/RevealContactsButton'
-import { Seo } from '../lib/seo'
+import { getApiErrorCode } from '@gaido/api-client/api/http'
+import { seoApi } from '@gaido/api-client/api/seo'
+import { FORMAT_LABELS, LANG_LABELS, RESPONSE_LABELS, type PublicProvider } from '@gaido/api-client/api/types/discover'
 import { pageTitle } from '@gaido/site-urls/brand'
+import { servicesUrl } from '@gaido/site-urls/site'
+import { cn } from '@gaido/ui-primitives/cn'
+import Breadcrumbs, { type BreadcrumbItem } from '../components/Breadcrumbs'
+import { FOCUS_RING } from '../components/catalog/focusRing'
+import BusinessContacts from '../components/provider/BusinessContacts'
+import BusinessGallery from '../components/provider/BusinessGallery'
+import { catalogPath } from '../lib/catalogUrl'
+import { plural } from '../lib/plural'
+import { Seo } from '../lib/seo'
+
+const PANEL = 'rounded-[28px] border border-divider bg-surface p-5 md:p-6'
+
+function parseJsonLd(blocks: string[] | undefined): Record<string, unknown>[] {
+  return (blocks ?? []).flatMap((block) => {
+    try {
+      return [JSON.parse(block) as Record<string, unknown>]
+    } catch {
+      return []
+    }
+  })
+}
+
+function crumbs(data: PublicProvider): BreadcrumbItem[] {
+  const out: BreadcrumbItem[] = []
+  if (data.category) {
+    out.push({ label: data.category.name, to: catalogPath(data.category.slug, '') })
+    if (data.city_slug && data.city_name) out.push({ label: data.city_name, to: catalogPath(data.category.slug, data.city_slug) })
+  }
+  return [...out, { label: data.display_name }]
+}
 
 export default function ProviderPage() {
   const { slug = '' } = useParams()
-  const { data, isLoading, isError } = useQuery({
+  const business = useQuery({
     queryKey: ['provider', slug],
     queryFn: () => discoverApi.provider(slug),
     enabled: Boolean(slug),
+    retry: false,
   })
-  const { contacts, loading, error, reveal } = useRevealContacts('provider', data?.id)
+  // Заголовок, опис і noindex ті самі, що в серверному HTML.
+  const metaPath = servicesUrl(`/provider/${slug}`)
+  const meta = useQuery({
+    queryKey: ['seo-page-meta', metaPath],
+    queryFn: () => seoApi.pageMeta(metaPath, window.location.hostname),
+    enabled: Boolean(slug),
+    staleTime: 300_000,
+  }).data
 
-  if (isLoading) return <div className="container-site py-12 text-muted">Завантаження…</div>
-  if (isError || !data) return <div className="container-site py-12">Профіль не знайдено.</div>
+  if (business.isPending) {
+    return (
+      <div className="container-site py-8">
+        <div className="h-96 animate-pulse rounded-[28px] bg-sand-100" role="status" aria-label="Завантаження" />
+      </div>
+    )
+  }
 
-  const langs = (data.languages ?? []).map((l) => LANG_LABELS[l] ?? l).join(' · ')
+  const data = business.data
+  if (!data) {
+    const missing = getApiErrorCode(business.error) === 'NOT_FOUND'
+    return (
+      <div className="container-site space-y-4 py-16 text-center">
+        {missing && <Seo title={pageTitle('Бізнес не знайдено')} noIndex />}
+        <h1 className="section-title">{missing ? 'Бізнес не знайдено' : 'Не вдалося завантажити сторінку'}</h1>
+        <div className="flex flex-wrap justify-center gap-3">
+          {!missing && (
+            <button type="button" className={cn('btn-primary px-5', FOCUS_RING)} onClick={() => void business.refetch()}>
+              Спробувати ще раз
+            </button>
+          )}
+          <Link to="/" className={cn('btn-secondary px-5', FOCUS_RING)}>До каталогу</Link>
+        </div>
+      </div>
+    )
+  }
+
+  const points = data.points ?? []
+  const photos = data.photos?.length ? data.photos : data.avatar_url ? [data.avatar_url] : []
+  // Основна послуга повторює назву й опис бізнесу — окремо її не показуємо.
+  const offerings = (data.offerings ?? []).filter(
+    (o) => o.title !== data.display_name || (o.description && o.description !== data.about),
+  )
+  const formats = (data.formats ?? []).filter((f) => f !== 'online')
+  const online = data.formats?.includes('online')
+  const langs = (data.languages ?? []).map((l) => LANG_LABELS[l] ?? l).join(', ')
 
   return (
     <>
-      <Seo title={pageTitle(data.display_name)} description={(data.about ?? '').slice(0, 160)} path={`/provider/${slug}`} />
-      <div className="container-site space-y-8 py-10">
+      {meta && (
+        <Seo
+          title={meta.title}
+          description={meta.description}
+          path={meta.canonical || `/provider/${slug}`}
+          image={meta.og_image}
+          noIndex={meta.no_index || meta.found === false || data.preview}
+          jsonLd={parseJsonLd(meta.json_ld)}
+        />
+      )}
+      <Breadcrumbs schema={false} items={crumbs(data)} />
+
+      <article className="container-site space-y-6 py-6 md:py-8">
         {data.preview && (
-          <p className="rounded-lg bg-sand-100 px-4 py-3 text-sm text-muted">
-            Це попередній перегляд. Профіль ще не в каталозі (статус: {data.status}).
+          <p className="rounded-xl bg-brand-50 px-4 py-3 text-sm text-ink">
+            Це попередній перегляд: сторінку бачите лише ви, бізнес ще не в каталозі.
           </p>
         )}
-        <header className="grid gap-6 md:grid-cols-[120px_1fr]">
-          {data.avatar_url ? (
-            <img src={data.avatar_url} alt="" className="h-28 w-28 rounded-2xl object-cover" />
-          ) : (
-            <div className="flex h-28 w-28 items-center justify-center rounded-2xl bg-sand-100 text-3xl">👤</div>
-          )}
-          <div>
-            <h1 className="section-title">{data.display_name}</h1>
-            {data.business_name && data.business_name !== data.display_name && (
-              <p className="text-muted">{data.business_name}</p>
-            )}
-            {data.profession && <p className="mt-1 text-brand-700">{data.profession}</p>}
-            <div className="mt-2 flex flex-wrap gap-3 text-sm text-muted">
-              {data.rating_count > 0 && <span>⭐ {data.rating_avg.toFixed(1)} · {data.rating_count} відгуків</span>}
-              {data.response_hours && (
-                <span>⏱ {RESPONSE_LABELS[data.response_hours] ?? data.response_hours}</span>
+
+        <header className="space-y-3">
+          {(data.is_verified || online) && (
+            <ul className="flex flex-wrap gap-2">
+              {data.is_verified && (
+                <li className="inline-flex items-center gap-1 rounded-md border border-divider bg-surface px-2 py-1 text-xs font-medium text-ink">
+                  <CheckBadgeIcon className="h-4 w-4 text-teal" aria-hidden />
+                  Перевірено
+                </li>
               )}
-              {data.has_verified_docs && <span className="text-green-700">✓ Профіль перевірено</span>}
-            </div>
-            {langs && <p className="mt-2 text-sm">🗣 {langs}</p>}
+              {online && (
+                <li className="inline-flex items-center gap-1 rounded-md border border-divider bg-surface px-2 py-1 text-xs font-medium text-ink">
+                  <GlobeAltIcon className="h-4 w-4 text-teal" aria-hidden />
+                  Онлайн
+                </li>
+              )}
+            </ul>
+          )}
+          <h1 className="section-title wrap-anywhere">{data.display_name}</h1>
+          {data.profession && <p className="text-ink">{data.profession}</p>}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            {data.category && <span>{data.category.name}</span>}
+            {data.city_name && (
+              <span className="inline-flex items-center gap-1">
+                <MapPinIcon className="h-4 w-4 text-teal" aria-hidden />
+                {data.city_name}
+              </span>
+            )}
+            {data.rating_count > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <StarIcon className="h-4 w-4 text-brand-500" aria-hidden />
+                <span className="sr-only">Рейтинг</span>
+                {data.rating_avg.toLocaleString('uk-UA', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} · {data.rating_count}{' '}
+                {plural(data.rating_count, 'відгук', 'відгуки', 'відгуків')}
+              </span>
+            )}
+            {formats.length > 0 && <span>{formats.map((f) => FORMAT_LABELS[f] ?? f).join(' · ')}</span>}
+            {langs && <span>Мови: {langs}</span>}
+            {data.response_hours && <span>Відповідає {RESPONSE_LABELS[data.response_hours] ?? data.response_hours}</span>}
           </div>
         </header>
 
-        {data.about && (
-          <section className="card p-6">
-            <h2 className="section-title-sm mb-3">Про спеціаліста</h2>
-            <p className="whitespace-pre-wrap text-muted">{data.about}</p>
-          </section>
-        )}
-
-        <section>
-          <h2 className="section-title-sm mb-4">Послуги</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {(data.offerings ?? []).map((o) => (
-              <article key={o.id} className="card p-4">
-                <h3 className="font-medium text-ink">{o.title}</h3>
-                <p className="mt-1 line-clamp-2 text-sm text-muted">{o.description}</p>
-                <p className="mt-2 text-sm text-muted">
-                  {o.formats.map((f) => FORMAT_LABELS[f] ?? f).join(' · ')}
-                </p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        {(data.points ?? []).length > 0 && (
-          <section>
-            <h2 className="section-title-sm mb-4">📍 Місця</h2>
-            <ul className="space-y-2">
-              {(data.points ?? []).map((p) => (
-                <li key={p.id} className="card p-4 text-sm">
-                  <strong>{p.label}</strong>
-                  {p.district && <span className="text-muted"> · {p.district}</span>}
-                  {p.hours_text && <p className="text-muted">{p.hours_text}</p>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <section className="card p-6">
-          <h2 className="section-title-sm mb-3">Контакти</h2>
-          {data.contacts_unlocked && !data.contact_channels?.length ? (
-            <p className="text-sm text-muted">Контактів поки немає.</p>
-          ) : data.contacts_unlocked && !contacts ? (
-            <RevealContactsButton loading={loading} error={error} onClick={reveal} className="btn-accent" />
-          ) : contacts ? (
-            <ul className="space-y-1 text-sm">
-              {contacts.phone && <li>📞 {contacts.phone}</li>}
-              {contacts.email && <li>✉️ {contacts.email}</li>}
-              {contacts.telegram && <li>Telegram: {contacts.telegram}</li>}
-              {contacts.whatsapp && <li>WhatsApp: {contacts.whatsapp}</li>}
-              {contacts.viber && <li>Viber: {contacts.viber}</li>}
-              {contacts.instagram && <li>Instagram: {contacts.instagram}</li>}
-              {contacts.facebook && <li>Facebook: {contacts.facebook}</li>}
-              {contacts.website && (
-                <li>
-                  <a href={contacts.website} className="link-accent" target="_blank" rel="noreferrer">
-                    {contacts.website}
-                  </a>
-                </li>
-              )}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">
-              Контактні дані доступні постачальникам з активною підпискою.
-            </p>
+        {/* На телефоні контакти йдуть одразу після фото, на широкому екрані — праворуч. */}
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+          {photos.length > 0 && (
+            <div className="min-w-0 lg:col-start-1">
+              <BusinessGallery key={data.id} photos={photos} name={data.display_name} />
+            </div>
           )}
-        </section>
+          <div className="min-w-0 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <BusinessContacts key={data.id} business={data} />
+          </div>
+          <div className="min-w-0 space-y-6 lg:col-start-1">
+            {data.about && (
+              <section className={PANEL}>
+                <h2 className="section-title-sm mb-3">Опис</h2>
+                <p className="whitespace-pre-wrap text-ink wrap-anywhere">{data.about}</p>
+              </section>
+            )}
 
-        <Link to="/discover" className="link-accent text-sm">
-          ← Усі пропозиції поруч
-        </Link>
-      </div>
+            {offerings.length > 0 && (
+              <section aria-labelledby="business-services">
+                <h2 id="business-services" className="section-title-sm mb-4">Послуги</h2>
+                <ul className="grid gap-4 sm:grid-cols-2">
+                  {offerings.map((o) => (
+                    <li key={o.id} className={PANEL}>
+                      <h3 className="text-base wrap-anywhere">{o.title}</h3>
+                      {o.description && o.description !== data.about && (
+                        <p className="mt-2 whitespace-pre-wrap text-sm text-muted wrap-anywhere">{o.description}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {points.length > 0 && (
+              <section aria-labelledby="business-addresses">
+                <h2 id="business-addresses" className="section-title-sm mb-4">Адреси</h2>
+                <ul className="space-y-3">
+                  {points.map((p) => (
+                    <li key={p.id} className={cn(PANEL, 'text-sm wrap-anywhere')}>
+                      <p className="font-medium text-ink">{p.address_text || p.label}</p>
+                      {p.district && p.district !== p.label && <p className="text-muted">{p.district}</p>}
+                      {p.hours_text && <p className="text-muted">{p.hours_text}</p>}
+                      {/* Текст неточної адреси приходить лише власникові. */}
+                      {p.address_text && p.address_visibility && p.address_visibility !== 'exact' && (
+                        <p className="mt-1 text-muted">Цю адресу бачите лише ви: відвідувачам вона не показується.</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {/* Крок 2.2: тут буде вкладка «Вакансії». */}
+          </div>
+        </div>
+      </article>
     </>
   )
 }

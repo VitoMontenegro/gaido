@@ -9,6 +9,8 @@ import type {
   ServiceCategory,
 } from './types/discover'
 import type { City } from './types/catalog'
+import type { BusinessSubmit, BusinessSubmitResult } from './types/businesses'
+import { buildUploadForm, type UploadFile } from './upload'
 
 function qs(params: Record<string, string | number | undefined>) {
   const sp = new URLSearchParams()
@@ -65,6 +67,11 @@ export const discoverApi = {
 
 export const providerApi = {
   account: () => api<ProviderAccount>('/api/v1/account/provider'),
+  submitBusiness: (body: BusinessSubmit) =>
+    api<BusinessSubmitResult>('/api/v1/account/provider/submit', { method: 'POST', body: JSON.stringify(body) }),
+  /** Фото бізнесу; доступно ще до отримання ролі. */
+  uploadBusinessPhoto: (file: UploadFile) =>
+    api<{ public_key: string }>('/api/v1/account/provider/media', { method: 'POST', body: buildUploadForm(file) }),
   register: (display_name: string, slug?: string) =>
     api<{ id: number; website_slug?: string }>('/api/v1/account/provider/register', {
       method: 'POST',

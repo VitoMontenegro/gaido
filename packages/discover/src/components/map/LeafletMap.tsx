@@ -10,6 +10,7 @@ import {
   MAP_DEFAULT_ZOOM,
   type LatLngPoint,
 } from '../../lib/leafletDefaults'
+import { createMarkerClusterGroup } from '../../lib/leafletCluster'
 
 export type LeafletFitOptions = {
   singleZoom?: number
@@ -27,6 +28,10 @@ export type LeafletMapProps<T extends LatLngPoint> = {
   onMapClick?: (lat: number, lng: number) => void
   showAttribution?: boolean
   compact?: boolean
+  /** Групувати близькі та однакові маркери. */
+  cluster?: boolean
+  /** Зайняти всю висоту контейнера; колесо масштабує без попереднього кліку. */
+  fill?: boolean
 }
 
 export default function LeafletMap<T extends LatLngPoint>({
@@ -39,6 +44,8 @@ export default function LeafletMap<T extends LatLngPoint>({
   onMapClick,
   showAttribution = true,
   compact = false,
+  cluster = false,
+  fill = false,
 }: LeafletMapProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -62,8 +69,10 @@ export default function LeafletMap<T extends LatLngPoint>({
     const map = L.map(containerRef.current, {
       center: center ? [center.lat, center.lng] : MAP_DEFAULT_CENTER,
       zoom: center ? (fitOptions?.singleZoom ?? 13) : MAP_DEFAULT_ZOOM,
-      scrollWheelZoom: false,
+      scrollWheelZoom: fill,
+      zoomControl: false,
     })
+    L.control.zoom({ zoomInTitle: 'Наблизити', zoomOutTitle: 'Віддалити' }).addTo(map)
 
     L.tileLayer(OSM_TILE_URL, {
       attribution: OSM_ATTRIBUTION,
@@ -71,13 +80,16 @@ export default function LeafletMap<T extends LatLngPoint>({
     }).addTo(map)
 
     mapRef.current = map
-    const unbindWheel = bindPageFriendlyWheelZoom(map)
+    const unbindWheel = fill ? () => {} : bindPageFriendlyWheelZoom(map)
+    map.on('popupopen', ({ popup }) => {
+      popup.getElement()?.querySelector('.leaflet-popup-close-button')?.setAttribute('aria-label', 'Закрити')
+    })
     map.on('click', (e: L.LeafletMouseEvent) => {
       onMapClickRef.current?.(e.latlng.lat, e.latlng.lng)
     })
 
     const fixSize = () => map.invalidateSize()
-    requestAnimationFrame(fixSize)
+    const frame = requestAnimationFrame(fixSize)
     window.addEventListener('resize', fixSize)
 
     let ro: ResizeObserver | undefined
@@ -87,6 +99,7 @@ export default function LeafletMap<T extends LatLngPoint>({
     }
 
     return () => {
+      cancelAnimationFrame(frame)
       window.removeEventListener('resize', fixSize)
       ro?.disconnect()
       unbindWheel()
@@ -99,14 +112,13 @@ export default function LeafletMap<T extends LatLngPoint>({
     const map = mapRef.current
     if (!map) return
 
-    map.eachLayer((layer) => {
-      if (layer instanceof L.Marker) map.removeLayer(layer)
-    })
+    const group = cluster ? createMarkerClusterGroup() : L.layerGroup()
+    group.addTo(map)
 
     points.forEach((p) => {
-      const marker = L.marker([p.lat, p.lng]).addTo(map)
-
       const tooltip = getTooltipRef.current?.(p)
+      const marker = L.marker([p.lat, p.lng], { alt: tooltip || 'Маркер' }).addTo(group)
+
       if (tooltip) {
         marker.bindTooltip(tooltip, { direction: 'top', offset: [0, -28] })
       }
@@ -132,12 +144,16 @@ export default function LeafletMap<T extends LatLngPoint>({
       map.setView(MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM)
     }
 
-    requestAnimationFrame(() => map.invalidateSize())
-  }, [points, center?.lat, center?.lng, fitOptions?.singleZoom, fitOptions?.maxZoom, fitOptions?.padding])
+    const frame = requestAnimationFrame(() => map.invalidateSize())
+    return () => {
+      cancelAnimationFrame(frame)
+      group.remove()
+    }
+  }, [points, cluster, center?.lat, center?.lng, fitOptions?.singleZoom, fitOptions?.maxZoom, fitOptions?.padding])
 
   return (
-    <div className="map-wrap">
-      <div ref={containerRef} className={compact ? 'leaflet-map leaflet-map-sm' : 'leaflet-map'} />
+    <div className={fill ? 'map-wrap h-full' : 'map-wrap'}>
+      <div ref={containerRef} className={fill ? 'leaflet-map h-full! rounded-none! border-0!' : compact ? 'leaflet-map leaflet-map-sm' : 'leaflet-map'} />
       {showAttribution && (
         <p className="mt-2 text-xs text-stone-500">
           {onMapClick

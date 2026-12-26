@@ -1,48 +1,57 @@
-import type { DiscoverMapPoint } from '@gaido/api-client/api/types/discover'
+import { useNavigate } from 'react-router-dom'
+import type { BusinessMapPoint } from '@gaido/api-client/api/types/businesses'
+import { servicesUrl } from '@gaido/site-urls/site'
 import LeafletMap from '../map/LeafletMap'
 
-const DISCOVER_FIT = { singleZoom: 13, maxZoom: 15, padding: [56, 56] as [number, number] }
+const FIT = { singleZoom: 13, maxZoom: 14, padding: [56, 56] as [number, number] }
 
-type Props = {
-  points: DiscoverMapPoint[]
-  center?: { lat: number; lng: number } | null
-  onSelect?: (point: DiscoverMapPoint) => void
+function line(text: string, className = '') {
+  const el = document.createElement('div')
+  el.textContent = text
+  el.className = className
+  return el
 }
 
-export default function DiscoverMap({ points, center, onSelect }: Props) {
+function place(p: BusinessMapPoint) {
+  return [p.city_name, p.label !== p.city_name && p.label].filter(Boolean).join(' · ')
+}
+
+/** Карта бізнесів на весь доступний простір. Однакові координати групуються. */
+export default function DiscoverMap({ points }: { points: BusinessMapPoint[] }) {
+  const navigate = useNavigate()
+
+  const popup = (p: BusinessMapPoint) => {
+    const path = `/provider/${encodeURIComponent(p.slug)}`
+    const root = document.createElement('div')
+    root.className = 'space-y-1 text-sm'
+    const link = document.createElement('a')
+    link.href = servicesUrl(path)
+    link.textContent = 'Детальніше'
+    link.setAttribute('aria-label', `Детальніше: ${p.name}`)
+    link.className = 'inline-block pt-1 font-medium underline'
+    link.style.color = 'var(--color-ink)'
+    link.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+      e.preventDefault()
+      navigate(path)
+    })
+    root.append(line(p.name, 'text-base font-medium'), line(p.category.name, 'text-muted'), line(place(p)))
+    if (p.precision !== 'exact') {
+      root.append(line(p.precision === 'city' ? 'Точну адресу не вказано' : 'Розташування приблизне', 'text-muted'))
+    }
+    root.append(link)
+    return root
+  }
+
   return (
     <LeafletMap
       points={points}
-      center={center}
-      fitOptions={DISCOVER_FIT}
-      getTooltip={(p) => {
-        const city = p.city_name ? `${p.city_name} · ` : ''
-        return `${city}${p.title}`
-      }}
-      renderPopup={(p) => {
-        const title = p.provider_slug
-          ? `<a href="/provider/${escapeHtml(p.provider_slug)}" class="font-semibold text-brand-700 hover:underline">${escapeHtml(p.title)}</a>`
-          : `<strong>${escapeHtml(p.title)}</strong>`
-        const lines = [
-          title,
-          p.provider_name ? escapeHtml(p.provider_name) : '',
-          p.city_name ? `📍 ${escapeHtml(p.city_name)}${p.label ? ` · ${escapeHtml(p.label)}` : ''}` : escapeHtml(p.label),
-          p.category_name ? escapeHtml(p.category_name) : '',
-        ].filter(Boolean)
-        const footer = p.provider_slug
-          ? `<br><a href="/provider/${escapeHtml(p.provider_slug)}" class="text-sm text-brand-700 hover:underline">Переглянути картку →</a>`
-          : ''
-        return lines.join('<br>') + footer
-      }}
-      onMarkerClick={onSelect}
+      fitOptions={FIT}
+      cluster
+      fill
+      showAttribution={false}
+      getTooltip={(p) => p.name}
+      renderPopup={popup}
     />
   )
-}
-
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
 }

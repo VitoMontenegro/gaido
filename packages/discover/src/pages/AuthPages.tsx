@@ -7,6 +7,13 @@ import ResetPasswordForm from '@gaido/ui-primitives/ResetPasswordForm'
 import { LoginForm, RegisterForm } from '@gaido/ui-primitives/AuthForms'
 import { pageTitle } from '@gaido/site-urls/brand'
 import { servicesPostLoginUrl } from '@gaido/site-urls/site'
+import { BUSINESS_FORM_PATH, businessFormPending } from '../lib/returnTo'
+
+const BUSINESS_HINT = 'Увійдіть або зареєструйтесь, щоб додати бізнес у каталог. Після цього повернемо вас до форми.'
+
+function BusinessHint() {
+  return businessFormPending() ? <p className="mb-4 rounded-xl bg-brand-50 px-4 py-3 text-sm text-ink">{BUSINESS_HINT}</p> : null
+}
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -17,10 +24,11 @@ export default function LoginPage() {
       <Helmet><title>{pageTitle('Вхід')}</title></Helmet>
       <div className="container-site flex min-h-[60vh] max-w-md flex-col justify-center py-12">
         <h1 className="section-title-sm mb-6">Вхід</h1>
+        <BusinessHint />
         <LoginForm
           onSuccess={(_token, roles) => {
             const fromPath = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : undefined
-            navigate(servicesPostLoginUrl(fromPath, roles))
+            navigate(businessFormPending() ? BUSINESS_FORM_PATH : servicesPostLoginUrl(fromPath, roles))
           }}
         />
         <p className="mt-3 text-center text-sm">
@@ -42,6 +50,7 @@ export function RegisterTouristPage() {
       <div className="container-site max-w-md py-12">
         <h1 className="section-title-sm mb-2">Реєстрація</h1>
         <p className="mb-6 text-sm text-muted">Створіть акаунт, щоб зберігати обране та залишати відгуки.</p>
+        <BusinessHint />
         <RegisterForm />
       </div>
     </>

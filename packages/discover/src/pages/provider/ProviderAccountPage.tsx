@@ -1,194 +1,222 @@
-import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { providerApi, discoverApi } from '@gaido/api-client/api/discover'
+import { discoverApi, providerApi } from '@gaido/api-client/api/discover'
 import { formatApiError } from '@gaido/api-client/api/http'
-import { Seo } from '../../lib/seo'
+import type { BusinessSubmitResult } from '@gaido/api-client/api/types/businesses'
+import type { AddressVisibility, ProviderAccount, ServiceCategory } from '@gaido/api-client/api/types/discover'
+import { useMe } from '@gaido/api-client/hooks/useAuth'
 import { pageTitle } from '@gaido/site-urls/brand'
-import GeoCityPicker from '@gaido/ui-primitives/GeoCityPicker'
-import PointLocationForm from '../../components/provider/PointLocationForm'
+import { cn } from '@gaido/ui-primitives/cn'
+import { FOCUS_RING } from '../../components/catalog/focusRing'
+import BusinessForm from '../../components/provider/BusinessForm'
+import PointLocationForm, { VISIBILITY_LABELS } from '../../components/provider/PointLocationForm'
+import { businessFormValues, type BusinessFormValues } from '../../lib/businessForm'
+import { forgetBusinessForm } from '../../lib/returnTo'
+import { Seo } from '../../lib/seo'
+
+const OFFERING_STATUS: Record<string, string> = {
+  published: 'Опубліковано',
+  draft: 'Чернетка',
+  rejected: 'Відхилено модератором',
+}
 
 export default function ProviderAccountPage() {
   const qc = useQueryClient()
-  const { data, isLoading } = useQuery({
+  const { data: me } = useMe()
+  const account = useQuery({
     queryKey: ['provider-account'],
     queryFn: () => providerApi.account(),
+    refetchOnMount: 'always',
   })
-  const { data: categories } = useQuery({
-    queryKey: ['categories'],
-    queryFn: () => discoverApi.categories(),
-  })
+  const categories = useQuery({ queryKey: ['categories'], queryFn: () => discoverApi.categories() })
+  const [initial, setInitial] = useState<BusinessFormValues | null>(null)
+  const [saved, setSaved] = useState<BusinessSubmitResult | null>(null)
+  const savedRef = useRef<HTMLDivElement>(null)
 
-  if (isLoading || !data) return <div className="container-site py-12">Завантаження…</div>
+  useEffect(() => {
+    forgetBusinessForm()
+  }, [])
 
-  if (!data.profile) {
-    const hint = data.identity_hint
+  useEffect(() => {
+    if (!saved) return
+    savedRef.current?.focus()
+    savedRef.current?.scrollIntoView({ block: 'center' })
+  }, [saved])
+
+  // Форму заповнюємо лише свіжими даними: відправка замінює все, і застарілий кеш стер би зміни.
+  if (!initial && account.data && account.isFetchedAfterMount && !account.isError) {
+    setInitial(businessFormValues(account.data))
+  }
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ['provider-account'] })
+
+  const onSaved = (result: BusinessSubmitResult) => {
+    setSaved(result)
+    void refresh()
+    // Роль автора могли щойно видати.
+    void qc.invalidateQueries({ queryKey: ['me'] })
+    for (const key of ['businesses', 'business-map-points', 'categories', 'provider', 'seo-page-meta']) {
+      void qc.invalidateQueries({ queryKey: [key] })
+    }
+    qc.removeQueries({ queryKey: ['contacts', 'provider', result.id] })
+  }
+
+  const seo = <Seo title={pageTitle('Мій бізнес')} path="/account/provider" noIndex />
+
+  const failed = !initial ? (account.isError && !account.isFetching ? account.error : categories.error) : null
+  if (failed) {
     return (
       <>
-        <Seo title={pageTitle('Кабінет постачальника')} path="/account/provider" />
-        <div className="container-site max-w-lg space-y-4 py-10">
-          <h1 className="section-title">Стати постачальником</h1>
-          <ProviderIdentityForm
-            key={`${hint?.display_name ?? ''}:${hint?.website_slug ?? ''}`}
-            displayName={hint?.display_name ?? ''}
-            websiteSlug={hint?.website_slug ?? ''}
-            onSaved={() => qc.invalidateQueries({ queryKey: ['provider-account'] })}
-          />
+        {seo}
+        <div className="card-flat space-y-3 p-6" role="alert">
+          <h1 className="section-title-sm">Не вдалося завантажити дані</h1>
+          <p className="text-muted">{formatApiError(failed)}</p>
+          <button
+            type="button"
+            className={cn('btn-primary px-5', FOCUS_RING)}
+            onClick={() => {
+              void account.refetch()
+              void categories.refetch()
+            }}
+          >
+            Спробувати ще раз
+          </button>
         </div>
       </>
     )
   }
 
-  const p = data.profile
+  if (!initial || !account.data || !categories.data) {
+    return (
+      <>
+        {seo}
+        <div className="h-64 animate-pulse rounded-3xl bg-sand-100" role="status" aria-label="Завантаження" />
+      </>
+    )
+  }
+
+  const data = account.data
+  const profile = data.profile
+  const blocked = (profile ?? data.draft?.profile)?.status === 'blocked'
+  const hasBusiness = Boolean(profile && data.main_offering_id)
+
   return (
     <>
-      <Seo title={pageTitle('Кабінет постачальника')} path="/account/provider" />
-      <div className="container-site space-y-8 py-10">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="section-title">{p.display_name}</h1>
-            <p className="mt-1 text-sm text-muted">Статус: {p.status}</p>
+      {seo}
+      <div className="space-y-8">
+        <header className="space-y-3">
+          <h1 className="section-title wrap-anywhere">{hasBusiness ? 'Мій бізнес' : 'Додати бізнес'}</h1>
+          {!hasBusiness && !blocked && (
+            <p className="text-muted">Заповніть форму — бізнес зʼявиться в каталозі одразу після збереження.</p>
+          )}
+          {hasBusiness && profile && !saved && <StatusNote account={data} />}
+        </header>
+
+        {saved && (
+          <div ref={savedRef} tabIndex={-1} role="status" className="space-y-3 rounded-3xl border border-teal bg-surface p-5 outline-none">
+            <p className="text-lg font-medium text-ink">
+              {saved.is_visible ? 'Збережено. Бізнес видно в каталозі.' : 'Дані збережено, але бізнес не показується в каталозі.'}
+            </p>
+            <p className="text-sm text-muted">
+              {!saved.is_visible
+                ? 'Модератор відхилив вашу основну послугу. Зверніться до підтримки.'
+                : saved.status === 'verified'
+                  ? 'Позначка «Перевірено» збережена.'
+                  : 'Позначку «Перевірено» додасть модератор після перевірки.'}
+            </p>
+            <Link to={`/provider/${saved.slug}`} className={cn('btn-secondary px-4', FOCUS_RING)}>
+              Переглянути картку
+            </Link>
           </div>
-          <Link to={`/provider/${p.website_slug}`} className="link-accent text-sm">
-            {p.status === 'verified' || p.status === 'moderation' ? 'Публічний профіль →' : 'Переглянути профіль →'}
-          </Link>
-        </div>
-        <ProviderIdentityForm
-          isEdit
-          displayName={p.display_name}
-          websiteSlug={p.website_slug}
-          onSaved={() => qc.invalidateQueries({ queryKey: ['provider-account'] })}
-        />
-        <ProviderOfferingForm
-          categories={categories?.items ?? []}
-          displayName={p.display_name}
-          websiteSlug={p.website_slug}
-          primaryCityId={p.primary_city_id ?? 0}
-          onSaved={() => qc.invalidateQueries({ queryKey: ['provider-account'] })}
-        />
-        <PointLocationForm onSaved={() => qc.invalidateQueries({ queryKey: ['provider-account'] })} />
-        <section>
-          <h2 className="section-title-sm mb-3">Ваші послуги</h2>
-          <ul className="space-y-2">
-            {(data.offerings ?? []).map((o) => (
-              <li key={o.id} className="card p-3 text-sm">
-                {o.title} · {o.status}
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section>
-          <h2 className="section-title-sm mb-3">Точки</h2>
-          <ul className="space-y-2">
-            {(data.points ?? []).map((pt) => (
-              <li key={pt.id} className="card p-3 text-sm">
-                📍 {pt.label}
-                {pt.address_text && pt.address_text !== pt.label ? (
-                  <span className="text-muted"> · {pt.address_text}</span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
+        )}
+
+        {blocked ? (
+          <p className="rounded-xl bg-red-50 px-4 py-3 text-red-700" role="alert">
+            Профіль заблоковано, тому бізнес не публікується. Зверніться до підтримки.
+          </p>
+        ) : (
+          <BusinessForm
+            initial={initial}
+            categories={categories.data.items}
+            isNew={!hasBusiness && !saved}
+            sharedWithCarrier={me?.roles.includes('ROLE_CARRIER') ?? false}
+            onSaved={onSaved}
+          />
+        )}
+
+        {profile && hasBusiness && !blocked && (
+          <>
+            <section className="space-y-4" aria-labelledby="points-title">
+              <h2 id="points-title" className="section-title-sm">Адреси на мапі</h2>
+              {(data.points ?? []).length > 0 && (
+                <ul className="space-y-2">
+                  {(data.points ?? []).map((pt) => (
+                    <li key={pt.id} className="card-flat p-4 text-sm wrap-anywhere">
+                      <span className="font-medium text-ink">{pt.label}</span>
+                      {pt.address_text && pt.address_text !== pt.label && <span className="text-muted"> · {pt.address_text}</span>}
+                      {pt.address_visibility && (
+                        <span className="block text-muted">{VISIBILITY_LABELS[pt.address_visibility as AddressVisibility]}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <PointLocationForm onSaved={() => void refresh()} />
+            </section>
+
+            <section className="space-y-4" aria-labelledby="offerings-title">
+              <h2 id="offerings-title" className="section-title-sm">Ваші послуги</h2>
+              <ul className="space-y-2">
+                {(data.offerings ?? []).map((o) => (
+                  <li key={o.id} className="card-flat flex flex-wrap justify-between gap-2 p-4 text-sm">
+                    <span className="min-w-0 font-medium text-ink wrap-anywhere">{o.title}</span>
+                    <span className="text-muted">{OFFERING_STATUS[o.status] ?? o.status}</span>
+                  </li>
+                ))}
+              </ul>
+              <OfferingForm categories={categories.data.items} onSaved={() => void refresh()} />
+            </section>
+          </>
+        )}
       </div>
     </>
   )
 }
 
-function ProviderIdentityForm({
-  isEdit = false,
-  displayName = '',
-  websiteSlug = '',
-  onSaved,
-}: {
-  isEdit?: boolean
-  displayName?: string
-  websiteSlug?: string
-  onSaved: () => void
-}) {
-  const [name, setName] = useState(displayName)
-  const [slug, setSlug] = useState(websiteSlug)
-
-  const mut = useMutation({
-    mutationFn: async (): Promise<{ website_slug?: string }> =>
-      isEdit
-        ? providerApi.updateProfile({ display_name: name.trim() })
-        : providerApi.register(name.trim()),
-    onSuccess: (res) => {
-      if (res && 'website_slug' in res && res.website_slug) setSlug(res.website_slug)
-      onSaved()
-    },
-  })
-
-  const preview = slug.trim()
-
+function StatusNote({ account }: { account: ProviderAccount }) {
+  const profile = account.profile
+  if (!profile) return null
+  const text = !account.is_visible
+    ? 'Бізнес зараз не показується в каталозі.'
+    : profile.status === 'verified'
+      ? 'Бізнес у каталозі з позначкою «Перевірено».'
+      : 'Бізнес уже видно в каталозі. Він на перевірці в модератора.'
   return (
-    <form
-      className="card space-y-3 p-5"
-      onSubmit={(e) => {
-        e.preventDefault()
-        mut.mutate()
-      }}
-    >
-      <h2 className="font-medium">Профіль</h2>
-      <label className="block space-y-1 text-sm">
-        <span>Імʼя для відображення</span>
-        <input
-          className="input"
-          value={name}
-          required
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <p className="text-sm text-muted">
-        Адреса: {preview ? `/provider/${preview}` : 'зʼявиться після збереження. Змінити може лише адміністратор.'}
-      </p>
-      {mut.isError && (
-        <p className="text-sm text-red-600">{formatApiError(mut.error)}</p>
-      )}
-      <button type="submit" className="btn-primary" disabled={mut.isPending || !name.trim()}>
-        {mut.isPending ? 'Збереження…' : isEdit ? 'Зберегти профіль' : 'Зареєструвати профіль'}
-      </button>
-    </form>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-sand-100 px-4 py-3 text-sm text-ink">
+      <p>{text}</p>
+      <Link to={`/provider/${profile.website_slug}`} className={cn('link-accent rounded text-sm', FOCUS_RING)}>
+        Переглянути картку
+      </Link>
+    </div>
   )
 }
 
-function ProviderOfferingForm({
-  categories,
-  displayName,
-  websiteSlug,
-  primaryCityId,
-  onSaved,
-}: {
-  categories: Array<{ id: number; slug: string; name: string }>
-  displayName: string
-  websiteSlug: string
-  primaryCityId: number
-  onSaved: () => void
-}) {
+function OfferingForm({ categories, onSaved }: { categories: ServiceCategory[]; onSaved: () => void }) {
   const [title, setTitle] = useState('')
   const [categoryId, setCategoryId] = useState(0)
   const [description, setDescription] = useState('')
-  const [cityId, setCityId] = useState(primaryCityId)
   const mut = useMutation({
-    mutationFn: async () => {
-      if (cityId > 0) {
-        await providerApi.updateProfile({
-          display_name: displayName,
-          website_slug: websiteSlug,
-          primary_city_id: cityId,
-        })
-      }
-      return providerApi.upsertOffering({
-        title,
-        slug: title.toLowerCase().replace(/\s+/g, '-'),
+    mutationFn: () =>
+      providerApi.upsertOffering({
+        title: title.trim(),
+        slug: title.trim().toLowerCase().replace(/\s+/g, '-'),
         category_id: categoryId,
-        description,
+        description: description.trim(),
         formats: ['on_site'],
         languages: ['uk'],
         status: 'published',
-      })
-    },
+      }),
     onSuccess: () => {
       setTitle('')
       setDescription('')
@@ -199,31 +227,24 @@ function ProviderOfferingForm({
 
   return (
     <form
-      className="card space-y-3 p-5"
+      className="card-flat space-y-3 p-4 md:p-6"
       onSubmit={(e) => {
         e.preventDefault()
-        if (cityId <= 0) return
-        mut.mutate()
+        if (title.trim() && categoryId > 0 && !mut.isPending) mut.mutate()
       }}
     >
-      <h2 className="font-medium">Додати послугу</h2>
-      <input className="input" placeholder="Назва" value={title} onChange={(e) => setTitle(e.target.value)} required />
-      <select className="input" value={categoryId} onChange={(e) => setCategoryId(Number(e.target.value))} required>
-        <option value={0}>Категорія</option>
+      <h3 className="text-base">Додати ще одну послугу</h3>
+      <input className="input" aria-label="Назва послуги" placeholder="Назва послуги" value={title} onChange={(e) => setTitle(e.target.value)} required />
+      <select className="input" aria-label="Категорія послуги" value={categoryId || ''} onChange={(e) => setCategoryId(Number(e.target.value))} required>
+        <option value="">Оберіть категорію</option>
         {categories.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
+          <option key={c.id} value={c.id}>{c.name}</option>
         ))}
       </select>
-      <div className="space-y-1">
-        <p className="text-sm font-medium">Країна та місто</p>
-        <GeoCityPicker value={cityId} onChange={setCityId} required />
-      </div>
-      <textarea className="input" placeholder="Опис" value={description} onChange={(e) => setDescription(e.target.value)} />
-      {mut.isError && <p className="text-sm text-red-600">{formatApiError(mut.error)}</p>}
-      <button type="submit" className="btn-primary" disabled={mut.isPending || cityId <= 0}>
-        Зберегти
+      <textarea className="input" aria-label="Опис послуги" placeholder="Опис" value={description} onChange={(e) => setDescription(e.target.value)} />
+      {mut.isError && <p className="text-sm text-red-700" role="alert">{formatApiError(mut.error)}</p>}
+      <button type="submit" className={cn('btn-secondary px-5 max-sm:w-full', FOCUS_RING)} aria-disabled={mut.isPending}>
+        {mut.isPending ? 'Збереження…' : 'Додати послугу'}
       </button>
     </form>
   )

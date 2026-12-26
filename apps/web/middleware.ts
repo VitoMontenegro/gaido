@@ -49,6 +49,42 @@ const PROFILE_PAGES: Array<{ re: RegExp; space: string; path: (slug: string, pre
   { re: /^(\/(?:vezu\/)?)carriers\/([^/]+)\/?$/, space: 'carrier', path: (slug, prefix) => `${prefix}carriers/${slug}` },
 ]
 
+const CATEGORY_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/** Адреси розділу /servis, які не є категоріями («legal» — категорія, тому її тут немає). */
+const RESERVED_SERVIS_SEGMENTS = new Set([
+  'account',
+  'admin',
+  'moderator',
+  'login',
+  'register',
+  'forgot-password',
+  'reset-password',
+  'provider',
+  'vakansii',
+  'forum',
+  'discover',
+  'guides',
+  'guide',
+  'search',
+  'map',
+  'journal',
+  'excursion',
+  'downloads',
+  'deploy',
+])
+
+/** Старе посилання /servis/?category=<slug> → /servis/<slug>; решта параметрів зберігається. */
+function legacyCategoryTarget(pathname: string, search: string): { pathname: string; search: string } | null {
+  if (pathname !== '/servis' && pathname !== '/servis/') return null
+  const params = new URLSearchParams(search)
+  const category = (params.get('category') || '').trim()
+  if (!CATEGORY_SLUG.test(category) || RESERVED_SERVIS_SEGMENTS.has(category)) return null
+  params.delete('category')
+  const rest = params.toString()
+  return { pathname: `/servis/${category}`, search: rest ? `?${rest}` : '' }
+}
+
 function apiOrigin(): string {
   return (
     process.env.API_INTERNAL_URL?.replace(/\/$/, '') ||
@@ -171,6 +207,11 @@ export async function middleware(request: NextRequest) {
   }
   const host = (request.headers.get('host') || '').replace(/:\d+$/, '').toLowerCase()
   const { pathname, search } = request.nextUrl
+
+  const category = legacyCategoryTarget(pathname, search)
+  if (category) {
+    return NextResponse.redirect(publicURL(request, category.pathname, category.search), 301)
+  }
 
   const tail = pathname.match(CITY_TAIL)
   if (tail) {
