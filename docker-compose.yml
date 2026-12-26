@@ -38,6 +38,7 @@ services:
       NEXT_PUBLIC_API_URL: ""
       API_INTERNAL_URL: http://host.docker.internal:8091
       NEXT_PUBLIC_BUILD_ID: dev
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
       HOSTNAME: "0.0.0.0"
     extra_hosts:
       - "host.docker.internal:host-gateway"

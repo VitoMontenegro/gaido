@@ -296,10 +296,10 @@ func (r *ProviderRepo) Discover(ctx context.Context, p DiscoverParams) ([]domain
 		argN += 2
 
 		distanceExpr = fmt.Sprintf(`(
-			SELECT MIN(ST_Distance(sp.location, ST_SetSRID(ST_MakePoint($%d, $%d), 4326)::geography) / 1000.0)
+			SELECT MIN(ST_Distance(%s, ST_SetSRID(ST_MakePoint($%d, $%d), 4326)::geography) / 1000.0)
 			FROM offering_points op2 JOIN service_points sp ON sp.id = op2.point_id
 			WHERE op2.offering_id = o.id AND sp.is_active AND sp.location IS NOT NULL
-		)`, lngArg, latArg)
+		)`, publicPointLocationSQL, lngArg, latArg)
 
 		searchRadiusKmArg := argN
 		args = append(args, p.RadiusKm)
@@ -316,7 +316,7 @@ func (r *ProviderRepo) Discover(ctx context.Context, p DiscoverParams) ([]domain
 				SELECT 1 FROM offering_points op
 				JOIN service_points sp ON sp.id = op.point_id
 				WHERE op.offering_id = o.id AND sp.is_active AND sp.location IS NOT NULL
-				AND ST_DWithin(sp.location, ST_SetSRID(ST_MakePoint($%d, $%d), 4326)::geography, $%d)
+				AND ST_DWithin(%s, ST_SetSRID(ST_MakePoint($%d, $%d), 4326)::geography, $%d)
 			)
 			OR EXISTS (
 				SELECT 1 FROM service_zones sz
@@ -330,7 +330,7 @@ func (r *ProviderRepo) Discover(ctx context.Context, p DiscoverParams) ([]domain
 				)
 			)
 			OR 'online' = ANY(o.formats)
-		)`, lngArg, latArg, radiusArg, lngArg, latArg, searchRadiusKmArg, cityArg, regionArg, regionCheckArg)
+		)`, publicPointLocationSQL, lngArg, latArg, radiusArg, lngArg, latArg, searchRadiusKmArg, cityArg, regionArg, regionCheckArg)
 		where = append(where, geoMatch)
 	} else if p.RegionID > 0 {
 		where = append(where, fmt.Sprintf(`(
@@ -414,7 +414,8 @@ func (r *ProviderRepo) Discover(ctx context.Context, p DiscoverParams) ([]domain
 			COALESCE(pr.viber,''), COALESCE(pr.instagram,''), COALESCE(pr.facebook,''), COALESCE(pr.website,''),
 			pr.primary_city_id, pr.languages, pr.created_at, pr.updated_at,
 			sc.name, sc.slug, COALESCE(sv.name,''), COALESCE(sp_city.name, ci.name, ''),
-			COALESCE(sp.label,''), COALESCE(sp.district,''),
+			CASE WHEN sp.address_visibility = 'exact' THEN sp.label ELSE '' END,
+			CASE WHEN sp.address_visibility = 'hidden' THEN '' ELSE COALESCE(sp.district,'') END,
 			%s AS distance_km,
 			EXISTS(SELECT 1 FROM provider_documents pd WHERE pd.provider_id = pr.id AND pd.status = 'verified') AS has_verified
 		FROM service_offerings o
@@ -493,7 +494,7 @@ func sectionCategorySlugs(section string) []string {
 	case "transport":
 		return []string{"transport-taxi"}
 	case "places":
-		return []string{"ukrainian-food", "shops", "ukrainian-places"}
+		return []string{"ukrainian-food", "restaurants", "shops", "ukrainian-places"}
 	case "help":
 		return []string{"help-ukrainians"}
 	default:
@@ -509,7 +510,7 @@ func (r *ProviderRepo) DiscoverMapPoints(ctx context.Context, p DiscoverParams) 
 	var points []domain.DiscoverMapPoint
 	seen := map[int64]bool{}
 	for _, row := range rows {
-		pts, err := r.ListPointsForOffering(ctx, row.Offering.ID)
+		pts, err := r.ListPublicPointsForOffering(ctx, row.Offering.ID)
 		if err != nil {
 			continue
 		}
@@ -518,13 +519,12 @@ func (r *ProviderRepo) DiscoverMapPoints(ctx context.Context, p DiscoverParams) 
 				continue
 			}
 			seen[pt.ID] = true
-			lat, lng := publicCoords(pt)
 			points = append(points, domain.DiscoverMapPoint{
 				PointID: pt.ID, OfferingID: row.Offering.ID, ProviderID: row.Provider.ID,
 				Title: row.Offering.Title, Label: pt.Label,
 				CityName: row.CityName, ProviderName: row.Provider.DisplayName,
 				ProviderSlug: row.Provider.WebsiteSlug, CategoryName: row.CategoryName,
-				Lat: lat, Lng: lng, Category: row.CategorySlug,
+				Lat: pt.Latitude, Lng: pt.Longitude, Category: row.CategorySlug,
 			})
 		}
 		if len(pts) == 0 {
@@ -558,25 +558,62 @@ func (r *ProviderRepo) DiscoverMapPoints(ctx context.Context, p DiscoverParams) 
 	return points, nil
 }
 
-func publicCoords(p domain.ServicePoint) (float64, float64) {
-	switch p.AddressVisibility {
-	case domain.AddressHidden:
-		return p.Latitude, p.Longitude // still show approximate city-level marker
-	case domain.AddressApproximate, domain.AddressDistrict:
-		// jitter slightly for privacy (~200m)
-		return p.Latitude + 0.002, p.Longitude + 0.002
-	default:
-		return p.Latitude, p.Longitude
-	}
+// publicCoordsOffset — зсув координат (~200 м) для точок без точної адреси.
+const publicCoordsOffset = 0.002
+
+// publicPointLocationSQL — геолокація точки sp для пошуку й відстаней. Має збігатися
+// з publicPoint: відстань до справжньої адреси дала б змогу її обчислити.
+var publicPointLocationSQL = fmt.Sprintf(`(CASE sp.address_visibility
+	WHEN 'exact' THEN sp.location
+	WHEN 'hidden' THEN (SELECT ST_SetSRID(ST_MakePoint(pc.longitude, pc.latitude), 4326)::geography
+		FROM cities pc WHERE pc.id = COALESCE(sp.city_id, pr.primary_city_id) AND (pc.latitude <> 0 OR pc.longitude <> 0))
+	ELSE ST_SetSRID(ST_MakePoint(sp.longitude + %[1]v, sp.latitude + %[1]v), 4326)::geography END)`, publicCoordsOffset)
+
+type pointCity struct {
+	Name     string
+	Lat, Lng float64
 }
 
-func (r *ProviderRepo) ListPointsForOffering(ctx context.Context, offeringID int64) ([]domain.ServicePoint, error) {
+// publicPoint прибирає з точки адресу, яку автор не відкрив. Точними лишаються тільки
+// точки з видимістю exact; прихована показується в центрі міста. Підпис за замовчуванням
+// дорівнює адресі, тому для неточних точок замінюється районом або містом.
+// false — показувати нічого: координати міста невідомі.
+func publicPoint(p domain.ServicePoint, city pointCity) (domain.ServicePoint, bool) {
+	switch p.AddressVisibility {
+	case domain.AddressExact:
+	case domain.AddressHidden:
+		p.AddressText, p.District, p.Label = "", "", city.Name
+		p.Latitude, p.Longitude = city.Lat, city.Lng
+	default:
+		p.AddressText, p.Label = "", p.District
+		if p.Label == "" {
+			p.Label = city.Name
+		}
+		p.Latitude += publicCoordsOffset
+		p.Longitude += publicCoordsOffset
+	}
+	return p, p.Latitude != 0 || p.Longitude != 0
+}
+
+// ListPublicPointsByProvider — активні точки для відкритих сторінок, без прихованих адрес.
+func (r *ProviderRepo) ListPublicPointsByProvider(ctx context.Context, providerID int64) ([]domain.ServicePoint, error) {
+	return r.listPublicPoints(ctx, "sp.provider_id = $1", providerID)
+}
+
+// ListPublicPointsForOffering — те саме для точок однієї послуги.
+func (r *ProviderRepo) ListPublicPointsForOffering(ctx context.Context, offeringID int64) ([]domain.ServicePoint, error) {
+	return r.listPublicPoints(ctx, "sp.id IN (SELECT point_id FROM offering_points WHERE offering_id = $1)", offeringID)
+}
+
+func (r *ProviderRepo) listPublicPoints(ctx context.Context, where string, id int64) ([]domain.ServicePoint, error) {
 	rows, err := r.db.Pool.Query(ctx, `
 		SELECT sp.id, sp.provider_id, sp.label, sp.address_text, sp.district, sp.address_visibility,
-			sp.latitude, sp.longitude, sp.hours_text, sp.description, sp.photo_url, sp.city_id, sp.is_active
+			sp.latitude, sp.longitude, sp.hours_text, sp.description, sp.photo_url, sp.city_id, sp.is_active,
+			COALESCE(pc.name, ''), COALESCE(pc.latitude, 0), COALESCE(pc.longitude, 0)
 		FROM service_points sp
-		JOIN offering_points op ON op.point_id = sp.id
-		WHERE op.offering_id = $1 AND sp.is_active`, offeringID)
+		JOIN providers pr ON pr.id = sp.provider_id
+		LEFT JOIN cities pc ON pc.id = COALESCE(sp.city_id, pr.primary_city_id)
+		WHERE sp.is_active AND `+where+` ORDER BY sp.id`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -584,11 +621,15 @@ func (r *ProviderRepo) ListPointsForOffering(ctx context.Context, offeringID int
 	var out []domain.ServicePoint
 	for rows.Next() {
 		var p domain.ServicePoint
+		var city pointCity
 		if err := rows.Scan(&p.ID, &p.ProviderID, &p.Label, &p.AddressText, &p.District, &p.AddressVisibility,
-			&p.Latitude, &p.Longitude, &p.HoursText, &p.Description, &p.PhotoURL, &p.CityID, &p.IsActive); err != nil {
+			&p.Latitude, &p.Longitude, &p.HoursText, &p.Description, &p.PhotoURL, &p.CityID, &p.IsActive,
+			&city.Name, &city.Lat, &city.Lng); err != nil {
 			return nil, err
 		}
-		out = append(out, p)
+		if pub, ok := publicPoint(p, city); ok {
+			out = append(out, pub)
+		}
 	}
 	return out, rows.Err()
 }
@@ -631,26 +672,47 @@ func (r *ProviderRepo) UpsertPoint(ctx context.Context, p *domain.ServicePoint) 
 	return id, err
 }
 
-func (r *ProviderRepo) LinkOfferingPoint(ctx context.Context, offeringID, pointID int64) error {
-	_, err := r.db.Pool.Exec(ctx, `
-		INSERT INTO offering_points (offering_id, point_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,
-		offeringID, pointID)
-	return err
+// LinkOfferingPoint повертає pgx.ErrNoRows, якщо послуга або точка не належать providerID.
+func (r *ProviderRepo) LinkOfferingPoint(ctx context.Context, providerID, offeringID, pointID int64) error {
+	var owned bool
+	err := r.db.Pool.QueryRow(ctx, `
+		WITH owned AS (
+			SELECT o.id AS offering_id, sp.id AS point_id
+			FROM service_offerings o JOIN service_points sp ON sp.provider_id = o.provider_id
+			WHERE o.provider_id=$1 AND o.id=$2 AND sp.id=$3
+		), linked AS (
+			INSERT INTO offering_points (offering_id, point_id)
+			SELECT offering_id, point_id FROM owned ON CONFLICT DO NOTHING
+		)
+		SELECT EXISTS (SELECT 1 FROM owned)`, providerID, offeringID, pointID).Scan(&owned)
+	if err != nil {
+		return err
+	}
+	if !owned {
+		return pgx.ErrNoRows
+	}
+	return nil
 }
 
+// UpsertZone повертає pgx.ErrNoRows, якщо зона або її послуга не належать z.ProviderID.
 func (r *ProviderRepo) UpsertZone(ctx context.Context, z *domain.ServiceZone) (int64, error) {
 	if z.ID > 0 {
-		_, err := r.db.Pool.Exec(ctx, `
+		tag, err := r.db.Pool.Exec(ctx, `
 			UPDATE service_zones SET zone_kind=$2, zone_type=$3, label=$4, city_id=$5, region_id=$6, radius_km=$7,
 				from_city_id=$8, to_city_id=$9, center_lat=$10, center_lng=$11, is_active=true
-			WHERE id=$1`, z.ID, z.ZoneKind, z.ZoneType, z.Label, z.CityID, z.RegionID, z.RadiusKm,
-			z.FromCityID, z.ToCityID, z.CenterLat, z.CenterLng)
+			WHERE id=$1 AND provider_id=$12`, z.ID, z.ZoneKind, z.ZoneType, z.Label, z.CityID, z.RegionID, z.RadiusKm,
+			z.FromCityID, z.ToCityID, z.CenterLat, z.CenterLng, z.ProviderID)
+		if err == nil && tag.RowsAffected() == 0 {
+			err = pgx.ErrNoRows
+		}
 		return z.ID, err
 	}
 	var id int64
 	err := r.db.Pool.QueryRow(ctx, `
 		INSERT INTO service_zones (provider_id, offering_id, zone_kind, zone_type, label, city_id, region_id, radius_km, from_city_id, to_city_id, center_lat, center_lng)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+		SELECT $1::bigint,$2::bigint,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12
+		WHERE $2::bigint IS NULL OR EXISTS (SELECT 1 FROM service_offerings WHERE id=$2 AND provider_id=$1)
+		RETURNING id`,
 		z.ProviderID, z.OfferingID, z.ZoneKind, z.ZoneType, z.Label, z.CityID, z.RegionID, z.RadiusKm,
 		z.FromCityID, z.ToCityID, z.CenterLat, z.CenterLng).Scan(&id)
 	return id, err

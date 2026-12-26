@@ -71,3 +71,24 @@ func TestGetSpaPageMetaJSON_notIndexableForcesNoIndex(t *testing.T) {
 		t.Fatalf("staging must noindex, got %#v", body)
 	}
 }
+
+func TestGetSpaPageMetaJSON_timeoutIsNotCached(t *testing.T) {
+	resetPageMetaCache()
+	old := pageMetaResolveTimeout
+	t.Cleanup(func() { pageMetaResolveTimeout = old })
+	h := &Handlers{Cfg: config.Config{PublicBaseURL: "https://gaido-ua.com", SiteIndexable: true}}
+	get := func() *httptest.ResponseRecorder {
+		rr := httptest.NewRecorder()
+		h.GetSpaPageMetaJSON(rr, httptest.NewRequest(http.MethodGet, "/api/v1/seo/page-meta?path=/&host=gaido-ua.com", nil))
+		return rr
+	}
+
+	pageMetaResolveTimeout = 0
+	if rr := get(); rr.Code != http.StatusServiceUnavailable || rr.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("timeout: status %d, cache-control %q", rr.Code, rr.Header().Get("Cache-Control"))
+	}
+	pageMetaResolveTimeout = old
+	if rr := get(); rr.Code != http.StatusOK {
+		t.Fatalf("after timeout: status %d", rr.Code)
+	}
+}

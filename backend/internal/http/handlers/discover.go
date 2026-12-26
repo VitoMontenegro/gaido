@@ -130,7 +130,20 @@ func (h *Handlers) ListServiceCategories(w http.ResponseWriter, r *http.Request)
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
-	response.JSON(w, r, 200, map[string]any{"items": items})
+	counts, err := h.Businesses.CountByCategory(r.Context())
+	if err != nil {
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
+	type categoryWithCount struct {
+		domain.ServiceCategory
+		Count int `json:"count"`
+	}
+	out := make([]categoryWithCount, 0, len(items))
+	for _, c := range items {
+		out = append(out, categoryWithCount{c, counts[c.Slug]})
+	}
+	response.JSON(w, r, 200, map[string]any{"items": out})
 }
 
 func (h *Handlers) ListCategoryServices(w http.ResponseWriter, r *http.Request) {
@@ -211,11 +224,22 @@ func (h *Handlers) GetProviderPublic(w http.ResponseWriter, r *http.Request) {
 	if offerings == nil {
 		offerings = []domain.ServiceOffering{}
 	}
-	points, _ := h.Providers.ListPointsByProvider(r.Context(), p.ID)
+	listPoints := h.Providers.ListPublicPointsByProvider
+	if owner {
+		listPoints = h.Providers.ListPointsByProvider
+	}
+	points, _ := listPoints(r.Context(), p.ID)
 	if points == nil {
 		points = []domain.ServicePoint{}
 	}
 	hasDocs, _ := h.Providers.HasVerifiedDocs(r.Context(), p.ID)
+
+	business, err := h.Businesses.GetProfile(r.Context(), p.ID, !owner)
+	if err != nil {
+		h.Log.Error("provider business profile failed", "provider_id", p.ID, "error", err)
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
 
 	paymentsOn, _ := h.Settings.GetBool(r.Context(), "guide_placement_payments_enabled", false)
 	contactsUnlocked := !paymentsOn
@@ -236,6 +260,8 @@ func (h *Handlers) GetProviderPublic(w http.ResponseWriter, r *http.Request) {
 		"has_verified_docs": hasDocs, "offerings": offerings, "points": points,
 		"contacts_unlocked": contactsUnlocked, "preview": owner && !published,
 	}
+	addBusinessProfile(dto, business)
+	dto["is_verified"] = p.Status == domain.ProviderStatusVerified
 	if contactsUnlocked {
 		dto["phone"] = p.Phone
 		dto["email"] = p.Email

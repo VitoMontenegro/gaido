@@ -72,6 +72,8 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 
 		api.Get("/discover", h.ListDiscover)
 		api.Get("/discover/map-points", h.ListDiscoverMapPoints)
+		api.Get("/businesses", h.ListBusinesses)
+		api.Get("/businesses/map-points", h.ListBusinessMapPoints)
 		api.Get("/categories", h.ListServiceCategories)
 		api.Get("/categories/{slug}/services", h.ListCategoryServices)
 
@@ -258,6 +260,12 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 			pr.Post("/account/provider/register", h.RegisterProvider)
 			pr.Get("/account/provider", h.GetProviderAccount)
 			pr.Put("/account/provider/profile", h.UpdateProviderAccount)
+			pr.With(
+				middleware.UserRateLimit(5, time.Minute, cfg.TrustProxy),
+				middleware.UserRateLimit(30, time.Hour, cfg.TrustProxy),
+			).Post("/account/provider/submit", h.SubmitProviderBusiness)
+			// Фото бізнесу до першої відправки: роль автора ще не видана, тому /media (RBAC) недоступний.
+			pr.With(middleware.UserRateLimit(30, time.Minute, cfg.TrustProxy)).Post("/account/provider/media", h.UploadProviderMedia)
 			pr.Post("/account/provider/offerings", h.UpsertProviderOffering)
 			pr.Post("/account/provider/points", h.UpsertProviderPoint)
 			pr.Post("/account/provider/offering-points", h.LinkOfferingPoint)

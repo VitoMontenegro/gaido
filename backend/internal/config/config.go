@@ -58,6 +58,8 @@ type Config struct {
 	FacebookAppID         string
 	FacebookAppSecret     string
 	OAuthRedirectBase     string
+	TurnstileSecretKey    string
+	TurnstileVerifyURL    string // лише для тестів; порожньо = адреса Cloudflare
 	// SiteIndexable is true unless SITE_INDEXABLE is explicitly false.
 	// Zero value is false — tests that expect indexing must set it true; Load() defaults true.
 	SiteIndexable bool
@@ -117,6 +119,7 @@ func Load() Config {
 		FacebookAppID:         getEnv("FACEBOOK_APP_ID", ""),
 		FacebookAppSecret:     getEnv("FACEBOOK_APP_SECRET", ""),
 		OAuthRedirectBase:     getEnv("OAUTH_REDIRECT_BASE", ""),
+		TurnstileSecretKey:    getEnv("TURNSTILE_SECRET_KEY", ""),
 		SiteIndexable:         envBoolDefaultTrue("SITE_INDEXABLE"),
 	}
 }

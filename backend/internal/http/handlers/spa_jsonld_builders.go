@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"math"
 	"strings"
 
 	"github.com/vitomonte/experts-tourister/internal/domain"
@@ -17,7 +18,8 @@ func appendJsonLd(out []string, blocks ...any) []string {
 		if b == nil {
 			continue
 		}
-		if s := marshalJSONLD(b); s != "" {
+		// «null» — це nil-мапа від будівника без даних: порожній блок не потрібен.
+		if s := marshalJSONLD(b); s != "" && s != "null" {
 			out = append(out, s)
 		}
 	}
@@ -449,4 +451,80 @@ func excursionListingBlocks(items []domain.ExcursionView, base, name, descriptio
 		blocks = append(blocks, prod)
 	}
 	return blocks
+}
+
+// buildLinkItemListJSON — ItemList з пар «назва, адреса».
+func buildLinkItemListJSON(listName string, items [][2]string) map[string]any {
+	elements := make([]map[string]any, len(items))
+	for i, item := range items {
+		elements[i] = map[string]any{
+			"@type":    "ListItem",
+			"position": i + 1,
+			"name":     item[0],
+			"url":      item[1],
+		}
+	}
+	return urlItemListJSON(listName, elements)
+}
+
+type businessAddress struct {
+	street, city, country string
+	lat, lng              float64
+}
+
+// businessImages — фото бізнесу, а без них аватар.
+func businessImages(base string, p *domain.Provider, profile *domain.BusinessProfile) []string {
+	out := make([]string, 0, len(profile.Photos))
+	for _, key := range profile.Photos {
+		if img := listingCoverImage(base, key); img != "" {
+			out = append(out, img)
+		}
+	}
+	if len(out) == 0 {
+		if img := listingCoverImage(base, p.AvatarURL); img != "" {
+			out = append(out, img)
+		}
+	}
+	return out
+}
+
+// buildLocalBusinessJSON не містить телефону, пошти й посилань: контакти
+// відкриваються лише кнопкою на сторінці.
+func buildLocalBusinessJSON(pageURL string, p *domain.Provider, description string, images []string, addr businessAddress) map[string]any {
+	business := map[string]any{
+		"@context": "https://schema.org",
+		"@type":    "LocalBusiness",
+		"@id":      pageURL + "#business",
+		"name":     p.DisplayName,
+		"url":      pageURL,
+	}
+	if description != "" {
+		business["description"] = description
+	}
+	if len(images) > 0 {
+		business["image"] = images
+	}
+	if addr.city != "" {
+		address := map[string]any{"@type": "PostalAddress", "addressLocality": addr.city}
+		if addr.street != "" {
+			address["streetAddress"] = addr.street
+		}
+		if addr.country != "" {
+			address["addressCountry"] = addr.country
+		}
+		business["address"] = address
+	}
+	if addr.lat != 0 || addr.lng != 0 {
+		business["geo"] = map[string]any{"@type": "GeoCoordinates", "latitude": addr.lat, "longitude": addr.lng}
+	}
+	if p.RatingCount > 0 {
+		business["aggregateRating"] = map[string]any{
+			"@type":       "AggregateRating",
+			"worstRating": 1,
+			"bestRating":  5,
+			"ratingValue": math.Round(p.RatingAvg*10) / 10,
+			"reviewCount": p.RatingCount,
+		}
+	}
+	return business
 }

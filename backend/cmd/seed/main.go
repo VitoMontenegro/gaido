@@ -21,6 +21,9 @@ func main() {
 	tours := flag.Bool("tours", false, "create 40 demo tours for local testing (see internal/seed/demo_tours.go)")
 	toursReset := flag.Bool("tours-reset", false, "delete demo tours and create them again")
 	toursClean := flag.Bool("tours-clean", false, "delete demo tours only")
+	services := flag.Bool("services", false, "create 8 demo businesses for the /servis/ catalog (see internal/seed/demo_services.go)")
+	servicesReset := flag.Bool("services-reset", false, "delete demo businesses and create them again")
+	servicesClean := flag.Bool("services-clean", false, "delete demo businesses only")
 	flag.Parse()
 
 	cfg := config.Load()
@@ -56,6 +59,26 @@ func main() {
 			os.Exit(1)
 		}
 		log.Info("tours demo seed completed")
+		return
+	}
+
+	if *services || *servicesReset || *servicesClean {
+		// Лише локальна середа (APP_ENV=development або test): інші значення вважаються production.
+		if !cfg.IsDevelopment() {
+			log.Error("refusing demo businesses outside development; APP_ENV must be development or test", "app_env", cfg.AppEnv)
+			os.Exit(1)
+		}
+		var err error
+		if *servicesClean {
+			err = application.CleanServicesDemoSeed(ctx)
+		} else {
+			err = application.RunServicesDemoSeed(ctx, *servicesReset)
+		}
+		if err != nil {
+			log.Error("services demo seed failed", "error", err)
+			os.Exit(1)
+		}
+		log.Info("services demo seed completed")
 		return
 	}
 

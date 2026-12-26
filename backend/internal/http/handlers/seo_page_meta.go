@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"sync"
@@ -10,6 +11,10 @@ import (
 )
 
 const pageMetaCacheTTL = 60 * time.Second
+
+// pageMetaResolveTimeout bounds the lookup, which outlives a disconnected client.
+var pageMetaResolveTimeout = 10 * time.Second
+
 const pageMetaCacheMax = 1024
 const pageMetaMaxPath = 512
 
@@ -126,7 +131,18 @@ func (h *Handlers) GetSpaPageMetaJSON(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	meta := h.ResolveSpaPageMeta(r.Context(), host, path)
+	// The result is shared through the cache, so a client that disconnects must not
+	// cancel the queries: resolvers would report the page as missing for everyone.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), pageMetaResolveTimeout)
+	defer cancel()
+	meta := h.ResolveSpaPageMeta(ctx, host, path)
+	if ctx.Err() != nil {
+		// Timed out: meta may be nil or incomplete. Do not cache it anywhere.
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Retry-After", "5")
+		response.JSON(w, r, http.StatusServiceUnavailable, unknownPageMeta())
+		return
+	}
 	var payload map[string]any
 	if meta == nil {
 		payload = unknownPageMeta()

@@ -17,6 +17,7 @@ import (
 	mailsvc "github.com/vitomonte/experts-tourister/internal/service/mail"
 	reviewsvc "github.com/vitomonte/experts-tourister/internal/service/review"
 	tgsvc "github.com/vitomonte/experts-tourister/internal/service/telegram"
+	"github.com/vitomonte/experts-tourister/internal/service/turnstile"
 	"github.com/vitomonte/experts-tourister/internal/tour"
 )
 
@@ -53,6 +54,7 @@ type Handlers struct {
 	Telegram          *tgsvc.Service
 	CookieConsents    *postgres.CookieConsentRepo
 	Providers         *postgres.ProviderRepo
+	Businesses        *postgres.BusinessRepo
 	Transport         *postgres.TransportRepo
 	Carriers          *postgres.CarrierRepo
 	TransportBookings *postgres.TransportBookingRepo
@@ -65,6 +67,7 @@ type Handlers struct {
 	SlugAliases       *postgres.ProfileSlugAliasRepo
 	OAuth             *oauth.Store
 	AIWriter          *aiwriter.Service
+	Turnstile         *turnstile.Service
 	// Tours — багатоденні тури, організатори, заїзди, заявки.
 	Tours *tour.Repo
 }

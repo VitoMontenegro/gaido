@@ -283,7 +283,7 @@ func TestResolveSpaPageMeta_servicesHome(t *testing.T) {
 	if !strings.Contains(meta.Title, seoServicesHomeTitle) {
 		t.Fatalf("title = %q", meta.Title)
 	}
-	if meta.CrawlBody.H1 != seoServicesHomeTitle {
+	if meta.CrawlBody.H1 != seoServicesHomeHeading {
 		t.Fatalf("h1 = %q", meta.CrawlBody.H1)
 	}
 	if len(meta.CrawlBody.Paragraphs) == 0 {

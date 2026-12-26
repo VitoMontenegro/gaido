@@ -2,9 +2,11 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/vitomonte/experts-tourister/internal/apperrors"
 	"github.com/vitomonte/experts-tourister/internal/domain"
 	"github.com/vitomonte/experts-tourister/internal/http/middleware"
@@ -20,6 +22,19 @@ func (h *Handlers) GetProviderAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	if p == nil || !roleProvider(r.Context()) {
 		out := map[string]any{"profile": nil}
+		// Рядок providers уже є (наприклад, у перевізника): форма бізнесу замінює дані
+		// цілком, тому має відкритися заповненою, інакше спільні контакти зітруться.
+		if p != nil {
+			business, err := h.Businesses.GetProfile(r.Context(), p.ID, false)
+			if err != nil {
+				h.Log.Error("provider business draft failed", "provider_id", p.ID, "error", err)
+				response.Error(w, r, apperrors.ErrInternal)
+				return
+			}
+			draft := map[string]any{"profile": p}
+			addBusinessProfile(draft, business)
+			out["draft"] = draft
+		}
 		if hint := identityHintDTO(h.identityHint(r.Context(), userID, "provider")); hint != nil {
 			out["identity_hint"] = hint
 		}
@@ -34,7 +49,18 @@ func (h *Handlers) GetProviderAccount(w http.ResponseWriter, r *http.Request) {
 	if points == nil {
 		points = []domain.ServicePoint{}
 	}
-	response.JSON(w, r, 200, map[string]any{"profile": p, "offerings": offerings, "points": points})
+	business, err := h.Businesses.GetProfile(r.Context(), p.ID, false)
+	if err != nil {
+		h.Log.Error("provider business profile failed", "provider_id", p.ID, "error", err)
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
+	out := map[string]any{
+		"profile": p, "offerings": offerings, "points": points,
+		"main_offering_id": business.OfferingID, "is_visible": business.IsVisible,
+	}
+	addBusinessProfile(out, business)
+	response.JSON(w, r, 200, out)
 }
 
 func (h *Handlers) RegisterProvider(w http.ResponseWriter, r *http.Request) {
@@ -169,7 +195,12 @@ func (h *Handlers) UpdateProviderAccount(w http.ResponseWriter, r *http.Request)
 		p.Facebook = req.Facebook
 	}
 	if req.Website != "" {
-		p.Website = req.Website
+		website, ok := normalizeHTTPURL(req.Website)
+		if !ok {
+			response.Error(w, r, apperrors.New("VALIDATION_ERROR", "Некоректна адреса сайту: дозволені лише посилання http(s)", 400))
+			return
+		}
+		p.Website = website
 	}
 	if req.PrimaryCityID != nil {
 		p.PrimaryCityID = req.PrimaryCityID
@@ -271,11 +302,19 @@ func (h *Handlers) LinkOfferingPoint(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.ErrValidation)
 		return
 	}
-	if err := h.Providers.LinkOfferingPoint(r.Context(), req.OfferingID, req.PointID); err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
+	if err := h.Providers.LinkOfferingPoint(r.Context(), p.ID, req.OfferingID, req.PointID); err != nil {
+		response.Error(w, r, ownedWriteError(err))
 		return
 	}
 	response.JSON(w, r, 200, map[string]string{"status": "ok"})
+}
+
+// ownedWriteError — чужий або неіснуючий запис відповідає 404.
+func ownedWriteError(err error) *apperrors.AppError {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return apperrors.ErrNotFound
+	}
+	return apperrors.ErrInternal
 }
 
 func (h *Handlers) UpsertProviderZone(w http.ResponseWriter, r *http.Request) {
@@ -300,7 +339,7 @@ func (h *Handlers) UpsertProviderZone(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := h.Providers.UpsertZone(r.Context(), &z)
 	if err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
+		response.Error(w, r, ownedWriteError(err))
 		return
 	}
 	response.JSON(w, r, 200, map[string]any{"id": id})

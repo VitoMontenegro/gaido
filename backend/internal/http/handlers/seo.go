@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -34,6 +35,11 @@ func (h *Handlers) RobotsTxt(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, prefix := range []string{"", "/svit", "/servis", "/vezu"} {
 		for _, path := range private {
+			// Префікс /servis/account закрив би й категорію /servis/accounting.
+			if prefix == "/servis" && path == "/account" {
+				lines = append(lines, "Disallow: /servis/account$", "Disallow: /servis/account/", "Disallow: /servis/account?")
+				continue
+			}
 			lines = append(lines, "Disallow: "+prefix+path)
 		}
 		lines = append(lines, "Disallow: "+prefix+"/search?")
@@ -197,6 +203,7 @@ func (h *Handlers) SitemapXML(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.writeTourSitemap(ctx, base, today, writeURL)
+	h.writeServicesSitemap(ctx, strings.TrimRight(h.publicBaseURL(), "/")+"/servis", today, writeURL)
 
 	for _, slug := range []string{"privacy", "site-rules", "placement-rules"} {
 		writeURL(base+"/legal/"+slug, today)
@@ -206,6 +213,34 @@ func (h *Handlers) SitemapXML(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	_, _ = w.Write([]byte(b.String()))
+}
+
+// writeServicesSitemap — категорії, непорожні пари з містом і бізнеси каталогу.
+func (h *Handlers) writeServicesSitemap(ctx context.Context, base, today string, writeURL func(loc, lastmod string)) {
+	if h.Providers != nil {
+		if cats, err := h.Providers.ListCategories(ctx); err == nil {
+			for _, c := range cats {
+				writeURL(base+"/"+c.Slug, today)
+			}
+		}
+	}
+	if h.Businesses == nil {
+		return
+	}
+	if pairs, err := h.Businesses.ListCategoryCities(ctx, "", 10000); err != nil {
+		h.Log.Error("sitemap: service cities", "error", err)
+	} else {
+		for _, p := range pairs {
+			writeURL(base+"/"+p.CategorySlug+"/"+p.CitySlug, p.UpdatedAt.Format("2006-01-02"))
+		}
+	}
+	if items, err := h.Businesses.ListSitemapBusinesses(ctx, 20000); err != nil {
+		h.Log.Error("sitemap: businesses", "error", err)
+	} else {
+		for _, b := range items {
+			writeURL(base+"/provider/"+b.Slug, b.UpdatedAt.Format("2006-01-02"))
+		}
+	}
 }
 
 func sitemapHubLocations(apex string) []string {

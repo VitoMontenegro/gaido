@@ -84,7 +84,7 @@ func (s *Seeder) ensurePlatformDemo(ctx context.Context) error {
 			citySlug: "berlin", pointLabel: "Prenzlauer Berg", district: "Prenzlauer Berg", lat: 52.5388, lng: 13.4244,
 			languages: []string{"uk", "de"},
 			offerings: []demoOfferingSpec{
-				{"ukrainian-food", "restaurant", "Ресторан української кухні", "restaurant", "Обіди та вечері, банкети.", []string{domain.FormatOnSite}, false, false, false},
+				{"restaurants", "restaurant", "Ресторан української кухні", "restaurant", "Обіди та вечері, банкети.", []string{domain.FormatOnSite}, false, false, false},
 				{"ukrainian-food", "catering", "Кейтеринг", "catering", "Кейтеринг для заходів української громади.", []string{domain.FormatMobile}, false, true, false},
 			},
 		},
@@ -110,8 +110,8 @@ func (s *Seeder) ensurePlatformDemo(ctx context.Context) error {
 			citySlug: "warsaw", pointLabel: "Śródmieście", district: "Centrum", lat: 52.2297, lng: 21.0122,
 			languages: []string{"uk", "pl", "en"},
 			offerings: []demoOfferingSpec{
-				{"tech", "phone-repair", "Ремонт телефонів", "phone-repair", "Екран, батарея, вода.", []string{domain.FormatOnSite, domain.FormatMobile}, true, true, false},
-				{"tech", "laptop-repair", "Ремонт ноутбуків", "laptop-repair", "Чистка, SSD, Windows/Mac.", []string{domain.FormatOnSite}, true, false, false},
+				{"tech-repair", "phone-repair", "Ремонт телефонів", "phone-repair", "Екран, батарея, вода.", []string{domain.FormatOnSite, domain.FormatMobile}, true, true, false},
+				{"tech-repair", "laptop-repair", "Ремонт ноутбуків", "laptop-repair", "Чистка, SSD, Windows/Mac.", []string{domain.FormatOnSite}, true, false, false},
 			},
 		},
 		{
@@ -275,7 +275,7 @@ func (s *Seeder) seedDemoProvider(ctx context.Context, spec demoProviderSpec) (i
 			return 0, nil, err
 		}
 		offeringIDs[off.slug] = offID
-		_ = s.Providers.LinkOfferingPoint(ctx, offID, ptID)
+		_ = s.Providers.LinkOfferingPoint(ctx, pid, offID, ptID)
 
 		if off.mobileZone {
 			offeringID := offID

@@ -52,6 +52,16 @@ func (r *ProfileSlugAliasRepo) Reserve(ctx context.Context, space, slug string, 
 		return err
 	}
 	defer tx.Rollback(ctx)
+	if err := reserveSlugAlias(ctx, tx, space, slug, profileID, makeCurrent); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+var errSlugReserved = errors.New("slug reserved")
+
+// reserveSlugAlias закріплює slug за профілем у межах чужої транзакції.
+func reserveSlugAlias(ctx context.Context, tx pgx.Tx, space, slug string, profileID int64, makeCurrent bool) error {
 	if makeCurrent {
 		if _, err := tx.Exec(ctx, `
 			UPDATE profile_slug_aliases SET is_current=FALSE WHERE space=$1 AND profile_id=$2
@@ -70,7 +80,7 @@ func (r *ProfileSlugAliasRepo) Reserve(ctx context.Context, space, slug string, 
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return errors.New("slug reserved")
+		return errSlugReserved
 	}
-	return tx.Commit(ctx)
+	return nil
 }

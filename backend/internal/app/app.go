@@ -24,6 +24,7 @@ import (
 	mailsvc "github.com/vitomonte/experts-tourister/internal/service/mail"
 	reviewsvc "github.com/vitomonte/experts-tourister/internal/service/review"
 	tgsvc "github.com/vitomonte/experts-tourister/internal/service/telegram"
+	"github.com/vitomonte/experts-tourister/internal/service/turnstile"
 	"github.com/vitomonte/experts-tourister/internal/tour"
 )
 
@@ -90,6 +91,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		CookieConsents:    postgres.NewCookieConsentRepo(db),
 		Media:             store,
 		Providers:         postgres.NewProviderRepo(db),
+		Businesses:        postgres.NewBusinessRepo(db),
 		Transport:         postgres.NewTransportRepo(db),
 		Carriers:          postgres.NewCarrierRepo(db),
 		TransportBookings: postgres.NewTransportBookingRepo(db),
@@ -110,6 +112,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		SiteURL: cfg.PublicBaseURL,
 		AppName: "Gaido",
 	})
+	h.Turnstile = turnstile.New(turnstile.Options{SecretKey: cfg.TurnstileSecretKey, VerifyURL: cfg.TurnstileVerifyURL})
+	if !h.Turnstile.Enabled() && !cfg.IsDevelopment() {
+		log.Warn("turnstile disabled: TURNSTILE_SECRET_KEY is empty, public forms have no captcha")
+	}
 	billingSvc := &billing.Service{
 		DB: db, Guides: h.Guides, Subs: h.Subs, Payments: h.Payments,
 		Featured: h.Featured, Exc: h.Exc, Settings: h.Settings, Audit: h.Audit,
@@ -207,6 +213,18 @@ func (a *App) RunToursDemoSeed(ctx context.Context, reset bool) error {
 func (a *App) CleanToursDemoSeed(ctx context.Context) error {
 	seeder := &seed.Seeder{DB: a.db, Users: a.handlers.Users, Geo: a.handlers.Geo, Guides: a.handlers.Guides, Providers: a.handlers.Providers}
 	return seeder.CleanToursDemo(ctx)
+}
+
+// RunServicesDemoSeed — 8 демо-бізнесів каталогу /servis/ (reset=true — перестворити).
+func (a *App) RunServicesDemoSeed(ctx context.Context, reset bool) error {
+	seeder := &seed.Seeder{DB: a.db, Users: a.handlers.Users, Geo: a.handlers.Geo, Guides: a.handlers.Guides, Providers: a.handlers.Providers, Media: a.handlers.Media}
+	return seeder.RunServicesDemo(ctx, reset)
+}
+
+// CleanServicesDemoSeed видаляє лише демо-бізнеси (логін biz-demo-%, e-mail demo-%@example.com).
+func (a *App) CleanServicesDemoSeed(ctx context.Context) error {
+	seeder := &seed.Seeder{DB: a.db, Users: a.handlers.Users, Geo: a.handlers.Geo, Guides: a.handlers.Guides, Providers: a.handlers.Providers, Media: a.handlers.Media}
+	return seeder.CleanServicesDemo(ctx)
 }
 
 // RunReferenceSeed loads geo, plans, categories and service catalog only.

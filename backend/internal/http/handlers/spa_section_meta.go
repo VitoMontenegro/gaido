@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -246,84 +247,270 @@ func (h *Handlers) resolveServicesMeta(ctx context.Context, path, base string) *
 	if path == "" {
 		path = "/"
 	}
-
-	switch {
-	case path == "/":
-		var catLinks []CrawlLink
-		if h.Providers != nil {
-			if cats, err := h.Providers.ListCategories(ctx); err == nil {
-				for _, cat := range cats {
-					if cat.Name == "" {
-						continue
-					}
-					catLinks = append(catLinks, crawlLink(cat.Name, absURL(base, "/")))
-				}
-			}
-		}
-		body := newCrawlBody(seoServicesHomeTitle, seoServicesHomeDescription)
-		body = body.withSection("", splitParagraphs(portalHubServicesText), nil)
-		body = body.withSection("Категорії", nil, catLinks)
-		return (&SpaPageMeta{
-			Title:       pageTitleSuffix(seoServicesHomeTitle),
-			Description: seoServicesHomeDescription,
-			Canonical:   absURL(base, "/"),
-			OgImage:     defaultImage,
-		}).withBody(body)
+	if path == "/" {
+		return h.servicesHomeMeta(ctx, base, defaultImage)
 	}
 
 	parts := strings.Split(strings.Trim(path, "/"), "/")
-	if len(parts) == 0 {
-		return nil
-	}
 	switch parts[0] {
 	case "provider":
-		if len(parts) != 2 || h.Providers == nil {
-			return nil
-		}
-		p, err := h.Providers.GetProviderBySlug(ctx, parts[1])
-		if err != nil || p == nil || p.Status == domain.ProviderStatusBlocked {
-			return nil
-		}
-		published := p.Status == domain.ProviderStatusVerified || p.Status == domain.ProviderStatusModeration
-		if !published {
-			return nil
-		}
-		desc := truncateDesc(p.About, 160)
-		if desc == "" {
-			desc = p.DisplayName + " — послуги українською за кордоном"
-		}
-		offerings, _ := h.Providers.ListOfferingsByProvider(ctx, p.ID, true)
-		offeringParas := make([]string, 0, len(offerings))
-		for _, o := range offerings {
-			line := strings.TrimSpace(o.Title)
-			if o.Description != "" {
-				if line != "" {
-					line += ". "
-				}
-				line += strings.TrimSpace(o.Description)
-			}
-			if line != "" {
-				offeringParas = append(offeringParas, line)
-			}
-		}
-		body := newCrawlBody(p.DisplayName, splitParagraphs(p.About)...)
-		if p.Profession != "" {
-			body.Paragraphs = append([]string{p.Profession}, body.Paragraphs...)
-		}
-		body = body.withSection("Послуги", offeringParas, nil)
-		return (&SpaPageMeta{
-			Title:       pageTitleSuffix(p.DisplayName),
-			Description: desc,
-			Canonical:   absURL(base, "/provider/"+p.WebsiteSlug),
-			OgImage:     defaultImage,
-		}).withBody(body)
-	case "legal":
 		if len(parts) != 2 {
 			return nil
 		}
-		return h.legalPageMeta(ctx, base, defaultImage, parts[1])
+		return h.businessPageMeta(ctx, base, defaultImage, parts[1])
+	case "legal":
+		// «legal» — це і категорія «Юридичні послуги», і адреса документів.
+		if len(parts) == 2 {
+			if _, ok := legalPageBySlug(domain.LegalContent{}, parts[1]); ok {
+				return h.legalPageMeta(ctx, base, defaultImage, parts[1])
+			}
+		}
 	case "login", "register", "account", "admin", "moderator", "downloads":
 		return &SpaPageMeta{Title: pageTitleSuffix(""), NoIndex: true}
 	}
+	switch len(parts) {
+	case 1:
+		return h.serviceCategoryMeta(ctx, base, defaultImage, parts[0], "")
+	case 2:
+		return h.serviceCategoryMeta(ctx, base, defaultImage, parts[0], parts[1])
+	}
 	return nil
+}
+
+func (h *Handlers) servicesHomeMeta(ctx context.Context, base, defaultImage string) *SpaPageMeta {
+	var links []CrawlLink
+	var entries [][2]string
+	if h.Providers != nil {
+		if cats, err := h.Providers.ListCategories(ctx); err == nil {
+			for _, cat := range cats {
+				if cat.Name == "" {
+					continue
+				}
+				href := absURL(base, "/"+cat.Slug)
+				links = append(links, crawlLink(cat.Name, href))
+				entries = append(entries, [2]string{cat.Name, href})
+			}
+		}
+	}
+	paidContacts := false
+	if h.Settings != nil {
+		paidContacts, _ = h.Settings.GetBool(ctx, "guide_placement_payments_enabled", false)
+	}
+	faq := servicesHomeFAQ(paidContacts)
+	body := newCrawlBody(seoServicesHomeHeading, splitParagraphs(portalHubServicesText)...).
+		withSection("Категорії", nil, links).
+		withFAQ(faq)
+	return (&SpaPageMeta{
+		Title:       pageTitleSuffix(seoServicesHomeTitle),
+		Description: seoServicesHomeDescription,
+		Canonical:   absURL(base, "/"),
+		OgImage:     defaultImage,
+		JsonLd: appendJsonLd(nil,
+			buildBreadcrumbJSON(base, serviceCrumbs(base, [2]string{seoServicesHomeHeading, absURL(base, "/")})),
+			buildLinkItemListJSON("Категорії", entries),
+			buildFaqPageJSON(faq),
+		),
+	}).withBody(body)
+}
+
+// serviceCrumbs — крихти розділу: головна сайту й далі переданий шлях.
+func serviceCrumbs(base string, tail ...[2]string) [][2]string {
+	return append([][2]string{{"Головна", jsonLdAssetBase(base) + "/"}}, tail...)
+}
+
+// serviceCategoryMeta — сторінка категорії або пари «категорія + місто».
+// Невідома чи вимкнена категорія та невідоме місто — nil.
+func (h *Handlers) serviceCategoryMeta(ctx context.Context, base, defaultImage, categorySlug, citySlug string) *SpaPageMeta {
+	if h.Providers == nil || h.Businesses == nil {
+		return nil
+	}
+	cats, err := h.Providers.ListCategories(ctx)
+	if err != nil {
+		return nil
+	}
+	i := slices.IndexFunc(cats, func(c domain.ServiceCategory) bool { return c.Slug == categorySlug })
+	if i < 0 {
+		return nil
+	}
+	cat := cats[i]
+	cityName := ""
+	if citySlug != "" {
+		if h.Geo == nil {
+			return nil
+		}
+		city, err := h.Geo.GetCityBySlug(ctx, citySlug)
+		if err != nil || city == nil {
+			return nil
+		}
+		cityName = city.Name
+	}
+
+	heading, desc, paragraphs := serviceCategoryPageCopy(cat.Slug, cat.Name, cityName)
+	catURL := absURL(base, "/"+cat.Slug)
+	pageURL := catURL
+	crumbs := serviceCrumbs(base, [2]string{seoServicesHomeHeading, absURL(base, "/")}, [2]string{cat.Name, catURL})
+	navigation := []CrawlLink{crawlLink(seoServicesHomeHeading, absURL(base, "/"))}
+	if citySlug != "" {
+		pageURL = catURL + "/" + citySlug
+		crumbs = append(crumbs, [2]string{cityName, pageURL})
+		navigation = append(navigation, crawlLink(cat.Name, catURL))
+	}
+
+	items, total, err := h.Businesses.ListBusinesses(ctx, postgres.BusinessParams{CategorySlug: cat.Slug, CitySlug: citySlug})
+	if err != nil {
+		h.Log.Error("services meta: list businesses", "error", err)
+	}
+	links := make([]CrawlLink, 0, len(items))
+	entries := make([][2]string, 0, len(items))
+	for _, b := range items {
+		href := absURL(base, "/provider/"+b.Slug)
+		links = append(links, crawlLink(b.Name, href))
+		entries = append(entries, [2]string{b.Name, href})
+	}
+	if err == nil && total == 0 {
+		paragraphs = append(paragraphs, seoServicesEmptyText)
+	}
+
+	var cityLinks []CrawlLink
+	if pairs, err := h.Businesses.ListCategoryCities(ctx, cat.Slug, 200); err == nil {
+		for _, p := range pairs {
+			if p.CitySlug != citySlug {
+				cityLinks = append(cityLinks, crawlLink(p.CityName, catURL+"/"+p.CitySlug))
+			}
+		}
+	}
+
+	body := newCrawlBody(heading, paragraphs...).
+		withSection("", nil, navigation).
+		withSection("Бізнеси", nil, links).
+		withSection("Міста", nil, cityLinks)
+	return (&SpaPageMeta{
+		Title:       pageTitleSuffix(heading),
+		Description: truncateDesc(desc, seoMetaDescriptionMax),
+		Canonical:   pageURL,
+		OgImage:     defaultImage,
+		NoIndex:     citySlug != "" && err == nil && total == 0,
+		JsonLd: appendJsonLd(nil,
+			buildBreadcrumbJSON(base, crumbs),
+			buildLinkItemListJSON(heading, entries),
+		),
+	}).withBody(body)
+}
+
+// businessPageMeta — сторінка бізнесу. Бізнес, якого немає в каталозі, лишається
+// доступним за посиланням, але без індексації та розмітки.
+func (h *Handlers) businessPageMeta(ctx context.Context, base, defaultImage, slug string) *SpaPageMeta {
+	if h.Providers == nil || h.Businesses == nil {
+		return nil
+	}
+	p, err := h.Providers.GetProviderBySlug(ctx, slug)
+	if err != nil || p == nil {
+		return nil
+	}
+	if p.Status != domain.ProviderStatusVerified && p.Status != domain.ProviderStatusModeration {
+		return nil
+	}
+	pageURL := absURL(base, "/provider/"+p.WebsiteSlug)
+	listed, err := h.Businesses.IsListed(ctx, p.ID)
+	if err != nil {
+		return nil
+	}
+	if !listed {
+		return &SpaPageMeta{Title: pageTitleSuffix(p.DisplayName), Canonical: pageURL, OgImage: defaultImage, NoIndex: true}
+	}
+	profile, err := h.Businesses.GetProfile(ctx, p.ID, true)
+	if err != nil {
+		return nil
+	}
+
+	offerings, _ := h.Providers.ListOfferingsByProvider(ctx, p.ID, true)
+	offeringParas := make([]string, 0, len(offerings))
+	about := p.About
+	for _, o := range offerings {
+		line := strings.TrimSpace(o.Title)
+		if o.Description != "" {
+			if line != "" {
+				line += ". "
+			}
+			line += strings.TrimSpace(o.Description)
+		}
+		if line != "" {
+			offeringParas = append(offeringParas, line)
+		}
+		if about == "" {
+			about = o.Description
+		}
+	}
+
+	title := p.DisplayName
+	if profile.CityName != "" {
+		title += " — " + profile.CityName
+	}
+	desc := truncateDesc(about, seoMetaDescriptionMax)
+	if desc == "" {
+		desc = p.DisplayName + " — послуги українською за кордоном"
+	}
+	images := businessImages(base, p, profile)
+	ogImage := defaultImage
+	if len(images) > 0 {
+		ogImage = images[0]
+	}
+
+	crumbs := serviceCrumbs(base, [2]string{seoServicesHomeHeading, absURL(base, "/")})
+	navigation := []CrawlLink{crawlLink(seoServicesHomeHeading, absURL(base, "/"))}
+	if c := profile.Category; c != nil {
+		catURL := absURL(base, "/"+c.Slug)
+		crumbs = append(crumbs, [2]string{c.Name, catURL})
+		navigation = append(navigation, crawlLink(c.Name, catURL))
+		if profile.CitySlug != "" {
+			crumbs = append(crumbs, [2]string{profile.CityName, catURL + "/" + profile.CitySlug})
+			navigation = append(navigation, crawlLink(c.Name+" "+ukInLocative(profile.CityName), catURL+"/"+profile.CitySlug))
+		}
+	}
+	crumbs = append(crumbs, [2]string{p.DisplayName, pageURL})
+
+	body := newCrawlBody(p.DisplayName, splitParagraphs(p.About)...)
+	if p.Profession != "" {
+		body.Paragraphs = append([]string{p.Profession}, body.Paragraphs...)
+	}
+	body = body.withSection("", nil, navigation).withSection("Послуги", offeringParas, nil)
+
+	return (&SpaPageMeta{
+		Title:       pageTitleSuffix(title),
+		Description: desc,
+		Canonical:   pageURL,
+		OgImage:     ogImage,
+		JsonLd: appendJsonLd(nil,
+			buildBreadcrumbJSON(base, crumbs),
+			buildLocalBusinessJSON(pageURL, p, truncateDesc(about, 500), images, h.businessAddress(ctx, p.ID, profile)),
+		),
+	}).withBody(body)
+}
+
+// businessAddress — адреса для розмітки з тих самих відкритих точок, що бачить відвідувач.
+// Вулиця й координати — лише для точки з точною адресою, інакше тільки місто.
+func (h *Handlers) businessAddress(ctx context.Context, providerID int64, profile *domain.BusinessProfile) businessAddress {
+	out := businessAddress{city: profile.CityName}
+	citySlug := profile.CitySlug
+	points, err := h.Providers.ListPublicPointsByProvider(ctx, providerID)
+	if err == nil {
+		for _, pt := range points {
+			if pt.AddressVisibility != domain.AddressExact || strings.TrimSpace(pt.AddressText) == "" {
+				continue
+			}
+			out.street, out.lat, out.lng = strings.TrimSpace(pt.AddressText), pt.Latitude, pt.Longitude
+			if pt.CityID != nil && h.Geo != nil {
+				if city, err := h.Geo.GetCityByID(ctx, *pt.CityID); err == nil && city != nil {
+					out.city, citySlug = city.Name, city.Slug
+				}
+			}
+			break
+		}
+	}
+	if citySlug != "" && h.Geo != nil {
+		if city, err := h.Geo.GetCityBySlug(ctx, citySlug); err == nil && city != nil {
+			out.country = countryISOFromSlug(city.CountrySlug)
+		}
+	}
+	return out
 }

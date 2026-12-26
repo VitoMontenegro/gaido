@@ -8,6 +8,7 @@ import (
 
 	"github.com/vitomonte/experts-tourister/internal/auth/password"
 	"github.com/vitomonte/experts-tourister/internal/domain"
+	"github.com/vitomonte/experts-tourister/internal/media"
 	"github.com/vitomonte/experts-tourister/internal/repo/postgres"
 )
 
@@ -17,6 +18,7 @@ type Seeder struct {
 	Geo       *postgres.GeoRepo
 	Guides    *postgres.GuideRepo
 	Providers *postgres.ProviderRepo
+	Media     *media.Storage // потрібне лише демо-бізнесам
 }
 
 func (s *Seeder) RunReference(ctx context.Context) error {
