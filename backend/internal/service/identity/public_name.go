@@ -41,6 +41,9 @@ func GuideSlug(first, last, display string, id int64) string {
 // publicNameParts повертає публічне імʼя та його частину без ініціала прізвища.
 func publicNameParts(first, last, display string) (public, given string) {
 	first, last = strings.TrimSpace(first), strings.TrimSpace(last)
+	if !isGivenName(first) && isGivenName(last) {
+		first, last = last, first // імʼя і прізвище переплутано в акаунті
+	}
 	words := strings.Fields(display)
 	if len(words) == 0 {
 		words = strings.Fields(first + " " + last)
@@ -56,7 +59,7 @@ func publicNameParts(first, last, display string) (public, given string) {
 		return whole, whole
 	}
 
-	surname, sure := surnameIndex(first, last, words)
+	surname, size, sure := surnameIndex(first, last, words)
 	skip := surname
 	if !sure {
 		skip = -1
@@ -64,9 +67,9 @@ func publicNameParts(first, last, display string) (public, given string) {
 	if surname < 0 || isBrand(words, skip) {
 		return whole, whole
 	}
-	givenWords := make([]string, 0, len(words)-1)
+	givenWords := make([]string, 0, len(words)-size)
 	givenWords = append(givenWords, words[:surname]...)
-	givenWords = append(givenWords, words[surname+1:]...)
+	givenWords = append(givenWords, words[surname+size:]...)
 	at := surname
 	if at == 0 {
 		at = len(givenWords) // «Гайдова Катерина» → «Катерина Г.»
@@ -78,44 +81,60 @@ func publicNameParts(first, last, display string) (public, given string) {
 	return strings.Join(out, " "), strings.Join(givenWords, " ")
 }
 
-// surnameIndex повертає позицію прізвища; sure — імʼя чи прізвище збіглося з відомим.
-func surnameIndex(first, last string, words []string) (index int, sure bool) {
+// surnameIndex повертає позицію прізвища та кількість слів у ньому («van Eck» — два);
+// sure — імʼя чи прізвище збіглося з відомим.
+func surnameIndex(first, last string, words []string) (index, size int, sure bool) {
+	if n := len(strings.Fields(last)); n > 1 {
+		for i := len(words) - n; i >= 0; i-- {
+			if n < len(words) && sameName(strings.Join(words[i:i+n], " "), last) {
+				return i, n, true
+			}
+		}
+	}
 	if last != "" {
 		for i := len(words) - 1; i >= 0; i-- {
 			if sameName(words[i], last) && !(first != "" && sameName(words[i], first)) {
-				return i, true
+				return i, 1, true
 			}
 		}
 	}
 	if len(words) > 3 {
-		return -1, false
+		return -1, 1, false
 	}
 	for _, w := range words {
 		if !looksLikeName(w) {
-			return -1, false
+			return -1, 1, false
 		}
 	}
 	if len(words) == 3 {
 		switch {
 		case isPatronymic(words[2]):
-			return 0, true
+			return 0, 1, true
 		case isPatronymic(words[1]):
-			return 2, true
+			return 2, 1, true
 		}
 	}
 	if first != "" {
 		if sameName(words[0], first) {
-			return len(words) - 1, true
+			return len(words) - 1, 1, true
 		}
 		if sameName(words[len(words)-1], first) {
-			return 0, true
+			return 0, 1, true
+		}
+	}
+	if len(words) == 2 {
+		switch a, b := isGivenName(words[0]), isGivenName(words[1]); {
+		case b && !a:
+			return 0, 1, false
+		case a:
+			return 1, 1, false
 		}
 	}
 	// Імʼя власника відоме, але в назві його немає: це назва проєкту.
 	if (first != "" && last != "") || len(words) != 2 {
-		return -1, false
+		return -1, 1, false
 	}
-	return 1, false
+	return 1, 1, false
 }
 
 func isBrand(words []string, skip int) bool {

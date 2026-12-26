@@ -15,7 +15,7 @@ func init() {
 type nameRow struct {
 	id                         int64
 	first, last, display, slug string
-	kind                       string
+	kind, public               string
 }
 
 // upGuidePublicNames ховає прізвища гідів і приватних організаторів: публічне імʼя
@@ -29,17 +29,27 @@ func upGuidePublicNames(tx *sql.Tx) error {
 		return err
 	}
 
+	return refreshPublicNames(tx, false)
+}
+
+// refreshPublicNames перераховує публічні імена й адреси. З onlyChanged адреса
+// змінюється лише там, де змінилося саме публічне імʼя.
+func refreshPublicNames(tx *sql.Tx, onlyChanged bool) error {
 	guides, err := readNames(tx, `
 		SELECT gp.id,
 			COALESCE(NULLIF(btrim(gp.first_name), ''), u.first_name, ''),
 			COALESCE(NULLIF(btrim(gp.last_name), ''), u.last_name, ''),
-			COALESCE(gp.display_name, ''), COALESCE(gp.website_slug, ''), ''
+			COALESCE(gp.display_name, ''), COALESCE(gp.website_slug, ''), '', gp.public_name
 		FROM guide_profiles gp JOIN users u ON u.id = gp.user_id
 		ORDER BY gp.id`)
 	if err != nil {
 		return err
 	}
 	for _, g := range guides {
+		name := identity.PublicName(g.first, g.last, g.display)
+		if onlyChanged && name == g.public {
+			continue
+		}
 		slug, err := freeGuideSlug(tx, identity.GuideSlug(g.first, g.last, g.display, g.id), g.id)
 		if err != nil {
 			return err
@@ -62,13 +72,13 @@ func upGuidePublicNames(tx *sql.Tx) error {
 			return err
 		}
 		if _, err := tx.Exec(`UPDATE guide_profiles SET public_name = $2, website_slug = $3 WHERE id = $1`,
-			g.id, identity.PublicName(g.first, g.last, g.display), slug); err != nil {
+			g.id, name, slug); err != nil {
 			return err
 		}
 	}
 
 	organizers, err := readNames(tx, `
-		SELECT o.id, COALESCE(u.first_name, ''), COALESCE(u.last_name, ''), o.name, '', o.kind
+		SELECT o.id, COALESCE(u.first_name, ''), COALESCE(u.last_name, ''), o.name, '', o.kind, o.public_name
 		FROM tour_organizers o JOIN users u ON u.id = o.user_id
 		ORDER BY o.id`)
 	if err != nil {
@@ -95,7 +105,7 @@ func readNames(tx *sql.Tx, query string) ([]nameRow, error) {
 	var out []nameRow
 	for rows.Next() {
 		var n nameRow
-		if err := rows.Scan(&n.id, &n.first, &n.last, &n.display, &n.slug, &n.kind); err != nil {
+		if err := rows.Scan(&n.id, &n.first, &n.last, &n.display, &n.slug, &n.kind, &n.public); err != nil {
 			return nil, err
 		}
 		out = append(out, n)

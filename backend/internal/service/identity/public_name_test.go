@@ -19,6 +19,17 @@ func TestPublicName(t *testing.T) {
 		{"Іван", "Турчин", "Іван Турчин", "Іван Т.", "ivan-7"},
 		{"", "", "«Мандри Європою»", "«Мандри Європою»", "mandry-ievropoiu-7"},
 		{"", "", "", "", "guide-7"},
+		// Імʼя і прізвище переплутано в акаунті.
+		{"Лісова", "Наталія", "Лісова Наталія", "Наталія Л.", "nataliia-7"},
+		{"Lisova", "Zhanna", "Lisova Zhanna", "Zhanna L.", "zhanna-7"},
+		{"", "", "Лісова Наталія", "Наталія Л.", "nataliia-7"},
+		{"Роберт", "Роман", "Роберт Роман", "Роберт Р.", "robert-7"},
+		// Прізвище з кількох слів.
+		{"Olena", "van Dam", "Olena van Dam", "Olena V.", "olena-7"},
+		{"Olena", "Koval Martin", "Olena Koval Martin", "Olena K.", "olena-7"},
+		// Акаунт названо інакше, ніж профіль.
+		{"Zeno", "Koval", "Євгеній Шевченко", "Євгеній Ш.", "ievheniy-7"},
+		{"Марія", "Коваль", "Олена Тур", "Олена Тур", "olena-tur-7"},
 	}
 	for _, tt := range tests {
 		if got := PublicName(tt.first, tt.last, tt.display); got != tt.want {
