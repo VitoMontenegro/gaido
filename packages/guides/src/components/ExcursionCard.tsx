@@ -12,6 +12,7 @@ import {
   excursionTypeLabel,
   formatDuration,
   formatPrice,
+  formatReviewCount,
 } from './excursionUi'
 import { cn } from '@gaido/ui-primitives/cn'
 
@@ -52,6 +53,44 @@ function AuthorAvatarBadge({ name, avatarUrl }: { name?: string; avatarUrl?: str
         <span aria-hidden>{initials}</span>
       )}
     </span>
+  )
+}
+
+function LocationRatingRow({
+  location,
+  avg,
+  count,
+  className,
+}: {
+  location: string
+  avg?: number
+  count?: number
+  className?: string
+}) {
+  const hasRating = (count ?? 0) > 0
+  if (!location && !hasRating) return null
+  const value = (avg ?? 0).toFixed(1).replace('.', ',')
+
+  return (
+    <div className={cn('flex items-center justify-between gap-2 text-muted-light', className)}>
+      {location ? (
+        <p className="flex min-w-0 items-center gap-1">
+          <LocationPin className="text-brand-500" />
+          <span className="line-clamp-1">{location}</span>
+        </p>
+      ) : null}
+      {hasRating ? (
+        <span
+          className="ml-auto inline-flex shrink-0 items-center gap-1 font-semibold tabular-nums text-ink"
+          aria-label={`Оцінка ${value}, ${formatReviewCount(count)}`}
+        >
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 text-[#f5b800]" aria-hidden fill="currentColor">
+            <path d="M12 1.6 14.9 8l6.9 1-5 4.8 1.2 6.9L12 17.4 6 20.7l1.2-6.9-5-4.8 6.9-1L12 1.6Z" />
+          </svg>
+          {value}
+        </span>
+      ) : null}
+    </div>
   )
 }
 
@@ -105,19 +144,12 @@ export default function ExcursionCard({ e, compact, priority }: { e: ExcursionIt
             className="aspect-4/3"
             typeLabel={excursionTypeLabel(e.type)}
             metaLine={formatDuration(e.duration_minutes ?? 180)}
-            ratingAvg={e.rating_avg}
-            ratingCount={e.rating_count}
             priority={priority}
           />
           <AuthorAvatarBadge name={e.guide_name} avatarUrl={e.guide_avatar_url} />
         </div>
         <div className="flex flex-1 flex-col p-2.5 md:p-3">
-          {location ? (
-            <p className="flex min-w-0 items-center gap-1 text-xs text-muted-light">
-              <LocationPin className="text-brand-500" />
-              <span className="line-clamp-1">{location}</span>
-            </p>
-          ) : null}
+          <LocationRatingRow location={location} avg={e.rating_avg} count={e.rating_count} className="text-xs" />
           <h3 className="mt-1.5 line-clamp-2 font-semibold normal-case text-ink group-hover:text-teal text-[14px] sm:text-[18px] leading-[110%]">
             {e.title}
           </h3>
@@ -146,19 +178,12 @@ export default function ExcursionCard({ e, compact, priority }: { e: ExcursionIt
           className="aspect-16/10"
           typeLabel={excursionTypeLabel(e.type)}
           metaLine={excursionCoverMetaLine(e.duration_minutes, e.transport_mode)}
-          ratingAvg={e.rating_avg}
-          ratingCount={e.rating_count}
           priority={priority}
         />
         <AuthorAvatarBadge name={e.guide_name} avatarUrl={e.guide_avatar_url} />
       </div>
       <div className="flex flex-1 flex-col px-3 pb-4 pt-3">
-        {location && (
-          <p className="flex min-w-0 items-center gap-1 text-sm text-muted-light">
-            <LocationPin className="text-brand-500" />
-            <span className="line-clamp-1">{location}</span>
-          </p>
-        )}
+        <LocationRatingRow location={location} avg={e.rating_avg} count={e.rating_count} className="text-sm" />
         <h3 className="mt-1 font-display text-base font-medium uppercase leading-snug text-ink group-hover:text-brand-700">
           {e.title}
         </h3>
