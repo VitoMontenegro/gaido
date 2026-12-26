@@ -100,7 +100,14 @@ func guideVisiblePublicly(g *domain.GuideProfile) bool {
 	return g != nil && g.Status == domain.GuideStatusActive && g.HasPublicContact()
 }
 
+// publicGuideDTO — картка гіда для відкритих відповідей, без самих контактів.
 func (h *Handlers) publicGuideDTO(ctx context.Context, g *domain.GuideProfile) domain.PublicGuideDTO {
+	dto := h.guideDTOWithContacts(ctx, g)
+	dto.Contacts = dto.Contacts.Masked()
+	return dto
+}
+
+func (h *Handlers) guideDTOWithContacts(ctx context.Context, g *domain.GuideProfile) domain.PublicGuideDTO {
 	sub, _ := h.Subs.GetActive(ctx, g.ID)
 	hasLicense := h.HasUploadedLicense(ctx, g)
 	// Monetization master switch: when payments enabled, contacts require active subscription.

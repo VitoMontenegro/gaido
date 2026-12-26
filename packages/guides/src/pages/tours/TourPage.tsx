@@ -14,7 +14,7 @@ import TourInquiryDialog from '../../components/tours/TourInquiryDialog'
 import TourOrganizerContact, { type ContactMenu } from '../../components/tours/TourOrganizerContact'
 import { sanitizeHtml } from '../../lib/html'
 import { Seo } from '../../lib/seo'
-import { formatDate, formatDateRange, nightsLabel, tourCountries, tourDays, tourPrice } from '../../lib/tours'
+import { formatDate, formatDateRange, isSameCity, nightsLabel, tourCountries, tourDays, tourPrice } from '../../lib/tours'
 
 function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
@@ -116,6 +116,7 @@ export default function TourPage() {
   if (isError || !tour) return <CatalogNotFound kind="excursion" />
 
   const isPreview = !!tour.preview
+  const sameCity = isSameCity(content)
   const departures = tour.departures ?? []
   const gallery = content.gallery.filter(Boolean)
   const countryNames = tourCountries(tour)
@@ -223,8 +224,14 @@ export default function TourPage() {
             <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
               <Fact label="Тривалість" value={`${tourDays(tour.duration_days)} / ${nightsLabel(tour.duration_days)}`} />
               <Fact label="Група" value={`до ${tour.max_participants} учасників`} />
-              <Fact label="Старт" value={content.start_city || tour.start_city_name || '—'} />
-              <Fact label="Закінчення" value={content.end_city || '—'} />
+              {sameCity ? (
+                <Fact label="Старт і закінчення" value={content.start_city} />
+              ) : (
+                <>
+                  <Fact label="Старт" value={content.start_city || tour.start_city_name || '—'} />
+                  <Fact label="Закінчення" value={content.end_city || '—'} />
+                </>
+              )}
               <Fact label="Заїздів" value={String(departures.length)} />
               <Fact label="Найближчий заїзд" value={departures[0] ? formatDate(departures[0].start_date, { day: 'numeric', month: 'long', year: 'numeric' }) : '—'} />
               {content.difficulty && <Fact label="Складність" value={content.difficulty} />}
@@ -256,7 +263,7 @@ export default function TourPage() {
             )}
           </Section>
 
-          {(content.route_points.length > 0 || content.route || content.start_city || content.end_city) && (
+          {(content.route_points.length > 0 || content.route || (!sameCity && (content.start_city || content.end_city))) && (
             <Section title="Маршрут">
               {content.route_points.length > 0 ? (
                 <p className="font-medium">{content.route_points.join(' → ')}</p>

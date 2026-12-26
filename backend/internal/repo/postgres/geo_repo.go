@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"github.com/vitomonte/experts-tourister/internal/geocode"
 	"context"
 	"errors"
 	"strings"
@@ -435,18 +436,21 @@ func (r *GeoRepo) ListCitiesForNameSync(ctx context.Context) ([]CityNameSyncRow,
 }
 
 func (r *GeoRepo) CreateCountry(ctx context.Context, slug, name string) (int64, error) {
+	name = geocode.PlainG(strings.TrimSpace(name))
 	var id int64
 	err := r.db.Pool.QueryRow(ctx, `INSERT INTO countries (slug, name) VALUES ($1,$2) RETURNING id`, slug, name).Scan(&id)
 	return id, err
 }
 
 func (r *GeoRepo) CreateRegion(ctx context.Context, countryID int64, slug, name string) (int64, error) {
+	name = geocode.PlainG(strings.TrimSpace(name))
 	var id int64
 	err := r.db.Pool.QueryRow(ctx, `INSERT INTO regions (country_id, slug, name) VALUES ($1,$2,$3) RETURNING id`, countryID, slug, name).Scan(&id)
 	return id, err
 }
 
 func (r *GeoRepo) CreateCity(ctx context.Context, countryID, regionID int64, slug, name string, lat, lng float64) (int64, error) {
+	name = geocode.PlainG(strings.TrimSpace(name))
 	var id int64
 	err := r.db.Pool.QueryRow(ctx, `INSERT INTO cities (country_id, region_id, slug, name, latitude, longitude) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, countryID, regionID, slug, name, lat, lng).Scan(&id)
 	return id, err
@@ -464,7 +468,7 @@ func (r *GeoRepo) UpdateCityCoords(ctx context.Context, cityID int64, lat, lng f
 }
 
 func (r *GeoRepo) UpdateCityName(ctx context.Context, cityID int64, name string) error {
-	name = strings.TrimSpace(name)
+	name = geocode.PlainG(strings.TrimSpace(name))
 	if cityID <= 0 || name == "" {
 		return nil
 	}
@@ -473,6 +477,7 @@ func (r *GeoRepo) UpdateCityName(ctx context.Context, cityID int64, name string)
 }
 
 func (r *GeoRepo) EnsureCountry(ctx context.Context, slug, name string) (int64, error) {
+	name = geocode.PlainG(strings.TrimSpace(name))
 	var id int64
 	err := r.db.Pool.QueryRow(ctx, `
 		INSERT INTO countries (slug, name) VALUES ($1, $2)
@@ -483,6 +488,7 @@ func (r *GeoRepo) EnsureCountry(ctx context.Context, slug, name string) (int64, 
 }
 
 func (r *GeoRepo) EnsureRegion(ctx context.Context, countryID int64, slug, name string) (int64, error) {
+	name = geocode.PlainG(strings.TrimSpace(name))
 	var id int64
 	err := r.db.Pool.QueryRow(ctx, `
 		INSERT INTO regions (country_id, slug, name) VALUES ($1, $2, $3)
@@ -493,6 +499,7 @@ func (r *GeoRepo) EnsureRegion(ctx context.Context, countryID int64, slug, name 
 }
 
 func (r *GeoRepo) EnsureCity(ctx context.Context, countryID, regionID int64, slug, name string, lat, lng float64) (int64, error) {
+	name = geocode.PlainG(strings.TrimSpace(name))
 	var id int64
 	err := r.db.Pool.QueryRow(ctx, `
 		INSERT INTO cities (country_id, region_id, slug, name, latitude, longitude)

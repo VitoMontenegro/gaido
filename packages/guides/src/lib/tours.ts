@@ -274,3 +274,9 @@ export function tourRequirements(f: TourFields): TourRequirement[] {
     ),
   ]
 }
+
+/** Тур починається і закінчується в одному місті. */
+export function isSameCity(c?: { start_city?: string; end_city?: string } | null): boolean {
+  const start = c?.start_city?.trim().toLocaleLowerCase('uk') ?? ''
+  return !!start && start === (c?.end_city?.trim().toLocaleLowerCase('uk') ?? '')
+}

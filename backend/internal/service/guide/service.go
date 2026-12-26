@@ -130,13 +130,7 @@ func (s *Service) UpdateProfile(ctx context.Context, userID int64, req domain.Gu
 		return nil, err
 	}
 	if strings.TrimSpace(g.WebsiteSlug) == "" {
-		slug, err := identity.AllocateProfileSlug(g.DisplayName, "guide", func(candidate string) (bool, error) {
-			return s.Guides.SlugTaken(ctx, candidate, g.ID)
-		})
-		if err != nil {
-			return nil, err
-		}
-		g.WebsiteSlug = slug
+		g.WebsiteSlug = identity.GuideSlug(g.FirstName, g.LastName, g.DisplayName, g.ID)
 	}
 	if err := s.Guides.UpdateProfile(ctx, g); err != nil {
 		return nil, err

@@ -2,6 +2,8 @@ import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { carrierApi } from '@gaido/api-client/api/carrier'
 import { resolveMediaUrl } from '@gaido/api-client/api/http'
+import { useRevealContacts } from '@gaido/api-client/hooks/useRevealContacts'
+import RevealContactsButton from '@gaido/ui-primitives/RevealContactsButton'
 import { pageTitle } from '@gaido/site-urls/brand'
 import Breadcrumbs from '../components/Breadcrumbs'
 import RideCard from '../components/RideCard'
@@ -26,6 +28,7 @@ export default function CarrierProfilePage() {
     queryFn: () => carrierApi.get(slug),
     enabled: Boolean(slug),
   })
+  const { contacts, loading, error, reveal } = useRevealContacts('carrier', carrier?.provider_id)
 
   if (isLoading) return <div className="container-site py-12 text-muted">Завантаження…</div>
   if (isError || !carrier) return <div className="container-site py-12 text-muted">Перевізника не знайдено</div>
@@ -36,9 +39,7 @@ export default function CarrierProfilePage() {
   const description = carrier.about
     ? `${title} — ${typeName}. ${carrier.about.slice(0, 120)}`
     : `${title} — ${typeName}${carrier.base_city_name ? `, база ${carrier.base_city_name}` : ''}. Міжнародні перевезення на Vezu.`
-  const hasContacts = Boolean(
-    carrier.phone || carrier.telegram || carrier.whatsapp || carrier.viber || carrier.email,
-  )
+  const hasContacts = Boolean(carrier.contact_channels?.length)
 
   return (
     <>
@@ -115,13 +116,15 @@ export default function CarrierProfilePage() {
 
         <section className="card space-y-3 p-5">
           <h2 className="font-medium text-ink">Контакти</h2>
-          {hasContacts ? (
+          {hasContacts && !contacts ? (
+            <RevealContactsButton loading={loading} error={error} onClick={reveal} className="btn-accent" />
+          ) : contacts ? (
             <div className="space-y-1">
-              <ContactRow label="Телефон" value={carrier.phone} />
-              <ContactRow label="Telegram" value={carrier.telegram} />
-              <ContactRow label="WhatsApp" value={carrier.whatsapp} />
-              <ContactRow label="Viber" value={carrier.viber} />
-              <ContactRow label="Email" value={carrier.email} />
+              <ContactRow label="Телефон" value={contacts.phone} />
+              <ContactRow label="Telegram" value={contacts.telegram} />
+              <ContactRow label="WhatsApp" value={contacts.whatsapp} />
+              <ContactRow label="Viber" value={contacts.viber} />
+              <ContactRow label="Email" value={contacts.email} />
             </div>
           ) : (
             <p className="text-sm text-muted">

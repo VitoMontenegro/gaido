@@ -114,7 +114,7 @@ func (h *Handlers) emailTourInquiryConfirmed(in *tour.Inquiry) {
 	to := strings.TrimSpace(in.TouristEmail)
 	dateRange := in.StartDate.Format("02.01.2006") + "–" + in.EndDate.Format("02.01.2006")
 	letter := mailsvc.TourInquiryConfirmedTouristLetter(
-		in.TouristName, in.OrganizerName, in.TourTitle, dateRange, in.PartySize, in.ID,
+		in.TouristName, in.OrganizerPublicName, in.TourTitle, dateRange, in.PartySize, in.ID,
 	)
 	if to != "" {
 		h.sendMailAsync(to, letter, "tour_inquiry_confirmed")

@@ -38,6 +38,7 @@ export type TransportListing = {
   provider_name?: string
   provider_slug?: string
   contacts_unlocked: boolean
+  contact_channels?: string[]
   subscription_active?: boolean
   logged_in?: boolean
   carrier_type?: string

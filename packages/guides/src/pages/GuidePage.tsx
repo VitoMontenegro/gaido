@@ -5,9 +5,9 @@ import { api, articlesApi, catalogApi, type PublicGuide } from '@gaido/api-clien
 import Breadcrumbs from '../components/Breadcrumbs'
 import ExcursionCard from '../components/ExcursionCard'
 import GuideAvatar from '../components/GuideAvatar'
-import GuideContactPills, { guideContactLinks } from '../components/GuideContactPills'
+import GuideContactReveal from '../components/GuideContactReveal'
 import JournalArticleCard from '../components/JournalArticleCard'
-import type { ExcursionItem } from '../components/excursionUi'
+import { formatReviewCount, type ExcursionItem } from '../components/excursionUi'
 import ReviewsSection from '../components/reviews/ReviewsSection'
 import StarRating from '../components/reviews/StarRating'
 import { trackRecentView, removeRecentView } from '../hooks/useRecentViews'
@@ -306,8 +306,11 @@ function GuideHero({ guide, excursions }: { guide: PublicGuide; excursions: Excu
           </p>
         )}
         <p className="mt-3 flex flex-wrap items-center gap-2 text-lg text-stone-600">
-          <StarRating value={guide.rating_avg} size="md" />
-          <span>{guide.rating_avg.toFixed(1)} · {guide.rating_count} відгуків · {excursionCount} екскурсій</span>
+          {guide.rating_count > 0 && <StarRating value={guide.rating_avg} size="md" />}
+          <span>
+            {guide.rating_count > 0 && `${guide.rating_avg.toFixed(1)} · ${formatReviewCount(guide.rating_count)} · `}
+            {excursionCount} екскурсій
+          </span>
         </p>
         <p className="mt-6 max-w-3xl whitespace-pre-wrap leading-relaxed text-stone-700">
           {displayGuideAbout(guide.about) || 'Опис профілю поки не заповнено.'}
@@ -325,30 +328,28 @@ function ContactBlock({
   onDiscuss?: () => void
 }) {
   // const telegramBotURL = useTelegramBotURL()
-  const links = guideContactLinks(guide.contacts)
-
   return (
     <div className="card border-brand-200 bg-white shadow-md">
       <p className="font-display text-lg font-bold">Зв&apos;язатися з гідом</p>
-      {links.length > 0 ? (
-        <div className="mt-4 space-y-3">
-          <GuideContactPills
-            links={links}
-            onContactClick={(key) => {
-              void trackGuideEvent({ guide_id: guide.id, event_type: 'contact_click', contact_type: key })
-            }}
-          />
-          {guide.contacts.response_hours && (
-            <p className="text-sm text-stone-600">{guide.contacts.response_hours}</p>
-          )}
-        </div>
-      ) : (
-        <p className="mt-3 text-sm text-stone-600">
-          {guide.contacts.visible
-            ? 'Гід поки не додав контакти для звʼязку.'
-            : 'Контакти доступні після активації розміщення гіда.'}
-        </p>
-      )}
+      <div className="mt-4 space-y-3">
+        <GuideContactReveal
+          guideId={guide.id}
+          contacts={guide.contacts}
+          onContactClick={(key) => {
+            void trackGuideEvent({ guide_id: guide.id, event_type: 'contact_click', contact_type: key })
+          }}
+          empty={
+            <p className="text-sm text-stone-600">
+              {guide.contacts.visible
+                ? 'Гід поки не додав контакти для звʼязку.'
+                : 'Контакти доступні після активації розміщення гіда.'}
+            </p>
+          }
+        />
+        {guide.contacts.response_hours && (
+          <p className="text-sm text-stone-600">{guide.contacts.response_hours}</p>
+        )}
+      </div>
       {onDiscuss && (
         <button type="button" className="btn-primary mt-4 w-full" onClick={onDiscuss}>
           Обговорити

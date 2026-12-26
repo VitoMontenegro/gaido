@@ -61,8 +61,8 @@ export default function CarrierCard({ carrier, compact }: { carrier: CarrierProf
           {carrier.about || (carrier.base_city_name ? `База: ${carrier.base_city_name}` : 'Міжнародні перевезення')}
         </p>
         <p className="mt-2 text-sm text-muted-light">
-          {carrier.rating_count ? `★ ${carrier.rating_avg?.toFixed(1)} · ${carrier.rating_count} відгуків` : 'Без відгуків'}
-          {carrier.verified_ukrainian ? ' · 🇺🇦 верифікований' : ''}
+          {carrier.rating_count ? `★ ${carrier.rating_avg?.toFixed(1)} · ${carrier.rating_count} відгуків` : ''}
+          {carrier.verified_ukrainian ? `${carrier.rating_count ? ' · ' : ''}🇺🇦 верифікований` : ''}
         </p>
       </div>
     </Link>

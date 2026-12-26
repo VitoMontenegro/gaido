@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { PublicGuide } from '@gaido/api-client/api/client'
 import GuideAvatar from './GuideAvatar'
+import { formatReviewCount } from './excursionUi'
 import { displayGuideAbout } from '../lib/guideAbout'
 import { guideCardLinked } from '../lib/rankGuides'
 import { plural } from '../lib/tours'
@@ -62,10 +63,11 @@ export default function GuideCard({
             </span>
           )}
           <div className="mt-auto flex items-center justify-between gap-2 pt-1.5 text-xs text-muted-light">
-            <p>
-              <span className="text-[#ffe72f]" aria-hidden="true">★</span> {guide.rating_avg.toFixed(1)}
-              {guide.rating_count > 0 && ` · ${guide.rating_count}`}
-            </p>
+            {guide.rating_count > 0 && (
+              <p>
+                <span className="text-[#ffe72f]" aria-hidden="true">★</span> {guide.rating_avg.toFixed(1)} · {guide.rating_count}
+              </p>
+            )}
             {excursionsCountLabel(guide.excursion_count) && (
               <span className="shrink-0 font-medium text-teal-dark">{excursionsCountLabel(guide.excursion_count)}</span>
             )}
@@ -105,9 +107,11 @@ export default function GuideCard({
         {guide.type_badge && <span className="badge-teal mt-2">{guide.type_badge}</span>}
         <p className="mt-2 line-clamp-2 text-sm text-muted">{displayGuideAbout(guide.about) || 'Місцевий експерт з авторськими маршрутами'}</p>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-light">
-          <p>
-            <span className="text-[#ffe72f]" aria-hidden="true">★</span> {guide.rating_avg.toFixed(1)} · {guide.rating_count} відгуків
-          </p>
+          {guide.rating_count > 0 && (
+            <p>
+              <span className="text-[#ffe72f]" aria-hidden="true">★</span> {guide.rating_avg.toFixed(1)} · {formatReviewCount(guide.rating_count)}
+            </p>
+          )}
           {excursionsCountLabel(guide.excursion_count) && (
             <span className="font-medium text-teal-dark">{excursionsCountLabel(guide.excursion_count)}</span>
           )}

@@ -191,8 +191,8 @@ func (h *Handlers) tourDetailMeta(t *tour.Tour, deps []tour.Departure, base, def
 	if t.Content.EndCity != "" {
 		facts = append(facts, "Закінчення: "+t.Content.EndCity+".")
 	}
-	if t.OrganizerName != "" {
-		facts = append(facts, "Організатор: "+t.OrganizerName+".")
+	if t.OrganizerPublicName != "" {
+		facts = append(facts, "Організатор: "+t.OrganizerPublicName+".")
 	}
 	body := newCrawlBody(t.Title, append([]string{summary}, facts...)...)
 	if desc := htmlParagraphs(t.Content.DescriptionHTML); len(desc) > 0 {
@@ -283,8 +283,8 @@ func (h *Handlers) tourJsonLd(t *tour.Tour, deps []tour.Departure, base, url, im
 	if len(offers) > 0 {
 		trip["offers"] = offers
 	}
-	if t.OrganizerName != "" {
-		trip["provider"] = map[string]any{"@type": "Organization", "name": t.OrganizerName}
+	if t.OrganizerPublicName != "" {
+		trip["provider"] = map[string]any{"@type": "Organization", "name": t.OrganizerPublicName}
 	}
 	if len(t.Content.Program) > 0 {
 		items := make([]map[string]any, 0, len(t.Content.Program))

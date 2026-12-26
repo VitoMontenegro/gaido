@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TransportListing } from '@gaido/api-client/api/types/transport'
 import { transportBookingApi } from '@gaido/api-client/api/transportBooking'
 import { useMe } from '@gaido/api-client/hooks/useAuth'
+import { useRevealContacts } from '@gaido/api-client/hooks/useRevealContacts'
+import RevealContactsButton from '@gaido/ui-primitives/RevealContactsButton'
 import { rideDraft } from '@gaido/ui-primitives/authDraft'
 
 type Props = {
@@ -69,7 +71,8 @@ export default function RideBookingCard({ ride }: Props) {
     },
   })
 
-  const hasContact = Boolean(ride.phone)
+  const hasContact = Boolean(ride.contact_channels?.includes('phone'))
+  const { contacts, loading, error, reveal } = useRevealContacts('ride', ride.id)
 
   return (
     <aside className="sticky top-24 space-y-5 rounded-3xl bg-surface p-5 shadow-[0_12px_40px_rgba(0,0,0,0.08)] lg:top-28">
@@ -142,7 +145,11 @@ export default function RideBookingCard({ ride }: Props) {
       {hasContact && (
         <div className="border-t border-divider pt-4 text-sm">
           <p className="mb-1 font-medium text-ink">Контакт перевізника</p>
-          <p>📞 {ride.phone}</p>
+          {contacts ? (
+            <p>📞 {contacts.phone}</p>
+          ) : (
+            <RevealContactsButton loading={loading} error={error} onClick={reveal} className="link-accent" />
+          )}
         </div>
       )}
     </aside>

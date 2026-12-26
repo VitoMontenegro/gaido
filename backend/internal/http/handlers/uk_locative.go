@@ -110,7 +110,7 @@ func locativeWord(word string) string {
 		return trimSuffixRunes(word, 1) + "ї"
 	case strings.HasSuffix(lower, "ща"):
 		return trimSuffixRunes(word, 1) + "і"
-	case strings.HasSuffix(lower, "га"):
+	case hasSuffix(lower, "га", "ґа"):
 		return trimSuffixRunes(word, 2) + "зі"
 	case strings.HasSuffix(lower, "ка"):
 		return trimSuffixRunes(word, 2) + "ці"
@@ -120,7 +120,7 @@ func locativeWord(word string) string {
 		return trimSuffixRunes(word, 1) + "і"
 	case strings.HasSuffix(lower, "ь"):
 		return trimSuffixRunes(word, 1) + "і"
-	case strings.HasSuffix(lower, "г"):
+	case hasSuffix(lower, "г", "ґ"):
 		return trimSuffixRunes(word, 1) + "зі"
 	case strings.HasSuffix(lower, "к"):
 		return trimSuffixRunes(word, 1) + "ці"

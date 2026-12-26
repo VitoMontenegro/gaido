@@ -26,6 +26,7 @@ export type CarrierProfile = {
   rating_count?: number
   subscription_active?: boolean
   contacts_unlocked?: boolean
+  contact_channels?: string[]
   verified_ukrainian?: boolean
   preview?: boolean
   phone?: string

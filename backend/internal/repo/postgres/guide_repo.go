@@ -12,24 +12,63 @@ import (
 	"github.com/vitomonte/experts-tourister/internal/domain"
 	"github.com/vitomonte/experts-tourister/internal/locale"
 	"github.com/vitomonte/experts-tourister/internal/sanitize"
+	"github.com/vitomonte/experts-tourister/internal/service/identity"
 )
 
 type GuideRepo struct{ db *DB }
 
 func NewGuideRepo(db *DB) *GuideRepo { return &GuideRepo{db: db} }
 
-func (r *GuideRepo) CreateProfile(ctx context.Context, userID int64, guideType, displayName, slug string) (int64, error) {
-	var id int64
+// PublicGuideNameExpr — імʼя гіда для відвідувачів (без прізвища).
+func PublicGuideNameExpr(alias string) string {
+	return fmt.Sprintf(`COALESCE(NULLIF(%[1]s.public_name, ''), %[1]s.display_name)`, alias)
+}
+
+// ownerName бере імʼя та прізвище з профілю, а якщо їх немає — з акаунта.
+func (r *GuideRepo) ownerName(ctx context.Context, userID int64, first, last string) (string, string, error) {
+	first, last = strings.TrimSpace(first), strings.TrimSpace(last)
+	if first != "" && last != "" {
+		return first, last, nil
+	}
+	var userFirst, userLast string
 	err := r.db.Pool.QueryRow(ctx, `
-		INSERT INTO guide_profiles (user_id, guide_type, display_name, website_slug, status)
-		VALUES ($1,$2,$3,$4,$5) RETURNING id
-	`, userID, guideType, displayName, slug, domain.GuideStatusDraft).Scan(&id)
-	return id, err
+		SELECT COALESCE(first_name, ''), COALESCE(last_name, '') FROM users WHERE id=$1
+	`, userID).Scan(&userFirst, &userLast)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", "", err
+	}
+	if first == "" {
+		first = strings.TrimSpace(userFirst)
+	}
+	if last == "" {
+		last = strings.TrimSpace(userLast)
+	}
+	return first, last, nil
+}
+
+// CreateProfile створює профіль. Порожній slug означає адресу «імʼя-id».
+func (r *GuideRepo) CreateProfile(ctx context.Context, userID int64, guideType, displayName, slug string) (int64, string, error) {
+	first, last, err := r.ownerName(ctx, userID, "", "")
+	if err != nil {
+		return 0, "", err
+	}
+	var id int64
+	if err := r.db.Pool.QueryRow(ctx, `SELECT nextval(pg_get_serial_sequence('guide_profiles', 'id'))`).Scan(&id); err != nil {
+		return 0, "", err
+	}
+	if slug == "" {
+		slug = identity.GuideSlug(first, last, displayName, id)
+	}
+	_, err = r.db.Pool.Exec(ctx, `
+		INSERT INTO guide_profiles (id, user_id, guide_type, display_name, public_name, website_slug, status)
+		VALUES ($1,$2,$3,$4,$5,$6,$7)
+	`, id, userID, guideType, displayName, identity.PublicName(first, last, displayName), slug, domain.GuideStatusDraft)
+	return id, slug, err
 }
 
 const guideProfileSelect = `id, user_id, guide_type, first_name, last_name, display_name, about, website_slug,
 	rating_avg, rating_count, preferred_contact_method, phone, email, telegram, whatsapp, viber, response_hours,
-	status, country_id, last_shown_at, created_at, avatar_url`
+	status, country_id, last_shown_at, created_at, avatar_url, COALESCE(NULLIF(public_name, ''), display_name)`
 
 const catalogEligibleGuideSQL = ` AND COALESCE(TRIM(avatar_url), '') <> ''
 AND EXISTS (SELECT 1 FROM excursions e WHERE e.guide_id = guide_profiles.id AND e.status = 'PUBLISHED')`
@@ -91,8 +130,8 @@ func PublicGuideSlugExpr(alias string) string {
 func PublicGuideIdentityCols(alias string) string {
 	ok := GuideHasPublicContactSQL(alias)
 	return fmt.Sprintf(
-		`CASE WHEN %[1]s THEN %[2]s.display_name ELSE '' END, CASE WHEN %[1]s THEN %[2]s.website_slug ELSE '' END, CASE WHEN %[1]s THEN COALESCE(%[2]s.avatar_url, '') ELSE '' END`,
-		ok, alias,
+		`CASE WHEN %[1]s THEN %[3]s ELSE '' END, CASE WHEN %[1]s THEN %[2]s.website_slug ELSE '' END, CASE WHEN %[1]s THEN COALESCE(%[2]s.avatar_url, '') ELSE '' END`,
+		ok, alias, PublicGuideNameExpr(alias),
 	)
 }
 
@@ -127,7 +166,7 @@ func scanGuide(row pgx.Row) (*domain.GuideProfile, error) {
 	var g domain.GuideProfile
 	err := row.Scan(&g.ID, &g.UserID, &g.GuideType, &g.FirstName, &g.LastName, &g.DisplayName, &g.About,
 		&g.WebsiteSlug, &g.RatingAvg, &g.RatingCount, &g.PreferredContactMethod, &g.Phone, &g.Email,
-		&g.Telegram, &g.Whatsapp, &g.Viber, &g.ResponseHours, &g.Status, &g.CountryID, &g.LastShownAt, &g.CreatedAt, &g.AvatarURL)
+		&g.Telegram, &g.Whatsapp, &g.Viber, &g.ResponseHours, &g.Status, &g.CountryID, &g.LastShownAt, &g.CreatedAt, &g.AvatarURL, &g.PublicName)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -141,7 +180,7 @@ func scanGuideRow(rows pgx.Rows) (domain.GuideProfile, error) {
 	var g domain.GuideProfile
 	err := rows.Scan(&g.ID, &g.UserID, &g.GuideType, &g.FirstName, &g.LastName, &g.DisplayName, &g.About,
 		&g.WebsiteSlug, &g.RatingAvg, &g.RatingCount, &g.PreferredContactMethod, &g.Phone, &g.Email,
-		&g.Telegram, &g.Whatsapp, &g.Viber, &g.ResponseHours, &g.Status, &g.CountryID, &g.LastShownAt, &g.CreatedAt, &g.AvatarURL)
+		&g.Telegram, &g.Whatsapp, &g.Viber, &g.ResponseHours, &g.Status, &g.CountryID, &g.LastShownAt, &g.CreatedAt, &g.AvatarURL, &g.PublicName)
 	if err == nil {
 		g.About = sanitize.Text(g.About)
 	}
@@ -154,13 +193,18 @@ func (r *GuideRepo) SetWebsiteSlug(ctx context.Context, id int64, slug string) e
 }
 
 func (r *GuideRepo) UpdateProfile(ctx context.Context, g *domain.GuideProfile) error {
-	_, err := r.db.Pool.Exec(ctx, `
+	first, last, err := r.ownerName(ctx, g.UserID, g.FirstName, g.LastName)
+	if err != nil {
+		return err
+	}
+	g.PublicName = identity.PublicName(first, last, g.DisplayName)
+	_, err = r.db.Pool.Exec(ctx, `
 		UPDATE guide_profiles SET guide_type=$2, first_name=$3, last_name=$4, display_name=$5, about=$6,
 			preferred_contact_method=$7, phone=$8, email=$9, telegram=$10, whatsapp=$11, viber=$12, response_hours=$13, status=$14,
-			country_id=$15, avatar_url=$16, website_slug=$17, updated_at=NOW()
+			country_id=$15, avatar_url=$16, website_slug=$17, public_name=$18, updated_at=NOW()
 		WHERE id=$1
 	`, g.ID, g.GuideType, g.FirstName, g.LastName, g.DisplayName, g.About, g.PreferredContactMethod,
-		g.Phone, g.Email, g.Telegram, g.Whatsapp, g.Viber, g.ResponseHours, g.Status, g.CountryID, g.AvatarURL, g.WebsiteSlug)
+		g.Phone, g.Email, g.Telegram, g.Whatsapp, g.Viber, g.ResponseHours, g.Status, g.CountryID, g.AvatarURL, g.WebsiteSlug, g.PublicName)
 	return err
 }
 

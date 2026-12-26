@@ -1,6 +1,7 @@
 package seed
 
 import (
+	"github.com/vitomonte/experts-tourister/internal/service/identity"
 	"context"
 	"fmt"
 	"time"
@@ -307,6 +308,19 @@ func (s *Seeder) ensureCategories(ctx context.Context) error {
 	return nil
 }
 
+// guideBySlug шукає демо-гіда за поточною або попередньою адресою.
+func (s *Seeder) guideBySlug(ctx context.Context, slug string) (*domain.GuideProfile, error) {
+	g, err := s.Guides.GetBySlug(ctx, slug)
+	if err != nil || g != nil {
+		return g, err
+	}
+	id, _, _, err := postgres.NewProfileSlugAliasRepo(s.DB).Lookup(ctx, "guide", slug)
+	if err != nil || id == 0 {
+		return nil, err
+	}
+	return s.Guides.GetByID(ctx, id)
+}
+
 func (s *Seeder) ensureDemoGuide(ctx context.Context, d demoGuide, planID int64) error {
 	u, err := s.Users.GetByLogin(ctx, d.login)
 	if err != nil || u == nil {
@@ -318,8 +332,15 @@ func (s *Seeder) ensureDemoGuide(ctx context.Context, d demoGuide, planID int64)
 		return err
 	}
 	if g == nil {
-		id, e := s.Guides.CreateProfile(ctx, u.ID, d.guideType, d.displayName, d.slug)
+		id, slug, e := s.Guides.CreateProfile(ctx, u.ID, d.guideType, d.displayName, "")
 		if e != nil {
+			return e
+		}
+		aliases := postgres.NewProfileSlugAliasRepo(s.DB)
+		if e := aliases.Reserve(ctx, "guide", d.slug, id, false); e != nil {
+			return e
+		}
+		if e := aliases.Reserve(ctx, "guide", slug, id, true); e != nil {
 			return e
 		}
 		g, err = s.Guides.GetByID(ctx, id)
@@ -334,11 +355,11 @@ func (s *Seeder) ensureDemoGuide(ctx context.Context, d demoGuide, planID int64)
 	}
 	_, err = s.DB.Pool.Exec(ctx, `
 		UPDATE guide_profiles SET
-			guide_type=$2, display_name=$3, about=$4, website_slug=$5,
+			guide_type=$2, display_name=$3, about=$4, public_name=$5,
 			phone=$6, telegram=$7, email=$8, preferred_contact_method='telegram',
 			status=$9, rating_avg=COALESCE(rating_avg,0), updated_at=NOW()
 		WHERE id=$1
-	`, g.ID, d.guideType, d.displayName, d.about, d.slug, d.phone, d.telegram, d.email, status)
+	`, g.ID, d.guideType, d.displayName, d.about, identity.PublicName(u.FirstName, u.LastName, d.displayName), d.phone, d.telegram, d.email, status)
 	if err != nil {
 		return err
 	}
@@ -457,7 +478,7 @@ func (s *Seeder) ensureReviews(ctx context.Context) error {
 		if err != nil || tourist == nil {
 			continue
 		}
-		g, err := s.Guides.GetBySlug(ctx, rv.guideSlug)
+		g, err := s.guideBySlug(ctx, rv.guideSlug)
 		if err != nil || g == nil {
 			continue
 		}

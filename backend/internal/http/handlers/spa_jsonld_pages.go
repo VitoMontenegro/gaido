@@ -8,6 +8,7 @@ import (
 
 	"github.com/vitomonte/experts-tourister/internal/domain"
 	"github.com/vitomonte/experts-tourister/internal/repo/postgres"
+	guidesvc "github.com/vitomonte/experts-tourister/internal/service/guide"
 )
 
 func portalHomeFAQ() []faqItem {
@@ -257,13 +258,13 @@ func (h *Handlers) guidePageJsonLd(ctx context.Context, g *domain.GuideProfile, 
 
 	var blocks []any
 	blocks = append(blocks, buildPersonJSON(g, base))
-	if list := buildExcursionItemListJSON(excursions, base, fmt.Sprintf("Екскурсії %s", g.DisplayName)); list != nil {
+	if list := buildExcursionItemListJSON(excursions, base, fmt.Sprintf("Екскурсії %s", guidesvc.PublicName(g))); list != nil {
 		blocks = append(blocks, list)
 	}
 	blocks = append(blocks, buildBreadcrumbJSON(base, [][2]string{
 		{"Головна", base + "/"},
 		{"Екскурсії", base + "/guides"},
-		{g.DisplayName, url},
+		{guidesvc.PublicName(g), url},
 	}))
 	return appendJsonLd(nil, blocks...)
 }

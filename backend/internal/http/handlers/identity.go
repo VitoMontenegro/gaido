@@ -68,12 +68,6 @@ func (h *Handlers) uniqueProviderSlug(ctx context.Context, raw, name string, exc
 	})
 }
 
-func (h *Handlers) uniqueGuideSlug(ctx context.Context, raw, name string, exceptID int64) (string, error) {
-	return h.allocateProfileSlug(ctx, "guide", name, "guide", exceptID, func(s string) (bool, error) {
-		return h.Guides.SlugTaken(ctx, s, exceptID)
-	})
-}
-
 func (h *Handlers) uniqueCarrierSlug(ctx context.Context, raw, name string, exceptProviderID int64) (string, error) {
 	return h.allocateProfileSlug(ctx, "carrier", name, "carrier", exceptProviderID, func(s string) (bool, error) {
 		return h.Carriers.SlugTaken(ctx, s, exceptProviderID)
@@ -98,11 +92,7 @@ func (h *Handlers) allocateProfileSlug(ctx context.Context, space, name, fallbac
 
 func (h *Handlers) createGuideProfileTx(ctx context.Context, userID int64, first, last, login string) error {
 	name := domain.UserDisplayName(first, last, login)
-	slug, err := h.uniqueGuideSlug(ctx, "", name, 0)
-	if err != nil {
-		return err
-	}
-	guideID, err := h.Guides.CreateProfile(ctx, userID, domain.GuideTypeGuide, name, slug)
+	guideID, slug, err := h.Guides.CreateProfile(ctx, userID, domain.GuideTypeGuide, name, "")
 	if err != nil {
 		return err
 	}

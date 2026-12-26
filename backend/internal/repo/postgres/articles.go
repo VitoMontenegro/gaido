@@ -15,7 +15,7 @@ type ArticleRepo struct{ db *DB }
 func NewArticleRepo(db *DB) *ArticleRepo { return &ArticleRepo{db: db} }
 
 var articleAuthorSelect = `
-	NULLIF(TRIM(COALESCE(NULLIF(gp.display_name, ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login)), ''),
+	NULLIF(TRIM(COALESCE(NULLIF(COALESCE(NULLIF(gp.public_name, ''), gp.display_name), ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login)), ''),
 	` + authorAvatarSQL + `,
 	` + PublicGuideSlugExpr("gp") + `
 `

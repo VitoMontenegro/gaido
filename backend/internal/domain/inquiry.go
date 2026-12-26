@@ -53,6 +53,7 @@ type Inquiry struct {
 
 	TouristName              string     `json:"tourist_name"`
 	GuideName                string     `json:"guide_name"`
+	GuidePublicName          string     `json:"-"`
 	GuideSlug                string     `json:"guide_slug,omitempty"`
 	ExcursionTitle           string     `json:"excursion_title,omitempty"`
 	ExcursionSlug            string     `json:"excursion_slug,omitempty"`

@@ -20,10 +20,10 @@ var reviewListSelect = `
 		COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login) AS author_name,
 		COALESCE(e.title, '') AS excursion_title,
 		COALESCE(e.slug, '') AS excursion_slug,
-		CASE WHEN gp.status = 'ACTIVE' AND ` + GuideHasPublicContactSQL("gp") + ` THEN COALESCE(gp.display_name, '') ELSE '' END,
+		CASE WHEN gp.status = 'ACTIVE' AND ` + GuideHasPublicContactSQL("gp") + ` THEN COALESCE(` + PublicGuideNameExpr("gp") + `, '') ELSE '' END,
 		COALESCE(` + PublicGuideSlugExpr("gp") + `, ''),
 		CASE WHEN gp.status = 'ACTIVE' AND ` + GuideHasPublicContactSQL("gp") + ` THEN COALESCE(gp.avatar_url, '') ELSE '' END,
-		COALESCE(r.tour_id, 0), COALESCE(t.title, ''), COALESCE(t.slug, ''), COALESCE(o.name, ''), COALESCE(o.logo_url, '')
+		COALESCE(r.tour_id, 0), COALESCE(t.title, ''), COALESCE(t.slug, ''), COALESCE(NULLIF(o.public_name, ''), o.name, ''), COALESCE(o.logo_url, '')
 	FROM guide_reviews r
 	JOIN users u ON u.id = r.author_id
 	LEFT JOIN excursions e ON e.id = r.excursion_id
@@ -399,7 +399,11 @@ func (r *ReviewRepo) ListCommentsByReviewIDs(ctx context.Context, reviewIDs []in
 	}
 	rows, err := r.db.Pool.Query(ctx, `
 		SELECT c.id, c.review_id, c.author_id, c.text,
-			COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login) AS author_name,
+			CASE
+				WHEN gp.user_id = c.author_id THEN `+PublicGuideNameExpr("gp")+`
+				WHEN o.user_id = c.author_id THEN COALESCE(NULLIF(o.public_name, ''), o.name)
+				ELSE COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login)
+			END AS author_name,
 			COALESCE(gp.user_id = c.author_id OR o.user_id = c.author_id, FALSE) AS is_guide
 		FROM review_comments c
 		JOIN users u ON u.id = c.author_id

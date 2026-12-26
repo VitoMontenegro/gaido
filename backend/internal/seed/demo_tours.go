@@ -503,12 +503,12 @@ func (s *Seeder) insertDemoOrganizer(ctx context.Context, login string, guideID 
 	var id int64
 	email := o.Email
 	err := s.DB.Pool.QueryRow(ctx, `
-		INSERT INTO tour_organizers (user_id, kind, name, about, phone, email, telegram, viber, website, guide_id)
-		SELECT u.id, $2, $3, $4, $5, $6, $7, $8, $9, $10 FROM users u WHERE u.login = $1
+		INSERT INTO tour_organizers (user_id, kind, name, about, phone, email, telegram, viber, website, guide_id, public_name)
+		SELECT u.id, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11 FROM users u WHERE u.login = $1
 		ON CONFLICT (user_id) DO UPDATE SET about = EXCLUDED.about
 		RETURNING id`,
 		login, o.Kind, o.Name, o.About+"\n\nДемо-організатор для локального тестування ("+demoTourMarker+").",
-		o.Phone, email, o.Telegram, o.Viber, o.Website, guideID).Scan(&id)
+		o.Phone, email, o.Telegram, o.Viber, o.Website, guideID, tour.PublicOrganizerName(o.Kind, "", "", o.Name)).Scan(&id)
 	return id, err
 }
 

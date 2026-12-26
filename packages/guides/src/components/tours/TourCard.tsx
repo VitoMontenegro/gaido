@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { resolveMediaUrl } from '@gaido/api-client/api/http'
+import FitImage from '@gaido/ui-primitives/FitImage'
 import type { TourCard as TourCardData } from '@gaido/api-client/api/tours'
 import { countriesCountLabel, formatDateRange, tourCountries, tourCountriesLine, tourDays, tourPrice } from '../../lib/tours'
 
@@ -23,7 +24,7 @@ export default function TourCard({ t, priority }: { t: TourCardData; priority?: 
     >
       <div className="relative aspect-[16/10] overflow-hidden bg-stone-100">
         {cover ? (
-          <img
+          <FitImage
             src={cover}
             alt=""
             width={640}
@@ -31,7 +32,7 @@ export default function TourCard({ t, priority }: { t: TourCardData; priority?: 
             loading={priority ? 'eager' : 'lazy'}
             fetchPriority={priority ? 'high' : undefined}
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 290px"
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+            className="transition duration-300 group-hover:scale-[1.03]"
           />
         ) : (
           <div className="h-full w-full bg-sand-100" />

@@ -642,7 +642,7 @@ func (s *Seeder) ensureFeaturedDemo(ctx context.Context) error {
 
 	guideSlugs := []string{"ivan-gid", "anna-spb", "taras-berlin", "yulia-prague"}
 	for _, slug := range guideSlugs {
-		g, err := s.Guides.GetBySlug(ctx, slug)
+		g, err := s.guideBySlug(ctx, slug)
 		if err != nil || g == nil {
 			continue
 		}
@@ -657,7 +657,7 @@ func (s *Seeder) ensureFeaturedDemo(ctx context.Context) error {
 		{"nadia-krakow", "krakow-main-square"},
 	}
 	for _, pair := range excSlugs {
-		g, err := s.Guides.GetBySlug(ctx, pair.guideSlug)
+		g, err := s.guideBySlug(ctx, pair.guideSlug)
 		if err != nil || g == nil {
 			continue
 		}

@@ -188,6 +188,7 @@ export function ArticlesEditor({ apiBase }: Props) {
         <ImageUrlField
           label="Обкладинка"
           value={draft.cover_image_url ?? ''}
+          cropAspect={16 / 9}
           onChange={(cover_image_url) => setDraft((d) => ({ ...d, cover_image_url }))}
         />
 

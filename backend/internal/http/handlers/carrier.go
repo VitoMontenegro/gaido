@@ -67,7 +67,9 @@ func (h *Handlers) ListCarriers(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]map[string]any, 0, len(items))
 	for _, item := range items {
-		out = append(out, carrierProfileDTO(r, item, h))
+		dto := carrierProfileDTO(r, item, h)
+		maskContacts(dto)
+		out = append(out, dto)
 	}
 	response.JSON(w, r, 200, map[string]any{"items": out, "total": total})
 }
@@ -99,7 +101,9 @@ func (h *Handlers) GetCarrierPublic(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	prof.Rides = visible
-	response.JSON(w, r, 200, carrierProfileDTO(r, *prof, h))
+	dto := carrierProfileDTO(r, *prof, h)
+	maskContacts(dto)
+	response.JSON(w, r, 200, dto)
 }
 
 func (h *Handlers) GetCarrierAccount(w http.ResponseWriter, r *http.Request) {

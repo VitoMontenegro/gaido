@@ -86,6 +86,8 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 		api.With(middleware.AuthRateLimit(20, time.Minute, cfg.TrustProxy)).Post("/cookie-consent", h.AcceptCookieConsent)
 		api.Post("/telegram/webhook", h.TelegramWebhook)
 
+		api.With(optionalAuth).Post("/contacts/reveal", h.RevealContacts)
+
 		api.Get("/guides/top", h.ListTopGuides)
 		api.Get("/guides/{slug}/excursions", h.ListGuideExcursions)
 		api.Get("/guides/{slug}/articles", h.ListGuideArticlesPublic)

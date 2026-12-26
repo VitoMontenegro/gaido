@@ -2,6 +2,8 @@ import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { discoverApi } from '@gaido/api-client/api/discover'
 import { FORMAT_LABELS, LANG_LABELS, RESPONSE_LABELS } from '@gaido/api-client/api/types/discover'
+import { useRevealContacts } from '@gaido/api-client/hooks/useRevealContacts'
+import RevealContactsButton from '@gaido/ui-primitives/RevealContactsButton'
 import { Seo } from '../lib/seo'
 import { pageTitle } from '@gaido/site-urls/brand'
 
@@ -12,6 +14,7 @@ export default function ProviderPage() {
     queryFn: () => discoverApi.provider(slug),
     enabled: Boolean(slug),
   })
+  const { contacts, loading, error, reveal } = useRevealContacts('provider', data?.id)
 
   if (isLoading) return <div className="container-site py-12 text-muted">Завантаження…</div>
   if (isError || !data) return <div className="container-site py-12">Профіль не знайдено.</div>
@@ -40,7 +43,7 @@ export default function ProviderPage() {
             )}
             {data.profession && <p className="mt-1 text-brand-700">{data.profession}</p>}
             <div className="mt-2 flex flex-wrap gap-3 text-sm text-muted">
-              <span>⭐ {data.rating_avg.toFixed(1)} · {data.rating_count} відгуків</span>
+              {data.rating_count > 0 && <span>⭐ {data.rating_avg.toFixed(1)} · {data.rating_count} відгуків</span>}
               {data.response_hours && (
                 <span>⏱ {RESPONSE_LABELS[data.response_hours] ?? data.response_hours}</span>
               )}
@@ -89,19 +92,23 @@ export default function ProviderPage() {
 
         <section className="card p-6">
           <h2 className="section-title-sm mb-3">Контакти</h2>
-          {data.contacts_unlocked ? (
+          {data.contacts_unlocked && !data.contact_channels?.length ? (
+            <p className="text-sm text-muted">Контактів поки немає.</p>
+          ) : data.contacts_unlocked && !contacts ? (
+            <RevealContactsButton loading={loading} error={error} onClick={reveal} className="btn-accent" />
+          ) : contacts ? (
             <ul className="space-y-1 text-sm">
-              {data.phone && <li>📞 {data.phone}</li>}
-              {data.email && <li>✉️ {data.email}</li>}
-              {data.telegram && <li>Telegram: {data.telegram}</li>}
-              {data.whatsapp && <li>WhatsApp: {data.whatsapp}</li>}
-              {data.viber && <li>Viber: {data.viber}</li>}
-              {data.instagram && <li>Instagram: {data.instagram}</li>}
-              {data.facebook && <li>Facebook: {data.facebook}</li>}
-              {data.website && (
+              {contacts.phone && <li>📞 {contacts.phone}</li>}
+              {contacts.email && <li>✉️ {contacts.email}</li>}
+              {contacts.telegram && <li>Telegram: {contacts.telegram}</li>}
+              {contacts.whatsapp && <li>WhatsApp: {contacts.whatsapp}</li>}
+              {contacts.viber && <li>Viber: {contacts.viber}</li>}
+              {contacts.instagram && <li>Instagram: {contacts.instagram}</li>}
+              {contacts.facebook && <li>Facebook: {contacts.facebook}</li>}
+              {contacts.website && (
                 <li>
-                  <a href={data.website} className="link-accent" target="_blank" rel="noreferrer">
-                    {data.website}
+                  <a href={contacts.website} className="link-accent" target="_blank" rel="noreferrer">
+                    {contacts.website}
                   </a>
                 </li>
               )}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toursApi, type AdminTour, type TourCategory, type TourFields } from '@gaido/api-client/api/tours'
 import { formatApiError } from '@gaido/api-client/api/http'
+import { ImageUrlField } from './ImageUrlField'
 import { guidesUrl } from '@gaido/site-urls/site'
 
 type Sub = 'review' | 'all' | 'categories' | 'organizers' | 'migration'
@@ -118,7 +119,7 @@ function FieldsSummary({ f, title }: { f: TourFields; title: string }) {
         <Row k="Ціна" v={`${f.price} ${f.currency}`} />
         <Row k="Учасників" v={String(f.max_participants)} />
         <Row k="Напрямок" v={f.destination || '—'} />
-        <Row k="Маршрут" v={`${f.content?.start_city || '—'} → ${f.content?.end_city || '—'}`} />
+        <Row k="Маршрут" v={f.content?.start_city && f.content.start_city === f.content.end_city ? `${f.content.start_city} (старт і закінчення)` : `${f.content?.start_city || '—'} → ${f.content?.end_city || '—'}`} />
         <Row k="Умови бронювання" v={f.content?.booking_terms ? 'є' : 'немає'} />
         <Row k="Фото (мін. 3)" v={String(f.content?.gallery?.length ?? 0)} />
         <Row k="Програма" v={`${f.content?.program?.length ?? 0} дн.`} />
@@ -278,10 +279,15 @@ function CategoriesEditor() {
               <span className="mb-1 block">Вступний текст сторінки добірки</span>
               <textarea className="input min-h-24" value={edit.intro ?? ''} onChange={(e) => setEdit({ ...edit, intro: e.target.value })} />
             </label>
-            <label className="text-sm sm:col-span-2">
-              <span className="mb-1 block">Картинка плитки (URL)</span>
-              <input className="input" value={edit.image_url ?? ''} onChange={(e) => setEdit({ ...edit, image_url: e.target.value })} placeholder="/images/tours/slug.jpg" />
-            </label>
+            <div className="sm:col-span-2">
+              <ImageUrlField
+                label="Картинка плитки"
+                value={edit.image_url ?? ''}
+                cropAspect={16 / 10}
+                hint="Завантажте фото з компʼютера або вставте посилання. Обрізка 16:10, як на плитці. Після завантаження натисніть «Зберегти»."
+                onChange={(image_url) => setEdit((cur) => (cur ? { ...cur, image_url } : cur))}
+              />
+            </div>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={edit.is_active ?? true} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} />
               Активна

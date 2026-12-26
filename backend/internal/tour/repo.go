@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/vitomonte/experts-tourister/internal/service/identity"
 )
 
 // Помилки репозиторію (handlers перетворюють їх на відповіді API).
@@ -45,14 +46,14 @@ func NewRepo(pool *pgxpool.Pool) *Repo { return &Repo{pool: pool} }
 
 // ============================== Організатори ==============================
 
-const organizerCols = `o.id, o.user_id, o.kind, o.name, o.about, o.logo_url, o.phone, o.email, o.telegram,
+const organizerCols = `o.id, o.user_id, o.kind, o.name, COALESCE(NULLIF(o.public_name, ''), o.name), o.about, o.logo_url, o.phone, o.email, o.telegram,
 	o.viber, o.whatsapp, o.website, o.guide_id, COALESCE(gp.website_slug, ''), o.status, o.created_at, o.updated_at`
 
 const organizerFrom = ` FROM tour_organizers o LEFT JOIN guide_profiles gp ON gp.id = o.guide_id`
 
 func scanOrganizer(row pgx.Row) (*Organizer, error) {
 	var o Organizer
-	err := row.Scan(&o.ID, &o.UserID, &o.Kind, &o.Name, &o.About, &o.LogoURL, &o.Phone, &o.Email, &o.Telegram,
+	err := row.Scan(&o.ID, &o.UserID, &o.Kind, &o.Name, &o.PublicName, &o.About, &o.LogoURL, &o.Phone, &o.Email, &o.Telegram,
 		&o.Viber, &o.Whatsapp, &o.Website, &o.GuideID, &o.GuideSlug, &o.Status, &o.CreatedAt, &o.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -71,19 +72,34 @@ func (r *Repo) GetOrganizerByID(ctx context.Context, id int64) (*Organizer, erro
 	return scanOrganizer(r.pool.QueryRow(ctx, `SELECT `+organizerCols+organizerFrom+` WHERE o.id = $1`, id))
 }
 
+// PublicOrganizerName скорочує прізвище приватної особи; назви компаній не змінює.
+func PublicOrganizerName(kind, first, last, name string) string {
+	if kind != OrganizerIndividual {
+		return strings.TrimSpace(name)
+	}
+	return identity.PublicName(first, last, name)
+}
+
 // UpsertOrganizer створює або оновлює профіль організатора поточного користувача.
 func (r *Repo) UpsertOrganizer(ctx context.Context, o *Organizer) error {
+	var first, last string
+	if err := r.pool.QueryRow(ctx, `
+		SELECT COALESCE(first_name, ''), COALESCE(last_name, '') FROM users WHERE id = $1`, o.UserID,
+	).Scan(&first, &last); err != nil {
+		return err
+	}
+	o.PublicName = PublicOrganizerName(o.Kind, first, last, o.Name)
 	return r.pool.QueryRow(ctx, `
-		INSERT INTO tour_organizers (user_id, kind, name, about, logo_url, phone, email, telegram, viber, whatsapp, website, guide_id)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+		INSERT INTO tour_organizers (user_id, kind, name, about, logo_url, phone, email, telegram, viber, whatsapp, website, guide_id, public_name)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 		ON CONFLICT (user_id) DO UPDATE SET
-			kind = EXCLUDED.kind, name = EXCLUDED.name, about = EXCLUDED.about, logo_url = EXCLUDED.logo_url,
+			kind = EXCLUDED.kind, name = EXCLUDED.name, public_name = EXCLUDED.public_name, about = EXCLUDED.about, logo_url = EXCLUDED.logo_url,
 			phone = EXCLUDED.phone, email = EXCLUDED.email, telegram = EXCLUDED.telegram, viber = EXCLUDED.viber,
 			whatsapp = EXCLUDED.whatsapp, website = EXCLUDED.website,
 			guide_id = COALESCE(EXCLUDED.guide_id, tour_organizers.guide_id),
 			updated_at = NOW()
 		RETURNING id, status, created_at, updated_at`,
-		o.UserID, o.Kind, o.Name, o.About, o.LogoURL, o.Phone, o.Email, o.Telegram, o.Viber, o.Whatsapp, o.Website, o.GuideID,
+		o.UserID, o.Kind, o.Name, o.About, o.LogoURL, o.Phone, o.Email, o.Telegram, o.Viber, o.Whatsapp, o.Website, o.GuideID, o.PublicName,
 	).Scan(&o.ID, &o.Status, &o.CreatedAt, &o.UpdatedAt)
 }
 
@@ -105,7 +121,7 @@ func (r *Repo) ListOrganizers(ctx context.Context, limit, offset int) ([]Organiz
 	var out []Organizer
 	for rows.Next() {
 		var o Organizer
-		if err := rows.Scan(&o.ID, &o.UserID, &o.Kind, &o.Name, &o.About, &o.LogoURL, &o.Phone, &o.Email, &o.Telegram,
+		if err := rows.Scan(&o.ID, &o.UserID, &o.Kind, &o.Name, &o.PublicName, &o.About, &o.LogoURL, &o.Phone, &o.Email, &o.Telegram,
 			&o.Viber, &o.Whatsapp, &o.Website, &o.GuideID, &o.GuideSlug, &o.Status, &o.CreatedAt, &o.UpdatedAt, &o.TourCount); err != nil {
 			return nil, 0, err
 		}
@@ -330,7 +346,7 @@ func (r *Repo) CategoriesByIDs(ctx context.Context, ids []int64) ([]Category, er
 const tourCols = `t.id, t.organizer_id, t.slug, t.status, t.title, t.country_id, t.start_city_id, t.destination,
 	t.duration_days, t.price::float8, t.currency, t.max_participants, t.cover_image_url, t.content, t.draft_payload,
 	t.changes_status, t.review_note, t.submitted_at, t.published_at, t.reviewed_at, t.created_at, t.updated_at,
-	COALESCE(co.name, ''), COALESCE(co.slug, ''), COALESCE(sc.name, ''), o.name, o.user_id, o.status, COALESCE(o.logo_url, '')`
+	COALESCE(co.name, ''), COALESCE(co.slug, ''), COALESCE(sc.name, ''), o.name, COALESCE(NULLIF(o.public_name, ''), o.name), o.user_id, o.status, COALESCE(o.logo_url, '')`
 
 const tourFrom = ` FROM tours t
 	JOIN tour_organizers o ON o.id = t.organizer_id
@@ -343,7 +359,7 @@ func scanTour(row pgx.Row, extra ...any) (*Tour, error) {
 	dest := []any{&t.ID, &t.OrganizerID, &t.Slug, &t.Status, &t.Title, &t.CountryID, &t.StartCityID, &t.Destination,
 		&t.DurationDays, &t.Price, &t.Currency, &t.MaxParticipants, &t.CoverImageURL, &content, &payload,
 		&t.ChangesStatus, &t.ReviewNote, &t.SubmittedAt, &t.PublishedAt, &t.ReviewedAt, &t.CreatedAt, &t.UpdatedAt,
-		&t.CountryName, &t.CountrySlug, &t.StartCityName, &t.OrganizerName, &t.OrganizerUserID, &t.OrganizerStatus, &t.OrganizerLogoURL}
+		&t.CountryName, &t.CountrySlug, &t.StartCityName, &t.OrganizerName, &t.OrganizerPublicName, &t.OrganizerUserID, &t.OrganizerStatus, &t.OrganizerLogoURL}
 	dest = append(dest, extra...)
 	err := row.Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -1358,7 +1374,7 @@ func (r *Repo) SeatLog(ctx context.Context, departureID int64) ([]SeatLogEntry, 
 
 const inquirySelect = `SELECT i.id, i.tour_id, i.departure_id, i.organizer_id, i.tourist_user_id, i.status, i.party_size,
 		i.seats_reserved, i.phone, i.telegram, i.notes, i.cancel_reason, i.cancelled_by, i.first_reply_at, i.closed_at, i.created_at, i.updated_at,
-		t.title, t.slug, t.status, t.price, t.currency, d.start_date, d.end_date, d.seats_available, o.name, o.user_id,
+		t.title, t.slug, t.status, t.price, t.currency, d.start_date, d.end_date, d.seats_available, o.name, COALESCE(NULLIF(o.public_name, ''), o.name), o.user_id,
 		TRIM(BOTH FROM COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), u.email,
 		(SELECT COUNT(*) FROM tour_inquiry_messages m WHERE m.inquiry_id = i.id AND m.kind = 'text'
 			AND m.id > COALESCE(rd.last_read_message_id, 0) AND COALESCE(m.author_user_id, 0) <> $1),
@@ -1378,7 +1394,7 @@ func scanInquiry(row pgx.Row) (*Inquiry, error) {
 	var start, end time.Time
 	err := row.Scan(&in.ID, &in.TourID, &in.DepartureID, &in.OrganizerID, &in.TouristUserID, &in.Status, &in.PartySize,
 		&in.SeatsReserved, &in.Phone, &in.Telegram, &in.Notes, &in.CancelReason, &in.CancelledBy, &in.FirstReplyAt, &in.ClosedAt, &in.CreatedAt, &in.UpdatedAt,
-		&in.TourTitle, &in.TourSlug, &in.TourStatus, &in.TourPrice, &in.TourCurrency, &start, &end, &in.SeatsAvailable, &in.OrganizerName, &in.OrganizerUserID,
+		&in.TourTitle, &in.TourSlug, &in.TourStatus, &in.TourPrice, &in.TourCurrency, &start, &end, &in.SeatsAvailable, &in.OrganizerName, &in.OrganizerPublicName, &in.OrganizerUserID,
 		&in.TouristName, &in.TouristEmail, &in.Unread, &in.LastMessageAt, &in.LastPreview)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -1393,20 +1409,30 @@ func scanInquiry(row pgx.Row) (*Inquiry, error) {
 	return &in, nil
 }
 
+// forViewer показує мандрівнику публічну назву організатора замість повної.
+func forViewer(userID int64) func(*Inquiry, error) (*Inquiry, error) {
+	return func(in *Inquiry, err error) (*Inquiry, error) {
+		if in != nil && userID == in.TouristUserID {
+			in.OrganizerName = in.OrganizerPublicName
+		}
+		return in, err
+	}
+}
+
 func (r *Repo) GetInquiry(ctx context.Context, id, viewerUserID int64) (*Inquiry, error) {
-	return scanInquiry(r.pool.QueryRow(ctx, inquirySelect+` WHERE i.id = $2`, viewerUserID, id))
+	return forViewer(viewerUserID)(scanInquiry(r.pool.QueryRow(ctx, inquirySelect+` WHERE i.id = $2`, viewerUserID, id)))
 }
 
 // FindOpenInquiry — відкрита заявка туриста на цей заїзд (щоб не дублювати).
 func (r *Repo) FindOpenInquiry(ctx context.Context, touristUserID, departureID int64) (*Inquiry, error) {
-	return scanInquiry(r.pool.QueryRow(ctx, inquirySelect+` WHERE i.tourist_user_id = $2 AND i.departure_id = $3
-		AND i.status IN ('new', 'discussing', 'pending', 'booked') ORDER BY i.id DESC LIMIT 1`, touristUserID, touristUserID, departureID))
+	return forViewer(touristUserID)(scanInquiry(r.pool.QueryRow(ctx, inquirySelect+` WHERE i.tourist_user_id = $2 AND i.departure_id = $3
+		AND i.status IN ('new', 'discussing', 'pending', 'booked') ORDER BY i.id DESC LIMIT 1`, touristUserID, touristUserID, departureID)))
 }
 
 // FindOpenInquiryByTour — будь-яка відкрита заявка туриста на цей тур.
 func (r *Repo) FindOpenInquiryByTour(ctx context.Context, touristUserID, tourID int64) (*Inquiry, error) {
-	return scanInquiry(r.pool.QueryRow(ctx, inquirySelect+` WHERE i.tourist_user_id = $2 AND i.tour_id = $3
-		AND i.status IN ('new', 'discussing', 'pending', 'booked') ORDER BY i.id DESC LIMIT 1`, touristUserID, touristUserID, tourID))
+	return forViewer(touristUserID)(scanInquiry(r.pool.QueryRow(ctx, inquirySelect+` WHERE i.tourist_user_id = $2 AND i.tour_id = $3
+		AND i.status IN ('new', 'discussing', 'pending', 'booked') ORDER BY i.id DESC LIMIT 1`, touristUserID, touristUserID, tourID)))
 }
 
 func inquiryStatusClause(filter string) string {
@@ -1432,7 +1458,7 @@ func (r *Repo) ListInquiries(ctx context.Context, touristUserID, organizerID, de
 	defer rows.Close()
 	out := []Inquiry{}
 	for rows.Next() {
-		in, err := scanInquiry(rows)
+		in, err := forViewer(viewerUserID)(scanInquiry(rows))
 		if err != nil {
 			return nil, err
 		}
@@ -1569,7 +1595,7 @@ func (r *Repo) ListMessages(ctx context.Context, inquiryID, after int64) ([]Mess
 	rows, err := r.pool.Query(ctx, `
 		SELECT m.id, m.inquiry_id, m.author_user_id, m.author_role,
 			CASE
-				WHEN m.author_role = 'organizer' THEN COALESCE(NULLIF(TRIM(o.name), ''), 'Організатор')
+				WHEN m.author_role = 'organizer' THEN COALESCE(NULLIF(TRIM(COALESCE(NULLIF(o.public_name, ''), o.name)), ''), 'Організатор')
 				WHEN m.author_role = 'admin' THEN 'Підтримка Gaido'
 				WHEN m.author_role = 'tourist' THEN TRIM(BOTH FROM COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, ''))
 				ELSE ''

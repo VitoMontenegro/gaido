@@ -25,6 +25,7 @@ export type DiscoverOffering = {
   distance_km?: number | null
   has_verified_docs: boolean
   contacts_unlocked: boolean
+  contact_channels?: string[]
   provider: {
     id: number
     display_name: string
@@ -68,6 +69,7 @@ export type PublicProvider = {
   languages: string[]
   has_verified_docs: boolean
   contacts_unlocked: boolean
+  contact_channels?: string[]
   preview?: boolean
   phone?: string
   email?: string

@@ -49,7 +49,7 @@ func inquirySelect() string {
 			i.scheduled_at, i.scheduled_end_at, i.cancel_reason, i.cancelled_by,
 			i.help_requested, i.first_guide_reply_at, i.closed_at, i.created_at, i.updated_at,
 			TRIM(BOTH FROM COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')) AS tourist_name,
-			gp.display_name, gp.website_slug,
+			gp.display_name, ` + PublicGuideNameExpr("gp") + `, gp.website_slug,
 			COALESCE(e.title,''), COALESCE(e.slug,''), COALESCE(e.duration_minutes, 0),
 			COALESCE((
 				SELECT COUNT(*) FROM inquiry_messages m
@@ -74,7 +74,16 @@ func (r *InquiryRepo) Get(ctx context.Context, id, viewerUserID int64) (*domain.
 		) lm ON TRUE
 		WHERE i.id = $1
 	`, id, viewerUserID)
-	return scanInquiry(row)
+	in, err := scanInquiry(row)
+	hideGuideSurname(in, viewerUserID)
+	return in, err
+}
+
+// hideGuideSurname показує мандрівнику публічне імʼя гіда замість повного.
+func hideGuideSurname(in *domain.Inquiry, viewerUserID int64) {
+	if in != nil && viewerUserID == in.TouristUserID {
+		in.GuideName = in.GuidePublicName
+	}
 }
 
 func (r *InquiryRepo) List(ctx context.Context, touristID, guideID int64, filter string, viewerUserID int64, limit, offset int) ([]domain.Inquiry, error) {
@@ -134,6 +143,7 @@ func (r *InquiryRepo) List(ctx context.Context, touristID, guideID int64, filter
 		if err != nil {
 			return nil, err
 		}
+		hideGuideSurname(item, viewerUserID)
 		out = append(out, *item)
 	}
 	return out, rows.Err()
@@ -337,7 +347,7 @@ func (r *InquiryRepo) ListDueUnreadEmails(ctx context.Context, limit int) ([]dom
 		SELECT m.id, m.inquiry_id, m.kind, m.body, m.author_role,
 			CASE
 				WHEN m.author_role = 'admin' THEN 'Підтримка Gaido'
-				WHEN m.author_role = 'guide' THEN COALESCE(NULLIF(TRIM(gp.display_name), ''), 'Гід')
+				WHEN m.author_role = 'guide' THEN COALESCE(NULLIF(TRIM(`+PublicGuideNameExpr("gp")+`), ''), 'Гід')
 				ELSE TRIM(BOTH FROM COALESCE(tu.first_name,'') || ' ' || COALESCE(tu.last_name,''))
 			END AS author_name,
 			i.tourist_user_id, gp.user_id,
@@ -546,7 +556,7 @@ func scanInquiry(row inquiryRow) (*domain.Inquiry, error) {
 		&in.PreferredDate, &in.DateFrom, &in.DateTo, &in.PartySize, &in.Language, &in.Notes,
 		&in.ScheduledAt, &in.ScheduledEndAt, &in.CancelReason, &in.CancelledBy,
 		&in.HelpRequested, &in.FirstGuideReplyAt, &in.ClosedAt, &in.CreatedAt, &in.UpdatedAt,
-		&touristName, &in.GuideName, &in.GuideSlug, &in.ExcursionTitle, &in.ExcursionSlug, &in.ExcursionDurationMinutes,
+		&touristName, &in.GuideName, &in.GuidePublicName, &in.GuideSlug, &in.ExcursionTitle, &in.ExcursionSlug, &in.ExcursionDurationMinutes,
 		&in.Unread, &in.LastMessageAt, &in.LastPreview,
 	)
 	if err != nil {

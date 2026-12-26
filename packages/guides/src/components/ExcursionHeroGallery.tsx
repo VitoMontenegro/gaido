@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { resolveMediaUrl } from '@gaido/api-client/api/client'
 import { cn } from '@gaido/ui-primitives/cn'
+import FitImage from '@gaido/ui-primitives/FitImage'
 import { openImageGallery } from '../lib/fancybox'
 import { EXCURSION_DEFAULT_COVER } from './ExcursionCover'
 
@@ -18,12 +19,15 @@ function GalleryImage({
   className,
   fallbackSrc,
   priority,
+  fit,
 }: {
   src: string
   alt: string
   className?: string
   fallbackSrc?: string
   priority?: boolean
+  /** Вертикальне фото показати цілком на розмитому фоні. */
+  fit?: boolean
 }) {
   const [current, setCurrent] = useState(src)
 
@@ -31,8 +35,9 @@ function GalleryImage({
     setCurrent(src)
   }, [src])
 
+  const Img = fit ? FitImage : 'img'
   return (
-    <img
+    <Img
       src={current}
       alt={alt}
       width={1200}
@@ -87,6 +92,7 @@ function HeroTile({
           fallbackSrc={fallback}
           alt={alt}
           priority={index === 0}
+          fit={overlayCount == null}
           className={cn(
             'h-full w-full object-cover',
             overlayCount != null && 'absolute inset-0',
@@ -135,7 +141,7 @@ function MobileHero({
     return (
       <button
         type="button"
-        className={cn('relative block w-full overflow-hidden md:hidden', TILE_ROUND)}
+        className={cn('relative block aspect-384/266 w-full overflow-hidden md:hidden', TILE_ROUND)}
         onClick={() => onOpen(0)}
       >
         <GalleryImage
@@ -143,7 +149,7 @@ function MobileHero({
           fallbackSrc={fallback}
           alt={title}
           priority
-          className="aspect-384/266 w-full object-cover"
+          fit
         />
       </button>
     )
@@ -156,7 +162,7 @@ function MobileHero({
     <div className="space-y-2 md:hidden">
       <button
         type="button"
-        className={cn('relative block w-full overflow-hidden', TILE_ROUND)}
+        className={cn('relative block aspect-384/266 w-full overflow-hidden', TILE_ROUND)}
         onClick={() => onOpen(active)}
       >
         <GalleryImage
@@ -164,7 +170,7 @@ function MobileHero({
           fallbackSrc={fallback}
           alt={title}
           priority
-          className="aspect-384/266 w-full object-cover"
+          fit
         />
       </button>
       <div className={cn('grid items-center gap-2', thumbCols)}>
@@ -382,7 +388,7 @@ export default function ExcursionHeroGallery({ images, mobileCover, title }: Pro
       {urls.length === 1 ? (
         <button
           type="button"
-          className={cn('relative block w-full overflow-hidden', TILE_ROUND)}
+          className={cn('relative block aspect-606/404 w-full overflow-hidden', TILE_ROUND)}
           onClick={() => openLightbox(0)}
         >
           <GalleryImage
@@ -390,7 +396,7 @@ export default function ExcursionHeroGallery({ images, mobileCover, title }: Pro
             fallbackSrc={fallback}
             alt={title}
             priority
-            className="aspect-606/404 w-full object-cover md:aspect-606/404"
+            fit
           />
         </button>
       ) : (

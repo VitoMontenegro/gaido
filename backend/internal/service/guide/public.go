@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/vitomonte/experts-tourister/internal/domain"
+	"github.com/vitomonte/experts-tourister/internal/service/identity"
 )
 
 type DocumentChecker interface {
@@ -20,7 +21,7 @@ func BuildPublicGuideDTO(g *domain.GuideProfile, sub *domain.GuideSubscription, 
 	dto := domain.PublicGuideDTO{
 		ID:          g.ID,
 		Slug:        g.WebsiteSlug,
-		DisplayName: g.DisplayName,
+		DisplayName: PublicName(g),
 		GuideType:   g.GuideType,
 		About:       domain.PublicGuideAbout(g.About),
 		AvatarURL:   g.AvatarURL,
@@ -47,6 +48,17 @@ func BuildPublicGuideDTO(g *domain.GuideProfile, sub *domain.GuideSubscription, 
 		}
 	}
 	return dto
+}
+
+// PublicName — імʼя гіда для відвідувачів, прізвище скорочене до літери.
+func PublicName(g *domain.GuideProfile) string {
+	if g == nil {
+		return ""
+	}
+	if name := strings.TrimSpace(g.PublicName); name != "" {
+		return name
+	}
+	return identity.PublicName(g.FirstName, g.LastName, g.DisplayName)
 }
 
 func CatalogStatus(_ string, hasLicense bool) string {

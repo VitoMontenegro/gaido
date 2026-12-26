@@ -163,6 +163,8 @@ type Organizer struct {
 	UserID    int64     `json:"user_id"`
 	Kind      string    `json:"kind"`
 	Name      string    `json:"name"`
+	// PublicName — назва для відвідувачів: у приватних осіб прізвище скорочене.
+	PublicName string   `json:"-"`
 	About     string    `json:"about"`
 	LogoURL   string    `json:"logo_url"`
 	Phone     string    `json:"phone"`
@@ -236,6 +238,7 @@ type Tour struct {
 	DraftDepartures    int        `json:"draft_departures"`
 	HasUnpublished     bool       `json:"has_unpublished_changes"`
 	OrganizerName      string     `json:"organizer_name,omitempty"`
+	OrganizerPublicName string    `json:"-"`
 	OrganizerLogoURL   string     `json:"organizer_logo_url,omitempty"`
 	OrganizerUserID    int64      `json:"-"`
 	OrganizerStatus    string     `json:"-"`
@@ -331,6 +334,7 @@ type Inquiry struct {
 	EndDate         Date       `json:"end_date"`
 	SeatsAvailable  int        `json:"seats_available"`
 	OrganizerName   string     `json:"organizer_name"`
+	OrganizerPublicName string `json:"-"`
 	OrganizerUserID int64      `json:"organizer_user_id"`
 	TouristName     string     `json:"tourist_name"`
 	TouristEmail    string     `json:"tourist_email,omitempty"`

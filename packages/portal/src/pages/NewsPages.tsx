@@ -1,3 +1,4 @@
+import FitImage from '@gaido/ui-primitives/FitImage'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { articlesApi, resolveMediaUrl, type ArticleListItem } from '@gaido/api-client/api/client'
@@ -21,7 +22,7 @@ function NewsCard({ article }: { article: ArticleListItem }) {
       <Link to={`/news/${article.slug}`} className="journal-card__link">
         <div className="journal-card__media">
           {cover ? (
-            <img src={cover} alt="" className="journal-card__img" loading="lazy" />
+            <FitImage src={cover} alt="" className="journal-card__img" loading="lazy" />
           ) : (
             <div className="journal-card__placeholder" />
           )}
@@ -109,7 +110,9 @@ export function NewsArticlePage() {
       <Breadcrumbs items={[{ label: 'Новини', to: '/news' }, { label: article.title }]} />
       {cover && (
         <div className="border-b border-divider bg-sand-100">
-          <img src={cover} alt="" className="aspect-[21/9] w-full max-h-[420px] object-cover" loading="lazy" />
+          <div className="relative aspect-[21/9] max-h-[420px] w-full overflow-hidden">
+            <FitImage src={cover} alt="" loading="lazy" />
+          </div>
         </div>
       )}
       <div className="container-site py-8 md:py-10">

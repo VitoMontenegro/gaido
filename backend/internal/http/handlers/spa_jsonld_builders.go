@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/vitomonte/experts-tourister/internal/domain"
+	guidesvc "github.com/vitomonte/experts-tourister/internal/service/guide"
 )
 
 type faqItem struct {
@@ -264,7 +265,7 @@ func buildGuideItemListJSON(guides []domain.GuideProfile, base, listName string)
 		elements[i] = map[string]any{
 			"@type":    "ListItem",
 			"position": i + 1,
-			"name":     g.DisplayName,
+			"name":     guidesvc.PublicName(&g),
 			"url":      base + "/guide/" + g.WebsiteSlug,
 		}
 	}
@@ -359,7 +360,7 @@ func buildPersonJSON(g *domain.GuideProfile, base string) map[string]any {
 	person := map[string]any{
 		"@context":    "https://schema.org",
 		"@type":       "Person",
-		"name":        g.DisplayName,
+		"name":        guidesvc.PublicName(g),
 		"jobTitle":    "Гід",
 		"url":         url,
 		"description": truncateDesc(domain.PublicGuideAbout(g.About), 500),

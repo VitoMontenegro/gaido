@@ -213,3 +213,25 @@ func TestClearIPRateLimit(t *testing.T) {
 func itoa(n int) string {
 	return strconv.Itoa(n)
 }
+
+func TestTargetLimiter_countsDistinctTargets(t *testing.T) {
+	l := newTargetLimiter(2, time.Hour)
+	now := time.Now()
+	for _, target := range []string{"guide:1", "guide:1", "guide:2", "guide:1"} {
+		if ok, _ := l.allow("ip", target, now); !ok {
+			t.Fatalf("%s must be allowed", target)
+		}
+	}
+	if ok, retry := l.allow("ip", "guide:3", now); ok || retry <= 0 {
+		t.Fatalf("third target: ok=%v retry=%d", ok, retry)
+	}
+	if ok, _ := l.allow("ip", "guide:2", now); !ok {
+		t.Fatal("already opened contact must stay available")
+	}
+	if ok, _ := l.allow("other", "guide:3", now); !ok {
+		t.Fatal("limit must be per IP")
+	}
+	if ok, _ := l.allow("ip", "guide:3", now.Add(61*time.Minute)); !ok {
+		t.Fatal("limit must reset after the window")
+	}
+}

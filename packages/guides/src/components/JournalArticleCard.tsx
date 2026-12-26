@@ -1,3 +1,4 @@
+import FitImage from '@gaido/ui-primitives/FitImage'
 import { Link } from 'react-router-dom'
 import { resolveMediaUrl, type ArticleListItem } from '@gaido/api-client/api/client'
 import GuideAvatar from './GuideAvatar'
@@ -33,7 +34,7 @@ export default function JournalArticleCard({
       <Link to={href} className="journal-card__link">
         <div className="journal-card__media">
           {cover ? (
-            <img
+            <FitImage
               src={cover}
               alt={article.title}
               className="journal-card__img"

@@ -78,6 +78,7 @@ func (h *Handlers) ListTransportRides(w http.ResponseWriter, r *http.Request) {
 			dto["carrier_type"] = meta.CarrierType
 			dto["verified_ukrainian"] = meta.UkrainianStatus == domain.VerificationVerified
 		}
+		maskContacts(dto)
 		out = append(out, dto)
 	}
 	response.JSON(w, r, 200, map[string]any{"items": out, "total": total})
@@ -102,6 +103,7 @@ func (h *Handlers) GetTransportRide(w http.ResponseWriter, r *http.Request) {
 	unlocked := h.transportContactsUnlockedForClient(r, item.ProviderID)
 	hasSub, _ := h.Providers.HasActiveSubscription(r.Context(), item.ProviderID)
 	dto := transportListingDTO(*item, unlocked)
+	maskContacts(dto)
 	dto["subscription_active"] = hasSub
 	dto["logged_in"] = loggedIn
 	dto["description"] = item.Description

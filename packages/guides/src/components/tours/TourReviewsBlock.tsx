@@ -1,13 +1,17 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { resolveMediaUrl } from '@gaido/api-client/api/http'
 import { reviewsApi } from '@gaido/api-client/api/reviews'
 import type { Review } from '@gaido/api-client/api/types/reviews'
 import { openImageGallery } from '../../lib/fancybox'
+import { formatReviewCount } from '../excursionUi'
 import AllReviewPhotos from '../reviews/AllReviewPhotos'
 import StarRating from '../reviews/StarRating'
 import { formatReviewDate } from '../reviews/types'
+
+const PAGE = 9
+const CARD_PHOTOS = 4
 
 function TourReviewQuote({ review }: { review: Review }) {
   const [expanded, setExpanded] = useState(false)
@@ -30,11 +34,6 @@ function TourReviewQuote({ review }: { review: Review }) {
             </time>
           )}
         </div>
-        {photos.length > 0 && (
-          <button type="button" onClick={() => openImageGallery(photos)} className="shrink-0 rounded-full bg-teal px-2 py-1 text-xs font-semibold text-white">
-            {photos.length} фото
-          </button>
-        )}
       </div>
       <div className="mt-3">
         <StarRating value={review.rating} size="sm" ariaLabel={`Оцінка ${review.rating} з 5`} />
@@ -46,6 +45,27 @@ function TourReviewQuote({ review }: { review: Review }) {
         <button type="button" onClick={() => setExpanded((v) => !v)} className="mt-2 min-h-11 self-start text-sm font-medium text-teal hover:underline">
           {expanded ? 'Згорнути' : 'Читати повністю'}
         </button>
+      )}
+      {photos.length > 0 && (
+        <div className="mt-3 mb-4 grid grid-cols-4 gap-2">
+          {photos.slice(0, CARD_PHOTOS).map((src, i) => {
+            const hidden = i === CARD_PHOTOS - 1 ? photos.length - CARD_PHOTOS : 0
+            return (
+              <button
+                key={`${src}-${i}`}
+                type="button"
+                aria-label={hidden > 0 ? `Відкрити всі фото: ${photos.length}` : `Відкрити фото ${i + 1} до відгуку`}
+                onClick={() => openImageGallery(photos, i)}
+                className="relative aspect-square overflow-hidden rounded-xl bg-stone-100"
+              >
+                <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
+                {hidden > 0 && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-sm font-semibold text-white">+{hidden}</span>
+                )}
+              </button>
+            )
+          })}
+        </div>
       )}
       <div className="mt-auto border-t border-stone-100 pt-3">
         {tourUrl && review.tour_title && (
@@ -78,15 +98,21 @@ function TourReviewQuote({ review }: { review: Review }) {
 }
 
 export default function TourReviewsBlock() {
-  const { data } = useQuery({
-    queryKey: ['reviews', 'tours', 3],
-    queryFn: () => reviewsApi.list({ type: 'tours', limit: 3, offset: 0 }),
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
+    queryKey: ['reviews', 'tours', 'catalog'],
+    queryFn: ({ pageParam }) => reviewsApi.list({ type: 'tours', limit: PAGE, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => {
+      const next = last.offset + last.items.length
+      return last.items.length > 0 && next < last.total ? next : undefined
+    },
     staleTime: 60_000,
   })
-  const items = data?.items ?? []
+  const items = data?.pages.flatMap((p) => p.items) ?? []
   if (!items.length) return null
-  const avg = data?.rating_avg ?? 0
-  const count = data?.rating_count ?? data?.total ?? 0
+  const first = data?.pages[0]
+  const avg = first?.rating_avg ?? 0
+  const count = first?.rating_count ?? first?.total ?? 0
 
   return (
     <section className="mt-12" aria-labelledby="tour-reviews-title">
@@ -100,7 +126,7 @@ export default function TourReviewsBlock() {
               <span className="text-[#ffe72f]" aria-hidden>
                 ★
               </span>{' '}
-              {avg.toFixed(1)} · {count} відгуків про тури та організаторів
+              {avg.toFixed(1)} · {formatReviewCount(count)} про тури та організаторів
             </p>
           )}
         </div>
@@ -112,7 +138,18 @@ export default function TourReviewsBlock() {
         </Link>
       </div>
       <AllReviewPhotos compact type="tours" title="ФОТОГРАФІЇ З ТУРІВ" />
-      <div className="grid items-stretch gap-4 md:grid-cols-3">{items.slice(0, 3).map((review) => <TourReviewQuote key={review.id} review={review} />)}</div>
+      <div className="grid items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {items.map((review) => (
+          <TourReviewQuote key={review.id} review={review} />
+        ))}
+      </div>
+      {hasNextPage && (
+        <div className="mt-6 text-center">
+          <button type="button" className="btn-secondary min-h-12" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+            {isFetchingNextPage ? 'Завантаження…' : 'Показати ще відгуки'}
+          </button>
+        </div>
+      )}
     </section>
   )
 }

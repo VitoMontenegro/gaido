@@ -298,3 +298,70 @@ func clearAllLoginLimiters() {
 func ResetLoginLimitersForTest() {
 	clearAllLoginLimiters()
 }
+
+// contactRevealLimiter обмежує, скільки різних контактів одна IP-адреса відкриває за годину.
+var contactRevealLimiter = newTargetLimiter(20, time.Hour)
+
+// targetLimiter рахує різні цілі: повторне відкриття тієї самої не витрачає ліміт.
+type targetLimiter struct {
+	mu      sync.Mutex
+	seen    map[string]map[string]time.Time
+	max     int
+	window  time.Duration
+	cleanup time.Time
+}
+
+func newTargetLimiter(max int, window time.Duration) *targetLimiter {
+	return &targetLimiter{seen: make(map[string]map[string]time.Time), max: max, window: window}
+}
+
+func (l *targetLimiter) allow(key, target string, now time.Time) (ok bool, retryAfter int) {
+	cutoff := now.Add(-l.window)
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	if now.Sub(l.cleanup) > l.window {
+		for k, targets := range l.seen {
+			dropExpired(targets, cutoff)
+			if len(targets) == 0 {
+				delete(l.seen, k)
+			}
+		}
+		l.cleanup = now
+	}
+
+	targets := l.seen[key]
+	dropExpired(targets, cutoff)
+	if _, repeated := targets[target]; repeated {
+		return true, 0
+	}
+	if len(targets) >= l.max {
+		oldest := now
+		for _, t := range targets {
+			if t.Before(oldest) {
+				oldest = t
+			}
+		}
+		return false, int(oldest.Add(l.window).Sub(now).Seconds()) + 1
+	}
+	if targets == nil {
+		targets = make(map[string]time.Time)
+		l.seen[key] = targets
+	}
+	targets[target] = now
+	return true, 0
+}
+
+func dropExpired(targets map[string]time.Time, cutoff time.Time) {
+	for t, at := range targets {
+		if !at.After(cutoff) {
+			delete(targets, t)
+		}
+	}
+}
+
+// AllowContactReveal перевіряє ліміт відкриттів контактів для IP-адреси запиту.
+func AllowContactReveal(r *http.Request, target string, trustProxy bool) (ok bool, retryAfter int) {
+	return contactRevealLimiter.allow(ClientIP(r, trustProxy), target, time.Now())
+}

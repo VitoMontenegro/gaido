@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
 import type { Contacts } from '@gaido/api-client/api/types/catalog'
 import GuideAvatar from './GuideAvatar'
-import GuideContactPills, { guideContactLinks } from './GuideContactPills'
+import GuideContactReveal from './GuideContactReveal'
 import StarRating from './reviews/StarRating'
+import { formatReviewCount } from './excursionUi'
 import { displayGuideAbout } from '../lib/guideAbout'
 
 type Props = {
+  guideId?: number
   open: boolean
   onClose: () => void
   guideName?: string
@@ -23,6 +25,7 @@ function organizerAbout(about?: string) {
 }
 
 export default function GuideContactSheet({
+  guideId,
   open,
   onClose,
   guideName,
@@ -35,7 +38,6 @@ export default function GuideContactSheet({
 }: Props) {
   if (!open || !guideSlug || !guideName) return null
 
-  const links = contacts ? guideContactLinks(contacts) : []
   const aboutLine = organizerAbout(guideAbout)
   const profileHref = `/guide/${guideSlug}`
   const emptyContactsMessage =
@@ -62,14 +64,14 @@ export default function GuideContactSheet({
             <h2 id="guide-contact-title" className="font-display text-lg font-medium uppercase text-ink">
               {guideName}
             </h2>
-            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-stone-600">
-              <StarRating value={guideRatingCount > 0 ? guideRatingAvg : 0} size="sm" />
-              <span>
-                {guideRatingCount > 0
-                  ? `${guideRatingAvg.toFixed(1)} · ${guideRatingCount} відгуків`
-                  : 'Ще немає відгуків'}
-              </span>
-            </p>
+            {guideRatingCount > 0 && (
+              <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-stone-600">
+                <StarRating value={guideRatingAvg} size="sm" />
+                <span>
+                  {guideRatingAvg.toFixed(1)} · {formatReviewCount(guideRatingCount)}
+                </span>
+              </p>
+            )}
             {aboutLine ? (
               <p className="mt-2 text-sm leading-relaxed text-stone-700">{aboutLine}</p>
             ) : null}
@@ -77,11 +79,11 @@ export default function GuideContactSheet({
         </div>
 
         <div className="mt-5 space-y-3">
-          {links.length > 0 ? (
-            <GuideContactPills links={links} />
-          ) : (
-            <p className="text-sm text-stone-500">{emptyContactsMessage}</p>
-          )}
+          <GuideContactReveal
+            guideId={guideId}
+            contacts={contacts}
+            empty={<p className="text-sm text-stone-500">{emptyContactsMessage}</p>}
+          />
           {contacts?.response_hours && (
             <p className="text-sm text-stone-600">{contacts.response_hours}</p>
           )}

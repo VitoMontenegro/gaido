@@ -97,6 +97,7 @@ export type TourOrganizerContacts = {
   viber?: string
   whatsapp?: string
   website?: string
+  channels?: string[]
 }
 
 export type TourOrganizerPublic = {

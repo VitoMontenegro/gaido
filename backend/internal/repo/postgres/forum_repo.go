@@ -14,7 +14,7 @@ type ForumRepo struct{ db *DB }
 func NewForumRepo(db *DB) *ForumRepo { return &ForumRepo{db: db} }
 
 var forumAuthorSelect = `
-	NULLIF(TRIM(COALESCE(NULLIF(gp.display_name, ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login)), ''),
+	NULLIF(TRIM(COALESCE(NULLIF(COALESCE(NULLIF(gp.public_name, ''), gp.display_name), ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login)), ''),
 	` + authorAvatarSQL + `,
 	` + PublicGuideSlugExpr("gp") + `
 `
@@ -121,10 +121,10 @@ func (r *ForumRepo) ListTopics(ctx context.Context, forumID int64, limit, offset
 	rows, err := r.db.Pool.Query(ctx, `
 		SELECT t.id, t.forum_id, f.slug, f.title, f.audience,
 		       t.title, t.author_id, t.post_count, t.last_post_at, t.created_at,
-		       NULLIF(TRIM(COALESCE(NULLIF(gp.display_name, ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login)), ''),
+		       NULLIF(TRIM(COALESCE(NULLIF(COALESCE(NULLIF(gp.public_name, ''), gp.display_name), ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login)), ''),
 		       `+authorAvatarSQL+`,
 		       ` + PublicGuideSlugExpr("gp") + `,
-		       NULLIF(TRIM(COALESCE(NULLIF(lgp.display_name, ''), NULLIF(TRIM(CONCAT(lu.first_name, ' ', lu.last_name)), ''), lu.login)), ''),
+		       NULLIF(TRIM(COALESCE(NULLIF(COALESCE(NULLIF(lgp.public_name, ''), lgp.display_name), ''), NULLIF(TRIM(CONCAT(lu.first_name, ' ', lu.last_name)), ''), lu.login)), ''),
 		       `+lastAuthorAvatarSQL+`,
 		       ` + PublicGuideSlugExpr("lgp") + `
 		FROM forum_topics t
@@ -160,10 +160,10 @@ func (r *ForumRepo) ListRecentPublicTopics(ctx context.Context, limit int) ([]do
 	rows, err := r.db.Pool.Query(ctx, `
 		SELECT t.id, t.forum_id, f.slug, f.title, f.audience,
 		       t.title, t.author_id, t.post_count, t.last_post_at, t.created_at,
-		       NULLIF(TRIM(COALESCE(NULLIF(gp.display_name, ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login)), ''),
+		       NULLIF(TRIM(COALESCE(NULLIF(COALESCE(NULLIF(gp.public_name, ''), gp.display_name), ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login)), ''),
 		       `+authorAvatarSQL+`,
 		       ` + PublicGuideSlugExpr("gp") + `,
-		       NULLIF(TRIM(COALESCE(NULLIF(lgp.display_name, ''), NULLIF(TRIM(CONCAT(lu.first_name, ' ', lu.last_name)), ''), lu.login)), ''),
+		       NULLIF(TRIM(COALESCE(NULLIF(COALESCE(NULLIF(lgp.public_name, ''), lgp.display_name), ''), NULLIF(TRIM(CONCAT(lu.first_name, ' ', lu.last_name)), ''), lu.login)), ''),
 		       `+lastAuthorAvatarSQL+`,
 		       ` + PublicGuideSlugExpr("lgp") + `
 		FROM forum_topics t
@@ -199,10 +199,10 @@ func (r *ForumRepo) GetTopic(ctx context.Context, id int64) (*domain.ForumTopic,
 	row := r.db.Pool.QueryRow(ctx, `
 		SELECT t.id, t.forum_id, f.slug, f.title, f.audience,
 		       t.title, t.author_id, t.post_count, t.last_post_at, t.created_at,
-		       NULLIF(TRIM(COALESCE(NULLIF(gp.display_name, ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login)), ''),
+		       NULLIF(TRIM(COALESCE(NULLIF(COALESCE(NULLIF(gp.public_name, ''), gp.display_name), ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.login)), ''),
 		       `+authorAvatarSQL+`,
 		       ` + PublicGuideSlugExpr("gp") + `,
-		       NULLIF(TRIM(COALESCE(NULLIF(lgp.display_name, ''), NULLIF(TRIM(CONCAT(lu.first_name, ' ', lu.last_name)), ''), lu.login)), ''),
+		       NULLIF(TRIM(COALESCE(NULLIF(COALESCE(NULLIF(lgp.public_name, ''), lgp.display_name), ''), NULLIF(TRIM(CONCAT(lu.first_name, ' ', lu.last_name)), ''), lu.login)), ''),
 		       `+lastAuthorAvatarSQL+`,
 		       ` + PublicGuideSlugExpr("lgp") + `
 		FROM forum_topics t

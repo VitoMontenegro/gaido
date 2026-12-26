@@ -9,6 +9,8 @@ func TestNormalizeDisplayName(t *testing.T) {
 		"плужине":            "Плужине",
 		"  івано-франківськ": "Івано-Франківськ",
 		"NEW YORK":           "New York",
+		"Страсбурґ":          "Страсбург",
+		"ґолвей":             "Голвей",
 	}
 	for in, want := range tests {
 		if got := NormalizeDisplayName(in); got != want {

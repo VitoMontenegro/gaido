@@ -24,19 +24,12 @@ func publicOrganizerDTO(o *tour.Organizer) map[string]any {
 	return map[string]any{
 		"id":         o.ID,
 		"kind":       o.Kind,
-		"name":       o.Name,
+		"name":       o.PublicName,
 		"about":      o.About,
 		"logo_url":   o.LogoURL,
 		"guide_slug": o.GuideSlug,
 		"is_guide":   o.GuideID != nil && o.GuideSlug != "",
-		"contacts": map[string]any{
-			"phone":    o.Phone,
-			"email":    o.Email,
-			"telegram": o.Telegram,
-			"viber":    o.Viber,
-			"whatsapp": o.Whatsapp,
-			"website":  o.Website,
-		},
+		"contacts": map[string]any{"channels": contactChannels(organizerContacts(o))},
 	}
 }
 
@@ -93,7 +86,7 @@ func tourCardDTO(t *tour.Tour) map[string]any {
 		"summary":          t.Content.Summary,
 		"categories":          categoryDTOs(t.Categories),
 		"countries":           countryDTOs(t.Countries),
-		"organizer_name":      t.OrganizerName,
+		"organizer_name":      t.OrganizerPublicName,
 		"organizer_logo_url":  t.OrganizerLogoURL,
 		"upcoming_count":      t.UpcomingCount,
 		"published_at":        t.PublishedAt,

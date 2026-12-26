@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
 import type { Contacts } from '@gaido/api-client/api/types/catalog'
 import GuideAvatar from './GuideAvatar'
-import GuideContactPills, { guideContactLinks } from './GuideContactPills'
+import GuideContactReveal from './GuideContactReveal'
 import StarRating from './reviews/StarRating'
+import { formatReviewCount } from './excursionUi'
 import { displayGuideAbout } from '../lib/guideAbout'
 
 type Props = {
+  guideId?: number
   guideName?: string
   guideSlug?: string
   guideAvatarUrl?: string
@@ -21,17 +23,19 @@ function organizerAbout(about?: string) {
 }
 
 function OrganizerRating({ avg, count }: { avg: number; count: number }) {
+  if (count <= 0) return null
   return (
     <p className="excursion-parus-organizer__rating">
-      <StarRating value={count > 0 ? avg : 0} size="md" />
+      <StarRating value={avg} size="md" />
       <span>
-        {count > 0 ? `${avg.toFixed(1)} · ${count} відгуків` : 'Ще немає відгуків'}
+        {avg.toFixed(1)} · {formatReviewCount(count)}
       </span>
     </p>
   )
 }
 
 export default function ExcursionOrganizerSection({
+  guideId,
   guideName,
   guideSlug,
   guideAvatarUrl,
@@ -42,7 +46,6 @@ export default function ExcursionOrganizerSection({
 }: Props) {
   if (!guideSlug || !guideName) return null
 
-  const links = contacts ? guideContactLinks(contacts) : []
   const profileHref = `/guide/${guideSlug}`
   const aboutLine = organizerAbout(guideAbout)
   const ratingAvg = guideRatingAvg ?? 0
@@ -79,11 +82,11 @@ export default function ExcursionOrganizerSection({
               </Link>
             )}
           </div>
-          {links.length > 0 ? (
-            <GuideContactPills links={links} />
-          ) : (
-            <p className="excursion-parus-organizer__empty">{emptyContactsMessage}</p>
-          )}
+          <GuideContactReveal
+            guideId={guideId}
+            contacts={contacts}
+            empty={<p className="excursion-parus-organizer__empty">{emptyContactsMessage}</p>}
+          />
           {contacts?.response_hours && (
             <p className="text-sm text-stone-600">{contacts.response_hours}</p>
           )}
@@ -104,16 +107,15 @@ export default function ExcursionOrganizerSection({
         </div>
       </div>
 
-      {links.length > 0 && (
-        <div className="mt-4 sm:hidden">
-          <GuideContactPills links={links} />
-        </div>
-      )}
+      <div className="mt-4 sm:hidden">
+        <GuideContactReveal
+          guideId={guideId}
+          contacts={contacts}
+          empty={<p className="excursion-parus-organizer__empty">{emptyContactsMessage}</p>}
+        />
+      </div>
       {contacts?.response_hours && (
         <p className="mt-3 text-sm text-stone-600 sm:hidden">{contacts.response_hours}</p>
-      )}
-      {links.length === 0 && (
-        <p className="excursion-parus-organizer__empty mt-4 sm:hidden">{emptyContactsMessage}</p>
       )}
     </section>
   )

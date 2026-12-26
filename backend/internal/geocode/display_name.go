@@ -5,9 +5,16 @@ import (
 	"unicode"
 )
 
+var plainG = strings.NewReplacer("ґ", "г", "Ґ", "Г")
+
+// PlainG — у географічних назвах пишемо «г» замість «ґ» (Страсбург, а не Страсбурґ).
+func PlainG(name string) string {
+	return plainG.Replace(name)
+}
+
 // NormalizeDisplayName — українська назва з великої літери (і після дефіса/пробілу).
 func NormalizeDisplayName(name string) string {
-	name = strings.TrimSpace(name)
+	name = strings.TrimSpace(PlainG(name))
 	if name == "" {
 		return ""
 	}

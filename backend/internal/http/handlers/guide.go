@@ -160,11 +160,7 @@ func (h *Handlers) ensureGuideProfile(r *http.Request, userID int64, displayName
 	if name == "" {
 		return nil, apperrors.New("VALIDATION", "Вкажіть ім'я для відображення", 400)
 	}
-	slug, err := h.uniqueGuideSlug(r.Context(), "", name, 0)
-	if err != nil {
-		return nil, err
-	}
-	guideID, err := h.Guides.CreateProfile(r.Context(), userID, domain.GuideTypeGuide, name, slug)
+	guideID, slug, err := h.Guides.CreateProfile(r.Context(), userID, domain.GuideTypeGuide, name, "")
 	if err != nil {
 		return nil, err
 	}

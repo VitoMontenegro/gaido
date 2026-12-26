@@ -1,6 +1,7 @@
 import { resolveMediaUrl } from '@gaido/api-client/api/client'
 import { staticAssetUrl } from '@gaido/site-urls/staticAsset'
 import { cn } from '@gaido/ui-primitives/cn'
+import FitImage from '@gaido/ui-primitives/FitImage'
 import { formatReviewCount } from './excursionUi'
 
 export const EXCURSION_DEFAULT_COVER = staticAssetUrl('/images/home/excursions.jpg')
@@ -56,12 +57,12 @@ export default function ExcursionCover({
 
   return (
     <div className={cn('relative overflow-hidden bg-sand-100', className)}>
-      <img
+      <FitImage
         src={excursionCoverSrc(cover)}
         alt={title ? `Обкладинка: ${title}` : ''}
         width={800}
         height={600}
-        className={cn('absolute inset-0 h-full w-full object-cover', imgClassName)}
+        className={imgClassName}
         decoding="async"
         loading={priority ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : 'auto'}

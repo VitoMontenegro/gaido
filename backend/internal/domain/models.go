@@ -31,6 +31,8 @@ type GuideProfile struct {
 	FirstName              string     `json:"first_name,omitempty"`
 	LastName               string     `json:"last_name,omitempty"`
 	DisplayName            string     `json:"display_name"`
+	// PublicName — імʼя для відвідувачів, прізвище скорочене до літери.
+	PublicName             string     `json:"public_name,omitempty"`
 	About                  string     `json:"about"`
 	AvatarURL              string     `json:"avatar_url,omitempty"`
 	WebsiteSlug            string     `json:"website_slug,omitempty"`
@@ -294,6 +296,25 @@ type ContactsDTO struct {
 	Viber                  string `json:"viber,omitempty"`
 	ResponseHours          string `json:"response_hours,omitempty"`
 	PreferredContactMethod string `json:"preferred_contact_method,omitempty"`
+	// Channels — які способи звʼязку є. У відкритих відповідях лише цей перелік, самі
+	// контакти видає POST /contacts/reveal.
+	Channels []string `json:"channels,omitempty"`
+}
+
+// Masked прибирає самі контакти й лишає перелік доступних каналів.
+func (c ContactsDTO) Masked() ContactsDTO {
+	out := ContactsDTO{Visible: c.Visible, ResponseHours: c.ResponseHours, PreferredContactMethod: c.PreferredContactMethod}
+	if !c.Visible {
+		return out
+	}
+	for _, ch := range []struct{ key, value string }{
+		{"phone", c.Phone}, {"email", c.Email}, {"telegram", c.Telegram}, {"whatsapp", c.Whatsapp}, {"viber", c.Viber},
+	} {
+		if strings.TrimSpace(ch.value) != "" {
+			out.Channels = append(out.Channels, ch.key)
+		}
+	}
+	return out
 }
 
 type PublicGuideDTO struct {

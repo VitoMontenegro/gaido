@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/vitomonte/experts-tourister/internal/domain"
+	guidesvc "github.com/vitomonte/experts-tourister/internal/service/guide"
 )
 
 func (h *Handlers) publicBaseURL() string {
@@ -480,7 +481,7 @@ func (h *Handlers) resolveSpaPageMeta(ctx context.Context, host, path string) *S
 				cityName = list[0]
 			}
 		}
-		heading := seoGuideHeading(g.DisplayName, cityName)
+		heading := seoGuideHeading(guidesvc.PublicName(g), cityName)
 		desc := seoMetaDescription(heading, domain.PublicGuideAbout(g.About))
 		img := defaultImage
 		if g.AvatarURL != "" {

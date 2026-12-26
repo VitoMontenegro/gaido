@@ -47,10 +47,13 @@ export default function OfferingCard({ item, compact, onSelect }: Props) {
         {langs && <p>🗣 {langs}</p>}
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium text-ink">⭐ {item.rating_avg.toFixed(1)}</span>
-        <span className="text-muted">· {item.rating_count} відгуків</span>
-        {response && <span className="text-muted">· ⏱ {response}</span>}
-        {item.has_availability && <span className="text-green-700">· 📅 Є вільні години</span>}
+        {item.rating_count > 0 && (
+          <span className="text-muted">
+            <span className="font-medium text-ink">⭐ {item.rating_avg.toFixed(1)}</span> · {item.rating_count} відгуків
+          </span>
+        )}
+        {response && <span className="text-muted">⏱ {response}</span>}
+        {item.has_availability && <span className="text-green-700">📅 Є вільні години</span>}
       </div>
       {!onSelect && (
         <span className="text-sm font-medium text-teal transition group-hover:underline">

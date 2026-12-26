@@ -7,6 +7,8 @@ export type Contacts = {
   email?: string
   response_hours?: string
   preferred_contact_method?: string
+  /** Доступні способи звʼязку. Самі контакти видає useRevealContacts. */
+  channels?: string[]
 }
 
 export type PublicGuide = {

@@ -1,3 +1,4 @@
+import FitImage from '@gaido/ui-primitives/FitImage'
 import { useMemo } from 'react'
 import { Seo } from '../lib/seo'
 import { Link, useParams } from 'react-router-dom'
@@ -243,8 +244,8 @@ export function JournalArticlePage() {
           </header>
 
           {cover && (
-            <figure className="article-cover">
-              <img
+            <figure className="article-cover relative aspect-video">
+              <FitImage
                 src={cover}
                 alt={article.title}
                 width={1200}

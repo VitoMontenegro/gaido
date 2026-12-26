@@ -137,7 +137,7 @@ func registerUser(t *testing.T, a *app.App, login string, asGuide bool) (token s
 	if confirm.code != http.StatusFound {
 		t.Fatalf("confirm: %d %s loc=%s", confirm.code, confirm.body, confirm.hdr.Get("Location"))
 	}
-	token, cookies := refreshTokenWithCookies(t, a, parseSetCookies(confirm.hdr))
+	token, cookies = refreshTokenWithCookies(t, a, parseSetCookies(confirm.hdr))
 	if asGuide {
 		put := smokeRequest(t, a, http.MethodPut, "/api/v1/account/guide/profile", map[string]any{
 			"display_name": "Smoke Guide",
@@ -409,8 +409,20 @@ func TestSmoke_contactPaywall(t *testing.T) {
 			Phone   string `json:"phone"`
 		} `json:"contacts"`
 	}](t, publicAfter.body)
-	if !after.Contacts.Visible || after.Contacts.Phone == "" {
+	if !after.Contacts.Visible {
 		t.Fatal("expected visible contacts in growth mode after activation")
+	}
+	if after.Contacts.Phone != "" {
+		t.Fatal("public profile must not expose the phone")
+	}
+	reveal := smokeRequest(t, a, http.MethodPost, "/api/v1/contacts/reveal", map[string]any{
+		"type": "guide", "id": profile.ID,
+	}, "", nil)
+	if reveal.code != http.StatusOK {
+		t.Fatalf("reveal contacts: %d %s", reveal.code, reveal.body)
+	}
+	if got := decodeJSON[map[string]any](t, reveal.body); got["phone"] == nil || got["phone"] == "" {
+		t.Fatalf("reveal must return the phone: %s", reveal.body)
 	}
 
 	// Monetization on: contacts require active subscription.
@@ -651,7 +663,7 @@ func TestSmoke_excursionCRUD(t *testing.T) {
 
 	// Порожня картка не публікується: 422 зі списком недостатніх пунктів.
 	blocked := smokeRequest(t, a, http.MethodPost, base+"/submit", nil, guideToken, nil)
-	if blocked.code != http.StatusUnprocessableEntity || !strings.Contains(blocked.body, "PUBLISH_REQUIREMENTS") {
+	if blocked.code != http.StatusUnprocessableEntity || !strings.Contains(string(blocked.body), "PUBLISH_REQUIREMENTS") {
 		t.Fatalf("submit incomplete excursion: expected 422 PUBLISH_REQUIREMENTS, got %d %s", blocked.code, blocked.body)
 	}
 

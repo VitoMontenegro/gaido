@@ -25,7 +25,7 @@ import ExcursionReadMore from '../components/ExcursionReadMore'
 import ExcursionRouteSection from '../components/ExcursionRouteSection'
 import ExcursionVideoBlock from '../components/ExcursionVideoBlock'
 import ExcursionOrganizerSection from '../components/ExcursionOrganizerSection'
-import GuideContactPills, { guideContactLinks } from '../components/GuideContactPills'
+import GuideContactReveal from '../components/GuideContactReveal'
 import ReviewsSection from '../components/reviews/ReviewsSection'
 import StarRating from '../components/reviews/StarRating'
 import { trackRecentView, removeRecentView } from '../hooks/useRecentViews'
@@ -62,18 +62,23 @@ function ExcursionBookingPanel({
   onDiscuss?: () => void
   onContactClick?: (key: string) => void
 }) {
-  const links = contacts ? guideContactLinks(contacts) : []
-
-  const contactBlock =
-    links.length > 0 ? (
-      <GuideContactPills links={links} className={compact ? 'mt-2' : undefined} onContactClick={onContactClick} />
-    ) : contacts?.visible === false ? (
+  const contactFallback =
+    contacts?.visible === false ? (
       <p className="text-sm text-stone-600">Контакти доступні після активації розміщення гіда.</p>
     ) : excursion.guide_slug ? (
       <Link to={`/guide/${excursion.guide_slug}`} className="text-sm font-medium text-teal hover:underline">
         Профіль гіда →
       </Link>
     ) : null
+  const contactBlock = (
+    <GuideContactReveal
+      guideId={excursion.guide_id}
+      contacts={contacts}
+      className={compact ? 'mt-2' : undefined}
+      onContactClick={onContactClick}
+      empty={contactFallback}
+    />
+  )
 
   const responseHours = contacts?.response_hours ? (
     <p className={`text-stone-600 ${compact ? 'mt-1 text-xs' : 'text-sm'}`}>{contacts.response_hours}</p>
@@ -372,6 +377,7 @@ export default function ExcursionPage() {
 
             {excursion.guide_slug && (
                 <ExcursionOrganizerSection
+                    guideId={excursion.guide_id}
                     guideName={excursion.guide_name}
                     guideSlug={excursion.guide_slug}
                     guideAvatarUrl={excursion.guide_avatar_url}

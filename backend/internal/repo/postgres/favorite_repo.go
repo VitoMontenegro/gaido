@@ -109,7 +109,7 @@ func (r *FavoriteRepo) Enrich(ctx context.Context, items []domain.FavoriteRef, p
 			item.BodyHTML = ""
 			item.DescriptionHTML = ""
 		case domain.FavoriteGuide:
-			q := `SELECT display_name, website_slug, COALESCE(avatar_url,'') FROM guide_profiles WHERE id=$1`
+			q := `SELECT COALESCE(NULLIF(public_name, ''), display_name), website_slug, COALESCE(avatar_url,'') FROM guide_profiles WHERE id=$1`
 			args := []any{f.TargetID}
 			if publicOnly {
 				q += ` AND status=$2 AND ` + GuideHasPublicContactSQL("")

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/vitomonte/experts-tourister/internal/domain"
+	guidesvc "github.com/vitomonte/experts-tourister/internal/service/guide"
 )
 
 type CrawlLink struct {
@@ -271,7 +272,7 @@ func guideCrawlParagraphs(g *domain.GuideProfile, cityName string, excursions []
 		return nil
 	}
 	var lines []string
-	name := strings.TrimSpace(g.DisplayName)
+	name := guidesvc.PublicName(g)
 	cityName = strings.TrimSpace(cityName)
 	if name != "" && cityName != "" {
 		lines = append(lines, fmt.Sprintf("%s проводить екскурсії у місті %s.", name, cityName))
@@ -383,7 +384,7 @@ func guideCrawlLinks(base string, items []domain.PublicGuideDTO) []CrawlLink {
 func guideProfileCrawlLinks(base string, items []domain.GuideProfile) []CrawlLink {
 	out := make([]CrawlLink, 0, len(items))
 	for _, g := range items {
-		name := strings.TrimSpace(g.DisplayName)
+		name := guidesvc.PublicName(&g)
 		if name == "" || g.WebsiteSlug == "" {
 			continue
 		}

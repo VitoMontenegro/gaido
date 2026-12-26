@@ -13,7 +13,7 @@ import {
 import GalleryField from '../../components/GalleryField'
 import DeparturesEditor from '../../components/tours/DeparturesEditor'
 import { ExtraSectionsField, Field, ListField, ProgramField } from '../../components/tours/TourFormFields'
-import { OWNER_STATE_HINTS, OWNER_STATE_LABELS, TOUR_CURRENCIES, TOUR_MAX_DAYS, TOUR_MAX_PARTICIPANTS, TOUR_MIN_DAYS, TOUR_MIN_PHOTOS, todayKyiv, tourPrice, tourRequirements, type TourRequirement } from '../../lib/tours'
+import { OWNER_STATE_HINTS, OWNER_STATE_LABELS, TOUR_CURRENCIES, TOUR_MAX_DAYS, TOUR_MAX_PARTICIPANTS, TOUR_MIN_DAYS, TOUR_MIN_PHOTOS, isSameCity, todayKyiv, tourPrice, tourRequirements, type TourRequirement } from '../../lib/tours'
 import { fieldErrors } from './OrganizerPages'
 
 
@@ -73,6 +73,7 @@ export default function OrganizerTourEditPage() {
   const [toast, setToast] = useState('')
   const [summaryMode, setSummaryMode] = useState(false)
   const [dirty, setDirty] = useState(false)
+  const [sameCity, setSameCity] = useState(false)
 
   useEffect(() => {
     if (!toast) return
@@ -93,6 +94,7 @@ export default function OrganizerTourEditPage() {
       multi_country: !!tour.fields.multi_country || ids.length > 1,
       content: normalizeTourContent(tour.fields.content),
     })
+    setSameCity(isSameCity(tour.fields.content))
     setDirty(false)
   }, [tour])
 
@@ -481,16 +483,33 @@ export default function OrganizerTourEditPage() {
               <Field label="Регіон / напрямок" hint="Напр.: Карпати, Тоскана, острів Сал">
                 <input className="input" value={form.destination} onChange={(e) => set({ destination: e.target.value })} maxLength={200} />
               </Field>
-              <div data-field="content.start_city">
-                <Field label="Старт із міста" required error={errors['content.start_city']} hint="Напр.: Львів, Краків, Пассау">
-                  <input className="input" value={form.content.start_city} onChange={(e) => setContent({ start_city: e.target.value })} maxLength={120} aria-invalid={!!errors['content.start_city']} aria-required="true" />
+              <label className="flex cursor-pointer items-start gap-3 sm:col-span-2">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={sameCity}
+                  onChange={(e) => {
+                    setSameCity(e.target.checked)
+                    setContent({ end_city: e.target.checked ? form.content.start_city : '' })
+                  }}
+                />
+                <span>
+                  <span className="font-medium">Старт і закінчення в одному місті</span>
+                  <span className="block text-xs text-stone-500">Увесь тур проходить в одному місті або група повертається туди, звідки виїхала</span>
+                </span>
+              </label>
+              <div data-field="content.start_city" className={sameCity ? 'sm:col-span-2' : undefined}>
+                <Field label={sameCity ? 'Місто старту і закінчення' : 'Старт із міста'} required error={errors['content.start_city']} hint="Напр.: Львів, Краків, Пассау">
+                  <input className="input" value={form.content.start_city} onChange={(e) => setContent(sameCity ? { start_city: e.target.value, end_city: e.target.value } : { start_city: e.target.value })} maxLength={120} aria-invalid={!!errors['content.start_city']} aria-required="true" />
                 </Field>
               </div>
-              <div data-field="content.end_city">
-                <Field label="Закінчення в місті" required error={errors['content.end_city']} hint="Де група завершує тур">
-                  <input className="input" value={form.content.end_city} onChange={(e) => setContent({ end_city: e.target.value })} maxLength={120} aria-invalid={!!errors['content.end_city']} aria-required="true" />
-                </Field>
-              </div>
+              {!sameCity && (
+                <div data-field="content.end_city">
+                  <Field label="Закінчення в місті" required error={errors['content.end_city']} hint="Де група завершує тур">
+                    <input className="input" value={form.content.end_city} onChange={(e) => setContent({ end_city: e.target.value })} maxLength={120} aria-invalid={!!errors['content.end_city']} aria-required="true" />
+                  </Field>
+                </div>
+              )}
               <div data-field="duration_days">
                 <Field label="Тривалість, днів" required error={errors.duration_days} hint="Від 2 днів. Дата закінчення заїзду рахується автоматично.">
                   <input
@@ -598,6 +617,7 @@ export default function OrganizerTourEditPage() {
               value={form.content.gallery}
               onChange={(gallery) => set({ content: { ...form.content, gallery }, cover_image_url: gallery[0] ?? '' })}
               showCover
+              hint="Підходять і горизонтальні, і вертикальні фото: вертикальні показуємо повністю на розмитому фоні. Для обкладинки краще горизонтальне."
               uploader={toursApi.uploadMedia}
             />
           </Card>

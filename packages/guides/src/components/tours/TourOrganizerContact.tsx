@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { resolveMediaUrl } from '@gaido/api-client/api/http'
+import RevealContactsButton from '@gaido/ui-primitives/RevealContactsButton'
 import { toursApi, type TourDeparture, type TourDetail, type TourInquiryMessage } from '@gaido/api-client/api/tours'
 import { useMe } from '@gaido/api-client/hooks/useAuth'
+import { useRevealContacts } from '@gaido/api-client/hooks/useRevealContacts'
 import { funnelSessionKey } from '../../lib/funnelSession'
-import { emailHref, guideContactLinks, telegramHref, viberHref, whatsappHref } from '../../lib/guideContactLinks'
+import { emailHref, telegramHref, viberHref, whatsappHref } from '../../lib/guideContactLinks'
 import { formatDate, tourDays, tourPrice } from '../../lib/tours'
 
 export type ContactMenu = 'closed' | 'options' | 'contacts' | 'chat'
@@ -24,19 +26,28 @@ function chatPrefill(tour: TourDetail, departure?: TourDeparture) {
 function ContactOptions({
   tourId,
   title,
-  contacts,
   hasDirect,
   menu,
   setMenu,
 }: {
   tourId: number
   title: string
-  contacts: { phone?: string; email?: string; telegram?: string; viber?: string; whatsapp?: string }
   hasDirect: boolean
   menu: ContactMenu
   setMenu: (m: ContactMenu | ((prev: ContactMenu) => ContactMenu)) => void
 }) {
+  const { contacts, loading, error, reveal } = useRevealContacts('tour', tourId)
   if (menu === 'contacts') {
+    if (!contacts) {
+      return (
+        <div className="space-y-3 p-3">
+          <button type="button" className="min-h-11 text-sm text-teal hover:underline" onClick={() => setMenu('options')}>
+            ← Назад
+          </button>
+          <RevealContactsButton loading={loading} error={error} onClick={reveal} />
+        </div>
+      )
+    }
     return <DirectContacts tourId={tourId} title={title} contacts={contacts} onBack={() => setMenu('options')} />
   }
   return (
@@ -58,7 +69,10 @@ function ContactOptions({
         <button
           type="button"
           className="flex min-h-11 w-full items-start gap-3 rounded-xl px-3 py-3 text-left hover:bg-sand-50"
-          onClick={() => setMenu('contacts')}
+          onClick={() => {
+            setMenu('contacts')
+            reveal()
+          }}
         >
           <span className="mt-0.5 text-orange-400" aria-hidden>
             ☎
@@ -98,9 +112,7 @@ export default function TourOrganizerContact({
     if (menuProp === undefined) setInternalMenu(value)
   }
   const org = tour.organizer
-  const contacts = org?.contacts ?? {}
-  const links = guideContactLinks({ visible: true, ...contacts })
-  const hasDirect = links.length > 0 || !!contacts.phone
+  const hasDirect = !!org?.contacts?.channels?.some((c) => c !== 'website')
   const logo = org?.logo_url ? resolveMediaUrl(org.logo_url) : ''
   const profileHref = org?.guide_slug ? `/guide/${org.guide_slug}` : undefined
   const open = menu === 'options' || menu === 'contacts'
@@ -126,7 +138,7 @@ export default function TourOrganizerContact({
                   ×
                 </button>
               </div>
-              <ContactOptions tourId={tour.id} title={tour.title} contacts={contacts} hasDirect={hasDirect} menu={menu} setMenu={setMenu} />
+              <ContactOptions tourId={tour.id} title={tour.title} hasDirect={hasDirect} menu={menu} setMenu={setMenu} />
             </div>
           </div>
         )}
@@ -183,7 +195,7 @@ export default function TourOrganizerContact({
         </button>
         {open && (
           <div className="mt-2 hidden space-y-2 rounded-2xl border border-border bg-white p-2 shadow-lg lg:block">
-            <ContactOptions tourId={tour.id} title={tour.title} contacts={contacts} hasDirect={hasDirect} menu={menu} setMenu={setMenu} />
+            <ContactOptions tourId={tour.id} title={tour.title} hasDirect={hasDirect} menu={menu} setMenu={setMenu} />
           </div>
         )}
       </div>

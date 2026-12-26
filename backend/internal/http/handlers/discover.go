@@ -246,6 +246,7 @@ func (h *Handlers) GetProviderPublic(w http.ResponseWriter, r *http.Request) {
 		dto["facebook"] = p.Facebook
 		dto["website"] = p.Website
 	}
+	maskContacts(dto)
 	response.JSON(w, r, 200, dto)
 }
 
