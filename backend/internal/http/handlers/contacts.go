@@ -62,7 +62,7 @@ func (h *Handlers) RevealContacts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch req.Type {
-	case "guide", "tour", "carrier", "ride", "provider":
+	case "guide", "tour", "carrier", "ride", "provider", "job":
 	default:
 		response.Error(w, r, apperrors.ErrValidation)
 		return
@@ -156,6 +156,16 @@ func (h *Handlers) contactsFor(r *http.Request, kind string, id int64) map[strin
 			"phone": p.Phone, "email": p.Email, "telegram": p.Telegram, "whatsapp": p.Whatsapp, "viber": p.Viber,
 			"instagram": p.Instagram, "facebook": p.Facebook, "website": p.Website,
 		}
+	case "job":
+		j, err := h.Jobs.GetForReveal(ctx, id, uid)
+		if err != nil || j == nil {
+			return nil
+		}
+		owner := uid > 0 && uid == j.OwnerUserID
+		if paid, _ := h.Settings.GetBool(ctx, "guide_placement_payments_enabled", false); paid && !owner && !j.HasSubscription {
+			return nil
+		}
+		return jobContacts(j)
 	}
 	return nil
 }

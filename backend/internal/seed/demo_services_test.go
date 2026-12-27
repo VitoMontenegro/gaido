@@ -84,6 +84,38 @@ func TestDemoBusinessSpecs_composition(t *testing.T) {
 	}
 }
 
+func TestDemoBusinessSpecs_jobs(t *testing.T) {
+	formats := map[string]bool{}
+	count := 0
+	for _, b := range demoBusinessSpecs {
+		j := b.Job
+		if j == nil {
+			continue
+		}
+		count++
+		formats[j.Format] = true
+		if j.Title == "" || j.Description == "" {
+			t.Errorf("%s: job title and description are required", b.Slug)
+		}
+		if j.Format != domain.JobFormatRemote && b.City == "" {
+			t.Errorf("%s: a job on site needs a city", b.Slug)
+		}
+		if (j.Country != "") != (j.Format == domain.JobFormatRemote) {
+			t.Errorf("%s: only the remote demo job names a candidate country", b.Slug)
+		}
+		text := strings.Join([]string{j.Title, j.Description, j.Requirements, j.Conditions}, " ")
+		if strings.ContainsAny(text, "@+") || strings.Contains(text, "http") {
+			t.Errorf("%s: job text must not carry contacts", b.Slug)
+		}
+	}
+	if count != 2 {
+		t.Errorf("want vacancies for two demo businesses, got %d", count)
+	}
+	if !formats[domain.JobFormatOffice] || !formats[domain.JobFormatRemote] {
+		t.Errorf("want an on-site and a remote vacancy, got %v", formats)
+	}
+}
+
 func containsString(list []string, want string) bool {
 	for _, v := range list {
 		if v == want {

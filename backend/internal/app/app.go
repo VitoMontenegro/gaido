@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/vitomonte/experts-tourister/internal/auth/oauth"
 	redisclient "github.com/vitomonte/experts-tourister/internal/cache/redis"
 	"github.com/vitomonte/experts-tourister/internal/config"
+	"github.com/vitomonte/experts-tourister/internal/domain"
 	httpx "github.com/vitomonte/experts-tourister/internal/http"
 	"github.com/vitomonte/experts-tourister/internal/http/handlers"
 	"github.com/vitomonte/experts-tourister/internal/media"
@@ -20,6 +22,7 @@ import (
 	"github.com/vitomonte/experts-tourister/internal/service/aiwriter"
 	"github.com/vitomonte/experts-tourister/internal/service/billing"
 	excsvc "github.com/vitomonte/experts-tourister/internal/service/excursion"
+	"github.com/vitomonte/experts-tourister/internal/service/expiry"
 	guidesvc "github.com/vitomonte/experts-tourister/internal/service/guide"
 	mailsvc "github.com/vitomonte/experts-tourister/internal/service/mail"
 	reviewsvc "github.com/vitomonte/experts-tourister/internal/service/review"
@@ -139,6 +142,49 @@ func (a *App) startBackgroundJobs() {
 	a.expireCancel = cancel
 	a.startExpirationLoop(ctx)
 	a.startUnreadInquiryMailLoop(ctx)
+	// Тести запускають прохід самі, з підставною поштою: цикл надіслав би справжні листи.
+	if a.cfg.AppEnv != "test" {
+		a.startListingExpiryLoop(ctx)
+	}
+}
+
+const listingExpiryStartDelay = 30 * time.Second
+
+// startListingExpiryLoop нагадує про завершення терміну вакансій і архівує прострочені.
+func (a *App) startListingExpiryLoop(ctx context.Context) {
+	h := a.handlers
+	svc := &expiry.Service{
+		Log: a.log,
+		Kinds: []expiry.Kind{{
+			Name: "jobs", Claim: h.Jobs.ClaimExpiryReminder, Archive: h.Jobs.ArchiveExpired,
+			Letter: func(m domain.ExpiryReminder) mailsvc.Letter {
+				return mailsvc.JobExpiringLetter(a.cfg.PublicBaseURL, m.FirstName, m.Title, m.ExpiresAt)
+			},
+		}},
+		Notified: func(ctx context.Context, userID int64) {
+			_ = a.redis.Signal.Publish(ctx, "notifications:"+strconv.FormatInt(userID, 10), "1").Err()
+		},
+		SendMail: func(ctx context.Context, to string, l mailsvc.Letter) error {
+			return h.Mail.SendHTML(ctx, to, l.Subject, l.Text, l.HTML)
+		},
+	}
+	a.expireWG.Add(1)
+	go func() {
+		defer a.expireWG.Done()
+		// Короткі команди (cmd/seed) закривають застосунок за секунди: перший прохід
+		// чекає, щоб вони не позначили вакансію нагаданою, не встигнувши надіслати лист.
+		timer := time.NewTimer(listingExpiryStartDelay)
+		defer timer.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-timer.C:
+			}
+			svc.Run(ctx)
+			timer.Reset(5 * time.Minute)
+		}
+	}()
 }
 
 func (a *App) startExpirationLoop(ctx context.Context) {

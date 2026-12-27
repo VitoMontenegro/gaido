@@ -19,7 +19,9 @@ package seed
 //   - 1 онлайн-бізнес без міста і без адреси;
 //   - точна адреса (2), район (3), приблизна точка (1), прихована адреса (1);
 //   - фото: 4 бізнеси мають від 1 до 3 фото, 4 без фото;
-//   - кожен бізнес має одну опубліковану послугу; вакансій немає (етап 2);
+//   - кожен бізнес має одну опубліковану послугу;
+//   - 2 бізнеси мають по одній вакансії (на місці в Берліні та віддалена). Вони позначені
+//     вже нагаданими, тому лист про завершення терміну на демо-адреси не піде;
 //   - рейтингу й відгуків немає: вони не вигадані.
 //
 // Облікові записи: логін biz-demo-<slug> / пароль business12345, e-mail demo-<slug>@example.com.
@@ -31,7 +33,8 @@ package seed
 //   - користувачі з логіном biz-demo-% і e-mail demo-%@example.com;
 //   - у полі «Про бізнес» є мітка #demo-services.
 //
-// Очищення видаляє такі користувачі; їхні провайдери, послуги, точки і фото видаляються каскадно.
+// Очищення видаляє спершу вакансії демо-бізнесів (інакше jobs.provider_id став би NULL),
+// а потім самі бізнеси й таких користувачів; їхні провайдери, послуги, точки і фото видаляються каскадно.
 // Інші користувачі, гіди, перевізники й тури не чіпаються.
 //
 // Фото — копії статичних зображень сайту з apps/web/public/images/home. Вони кладуться в
@@ -94,6 +97,16 @@ type demoBusinessSpec struct {
 	Photos                   []string
 	Phone                    string
 	HoursText                string
+	Job                      *demoJobSpec
+}
+
+// demoJobSpec — вакансія демо-бізнесу. Місто й категорія — ті самі, що в бізнесу;
+// власних контактів немає, тож показуються тестові контакти бізнесу.
+type demoJobSpec struct {
+	Title, Description, Requirements, Conditions string
+	ScheduleText, SalaryText, Language           string
+	Format                                       string // domain.JobFormat*
+	Country                                      string // slug країни кандидатів (лише віддалена)
 }
 
 var demoBusinessSpecs = []demoBusinessSpec{
@@ -108,6 +121,14 @@ var demoBusinessSpecs = []demoBusinessSpec{
 		OffLat: 0.003, OffLng: 0.004,
 		Photos: []string{"services.jpg", "search.jpg"},
 		Phone:  "+49 000 000 0101", HoursText: "Вт–Нд 10:00–19:00",
+		Job: &demoJobSpec{
+			Title:        "Перукар-стиліст",
+			Description:  "Шукаємо перукаря в студію краси в Берліні. Стрижки, фарбування та укладки для жінок і чоловіків, запис клієнтів веде адміністратор.",
+			Requirements: "Досвід роботи від 1 року.\nУкраїнська мова та базова німецька.",
+			Conditions:   "Своє робоче місце, матеріали надає студія.",
+			ScheduleText: "Вт–Сб, 10:00–18:00", SalaryText: "За домовленістю", Language: "Українська, німецька",
+			Format: domain.JobFormatOffice,
+		},
 	},
 	{
 		Slug: "ranok-medical", Name: "Медичний центр «Ранок»",
@@ -128,6 +149,13 @@ var demoBusinessSpecs = []demoBusinessSpec{
 		OfferingTitle: "Онлайн-консультація юриста", OfferingDescription: "Консультація відеозв'язком або в месенджері з письмовим резюме.",
 		Formats: []string{"online"}, City: "", Status: domain.ProviderStatusModeration,
 		Phone: "+380 00 000 0103",
+		Job: &demoJobSpec{
+			Title:        "Помічник юриста (віддалено)",
+			Description:  "Потрібна людина, яка прийматиме звернення клієнтів, готуватиме перелік документів і узгоджуватиме час консультацій. Робота повністю віддалена.",
+			Requirements: "Грамотна українська, уважність до деталей.",
+			ScheduleText: "Пн–Пт, 4 години на день", Language: "Українська",
+			Format: domain.JobFormatRemote, Country: "pl",
+		},
 	},
 	{
 		Slug: "balans-accounting", Name: "Бухгалтерське бюро «Баланс»",
@@ -212,8 +240,18 @@ func (s *Seeder) RunServicesDemo(ctx context.Context, reset bool) error {
 	return nil
 }
 
-// CleanServicesDemo видаляє лише демо-бізнеси (логін biz-demo-%, e-mail demo-%@example.com).
+// CleanServicesDemo видаляє лише демо-бізнеси (логін biz-demo-%, e-mail demo-%@example.com)
+// та їхні вакансії.
 func (s *Seeder) CleanServicesDemo(ctx context.Context) error {
+	jobs, err := s.DB.Pool.Exec(ctx, `
+		DELETE FROM jobs WHERE provider_id IN (
+			SELECT id FROM providers
+			WHERE about LIKE '%'||$1||'%'
+			  AND user_id IN (SELECT id FROM users WHERE login LIKE $2 AND email LIKE $3))`,
+		demoBusinessMarker, demoBusinessLoginLike, demoBusinessEmailLike)
+	if err != nil {
+		return err
+	}
 	tag, err := s.DB.Pool.Exec(ctx, `
 		DELETE FROM providers
 		WHERE about LIKE '%'||$1||'%'
@@ -234,8 +272,8 @@ func (s *Seeder) CleanServicesDemo(ctx context.Context) error {
 			}
 		}
 	}
-	fmt.Printf("Демо-бізнеси видалено: провайдерів %d, користувачів %d (послуги, точки, фото — каскадно)\n",
-		tag.RowsAffected(), users.RowsAffected())
+	fmt.Printf("Демо-бізнеси видалено: вакансій %d, провайдерів %d, користувачів %d (послуги, точки, фото — каскадно)\n",
+		jobs.RowsAffected(), tag.RowsAffected(), users.RowsAffected())
 	return nil
 }
 
@@ -334,6 +372,21 @@ func (s *Seeder) createDemoBusiness(ctx context.Context, b demoBusinessSpec) err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO provider_photos (provider_id, storage_key, sort_order) VALUES ($1, $2, $3)`, pid, key, i); err != nil {
 			return fmt.Errorf("фото: %w", err)
+		}
+	}
+
+	if j := b.Job; j != nil {
+		// reminded_at одразу: на демо-адреси листів не надсилаємо.
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO jobs (provider_id, title, category_id, city_id, region_id, work_format, description,
+				requirements, conditions, schedule_text, salary_text, language, status, published_at, expires_at, reminded_at,
+				country_id)
+			VALUES ($1, $2, $3, $4, (SELECT region_id FROM cities WHERE id = $4), $5, $6, $7, $8, $9, $10, $11,
+				'published', NOW(), NOW() + make_interval(days => $12), NOW(),
+				(SELECT id FROM countries WHERE slug = $13 AND is_active))`,
+			pid, j.Title, catID, cityID, j.Format, j.Description, j.Requirements, j.Conditions,
+			j.ScheduleText, j.SalaryText, j.Language, domain.ListingTermDays, j.Country); err != nil {
+			return fmt.Errorf("вакансія: %w", err)
 		}
 	}
 

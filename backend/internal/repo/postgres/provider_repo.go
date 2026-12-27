@@ -718,63 +718,6 @@ func (r *ProviderRepo) UpsertZone(ctx context.Context, z *domain.ServiceZone) (i
 	return id, err
 }
 
-type JobRepo struct{ db *DB }
-
-func NewJobRepo(db *DB) *JobRepo { return &JobRepo{db: db} }
-
-func (r *JobRepo) ListJobs(ctx context.Context, cityID, regionID int64, limit, offset int) ([]domain.Job, int, error) {
-	if limit <= 0 {
-		limit = 24
-	}
-	where := []string{"status = 'published'"}
-	args := []any{}
-	n := 1
-	if cityID > 0 {
-		where = append(where, fmt.Sprintf("city_id = $%d", n))
-		args = append(args, cityID)
-		n++
-	} else if regionID > 0 {
-		where = append(where, fmt.Sprintf("region_id = $%d", n))
-		args = append(args, regionID)
-		n++
-	}
-	whereSQL := strings.Join(where, " AND ")
-	var total int
-	if err := r.db.Pool.QueryRow(ctx, "SELECT COUNT(*) FROM jobs WHERE "+whereSQL, args...).Scan(&total); err != nil {
-		return nil, 0, err
-	}
-	args = append(args, limit, offset)
-	rows, err := r.db.Pool.Query(ctx, fmt.Sprintf(`
-		SELECT id, provider_id, title, company, city_id, region_id, description, requirements, schedule_text,
-			salary_text, language, employment_type, contact_text, contact_url, status
-		FROM jobs WHERE %s ORDER BY created_at DESC LIMIT $%d OFFSET $%d`, whereSQL, n, n+1), args...)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer rows.Close()
-	var out []domain.Job
-	for rows.Next() {
-		var j domain.Job
-		if err := rows.Scan(&j.ID, &j.ProviderID, &j.Title, &j.Company, &j.CityID, &j.RegionID, &j.Description,
-			&j.Requirements, &j.ScheduleText, &j.SalaryText, &j.Language, &j.EmploymentType, &j.ContactText, &j.ContactURL, &j.Status); err != nil {
-			return nil, 0, err
-		}
-		out = append(out, j)
-	}
-	return out, total, rows.Err()
-}
-
-func (r *JobRepo) CreateJob(ctx context.Context, j *domain.Job) (int64, error) {
-	var id int64
-	err := r.db.Pool.QueryRow(ctx, `
-		INSERT INTO jobs (provider_id, title, company, city_id, region_id, description, requirements, schedule_text,
-			salary_text, language, employment_type, contact_text, contact_url, status)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
-		j.ProviderID, j.Title, j.Company, j.CityID, j.RegionID, j.Description, j.Requirements, j.ScheduleText,
-		j.SalaryText, j.Language, j.EmploymentType, j.ContactText, j.ContactURL, j.Status).Scan(&id)
-	return id, err
-}
-
 type LookingRepo struct{ db *DB }
 
 func NewLookingRepo(db *DB) *LookingRepo { return &LookingRepo{db: db} }

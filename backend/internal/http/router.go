@@ -80,6 +80,7 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 		optionalAuth := middleware.OptionalAuth(h.JWT, h.Users, h.Guides)
 		api.With(optionalAuth).Get("/providers/{slug}", h.GetProviderPublic)
 		api.Get("/jobs", h.ListJobs)
+		api.Get("/jobs/{id}", h.GetJob)
 		api.Get("/looking-requests", h.ListLookingRequests)
 
 		api.Get("/site", h.GetSite)
@@ -271,6 +272,16 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 			pr.Post("/account/provider/offering-points", h.LinkOfferingPoint)
 			pr.Post("/account/provider/zones", h.UpsertProviderZone)
 			pr.Post("/account/provider/service-suggestions", h.CreateServiceSuggestion)
+			pr.Get("/account/provider/jobs", h.ListProviderJobs)
+			pr.With(
+				middleware.UserRateLimit(10, time.Minute, cfg.TrustProxy),
+				middleware.UserRateLimit(30, time.Hour, cfg.TrustProxy),
+			).Post("/account/provider/jobs", h.CreateProviderJob)
+			pr.Get("/account/provider/jobs/{id}", h.GetProviderJob)
+			pr.Put("/account/provider/jobs/{id}", h.UpdateProviderJob)
+			pr.Delete("/account/provider/jobs/{id}", h.DeleteProviderJob)
+			pr.Post("/account/provider/jobs/{id}/close", h.CloseProviderJob)
+			pr.Post("/account/provider/jobs/{id}/extend", h.ExtendProviderJob)
 			pr.Get("/account/transport/rides", h.ListMyTransportRides)
 			pr.Post("/account/transport/rides", h.CreateTransportRide)
 			pr.Put("/account/transport/rides/{id}", h.UpdateTransportRide)

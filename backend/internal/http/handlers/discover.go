@@ -276,25 +276,6 @@ func (h *Handlers) GetProviderPublic(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, r, 200, dto)
 }
 
-func (h *Handlers) ListJobs(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	var cityID, regionID int64
-	if v, err := strconv.ParseInt(q.Get("city_id"), 10, 64); err == nil {
-		cityID = v
-	}
-	if v, err := strconv.ParseInt(q.Get("region_id"), 10, 64); err == nil {
-		regionID = v
-	}
-	limit, _ := strconv.Atoi(q.Get("limit"))
-	offset, _ := strconv.Atoi(q.Get("offset"))
-	items, total, err := h.Jobs.ListJobs(r.Context(), cityID, regionID, limit, offset)
-	if err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
-		return
-	}
-	response.JSON(w, r, 200, map[string]any{"items": items, "total": total})
-}
-
 func (h *Handlers) ListLookingRequests(w http.ResponseWriter, r *http.Request) {
 	cityID, _ := strconv.ParseInt(r.URL.Query().Get("city_id"), 10, 64)
 	items, err := h.Looking.ListRequests(r.Context(), cityID, 50)

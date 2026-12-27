@@ -42,8 +42,8 @@ const businessPublicStatusSQL = `pr.status IN ('verified', 'moderation')`
 // businessPublicOfferingSQL — послуга, що робить бізнес видимим у каталозі.
 const businessPublicOfferingSQL = `o.status = 'published' AND sc.is_active`
 
-// businessActiveJobSQL — яка вакансія вважається активною.
-const businessActiveJobSQL = `j.status = 'published'`
+// businessActiveJobSQL — яка вакансія вважається активною. Не чекає на фонове архівування.
+const businessActiveJobSQL = `j.status = 'published' AND j.expires_at > NOW()`
 
 // businessInCitySQL — чи працює бізнес pr у місті, що підходить під умову на cities c.
 func businessInCitySQL(cond string) string {

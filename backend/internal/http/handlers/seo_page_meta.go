@@ -122,7 +122,12 @@ func (h *Handlers) GetSpaPageMetaJSON(w http.ResponseWriter, r *http.Request) {
 	host = allowedPageMetaHost(host)
 	key := host + "\n" + path
 
-	w.Header().Set("Cache-Control", "public, max-age=60")
+	live := isVacancyPath(path)
+	if live {
+		w.Header().Set("Cache-Control", "no-store")
+	} else {
+		w.Header().Set("Cache-Control", "public, max-age=60")
+	}
 	if payload, ok := pageMetaCacheGet(key); ok {
 		if !h.Cfg.SiteIndexable {
 			payload["no_index"] = true
@@ -162,6 +167,8 @@ func (h *Handlers) GetSpaPageMetaJSON(w http.ResponseWriter, r *http.Request) {
 	if !h.Cfg.SiteIndexable {
 		payload["no_index"] = true
 	}
-	pageMetaCacheSet(key, payload)
+	if !live {
+		pageMetaCacheSet(key, payload)
+	}
 	response.JSON(w, r, http.StatusOK, payload)
 }

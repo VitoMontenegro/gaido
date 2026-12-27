@@ -80,11 +80,11 @@ func TestServicesSEO_catalogPages(t *testing.T) {
 	root, _ := e.page("/servis")
 	ld := jsonLD(t, root)
 	if root.CrawlBody.H1 != "Українські бізнеси та послуги" || root.Canonical != seoBase+"/" ||
-		ld["BreadcrumbList"] == nil || ld["ItemList"] == nil || ld["FAQPage"] == nil || len(root.CrawlBody.FAQ) != 3 {
+		ld["BreadcrumbList"] == nil || ld["ItemList"] == nil || ld["FAQPage"] == nil || len(root.CrawlBody.FAQ) != 4 {
 		t.Fatalf("root: %+v", root)
 	}
-	if strings.Contains(strings.ToLower(strings.Join(root.JsonLd, "")), "вакансі") {
-		t.Error("root must not promise vacancies yet")
+	if !strings.Contains(strings.Join(root.JsonLd, ""), "Як розмістити вакансію?") {
+		t.Error("root FAQ must explain how to post a vacancy")
 	}
 
 	var categories []string
@@ -125,7 +125,7 @@ func TestServicesSEO_catalogPages(t *testing.T) {
 		t.Fatalf("empty pair: %+v", empty)
 	}
 	for _, path := range []string{"/servis/nope", "/servis/tech", "/servis/jobs", "/servis/beauty/nope",
-		"/servis/nope/" + e.slugA, "/servis/beauty/" + e.slugA + "/x", "/servis/forum", "/servis/vakansii"} {
+		"/servis/nope/" + e.slugA, "/servis/beauty/" + e.slugA + "/x", "/servis/forum", "/servis/vakansii/x", "/servis/vakansii/x-999999999999", "/servis/vakansii/x/y"} {
 		if p, _ := e.page(path); p.Found {
 			t.Errorf("%s must be unknown: %+v", path, p)
 		}

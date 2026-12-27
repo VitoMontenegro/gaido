@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -221,6 +222,16 @@ func (h *Handlers) writeServicesSitemap(ctx context.Context, base, today string,
 		if cats, err := h.Providers.ListCategories(ctx); err == nil {
 			for _, c := range cats {
 				writeURL(base+"/"+c.Slug, today)
+			}
+		}
+	}
+	if h.Jobs != nil {
+		if jobs, err := h.Jobs.ListSitemapJobs(ctx, 5000); err != nil {
+			h.Log.Error("sitemap: jobs", "error", err)
+		} else if len(jobs) > 0 {
+			writeURL(base+"/vakansii", today)
+			for _, j := range jobs {
+				writeURL(base+"/vakansii/"+j.Slug+"-"+strconv.FormatInt(j.ID, 10), j.UpdatedAt.Format("2006-01-02"))
 			}
 		}
 	}

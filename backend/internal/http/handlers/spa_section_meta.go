@@ -253,6 +253,14 @@ func (h *Handlers) resolveServicesMeta(ctx context.Context, path, base string) *
 
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	switch parts[0] {
+	case "vakansii":
+		switch len(parts) {
+		case 1:
+			return h.vacanciesMeta(ctx, base, defaultImage)
+		case 2:
+			return h.vacancyMeta(ctx, base, defaultImage, parts[1])
+		}
+		return nil
 	case "provider":
 		if len(parts) != 2 {
 			return nil

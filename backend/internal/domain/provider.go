@@ -94,24 +94,6 @@ type ServiceZone struct {
 	CenterLng  float64 `json:"center_lng,omitempty"`
 }
 
-type Job struct {
-	ID              int64  `json:"id"`
-	ProviderID      *int64 `json:"provider_id,omitempty"`
-	Title           string `json:"title"`
-	Company         string `json:"company"`
-	CityID          *int64 `json:"city_id,omitempty"`
-	RegionID        *int64 `json:"region_id,omitempty"`
-	Description     string `json:"description"`
-	Requirements    string `json:"requirements"`
-	ScheduleText    string `json:"schedule_text"`
-	SalaryText      string `json:"salary_text"`
-	Language        string `json:"language"`
-	EmploymentType  string `json:"employment_type"`
-	ContactText     string `json:"contact_text,omitempty"`
-	ContactURL      string `json:"contact_url,omitempty"`
-	Status          string `json:"status"`
-}
-
 type LookingRequest struct {
 	ID          int64     `json:"id"`
 	AuthorID    int64     `json:"author_id"`

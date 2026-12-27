@@ -384,7 +384,7 @@ func (s *Seeder) seedDemoJobs(ctx context.Context, providers map[string]int64) e
 				providerID = &id
 			}
 		}
-		_, err := jobs.CreateJob(ctx, &domain.Job{
+		err := jobs.SeedJob(ctx, &domain.Job{
 			ProviderID: providerID, Title: spec.title, Company: spec.company, CityID: cityID,
 			Description: spec.description, Requirements: spec.requirements, ScheduleText: spec.schedule,
 			SalaryText: spec.salary, Language: "uk", EmploymentType: spec.employment,
