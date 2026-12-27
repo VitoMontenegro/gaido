@@ -1,12 +1,13 @@
 import type { BusinessQuery, BusinessSort } from '@gaido/api-client/api/types/businesses'
 
-/** Стан каталогу. Повністю живе в адресі: /<категорія>/<місто>?q=…&verified=1&online=1&sort=…&map=1 */
+/** Стан каталогу. Повністю живе в адресі: /<категорія>/<місто>?q=…&verified=1&online=1&jobs=1&sort=…&map=1 */
 export type CatalogState = {
   category: string
   city: string
   q: string
   verified: boolean
   online: boolean
+  jobs: boolean
   sort: BusinessSort
   map: boolean
 }
@@ -34,6 +35,7 @@ export function readCatalogState(route: CatalogRoute, params: URLSearchParams): 
     q: (params.get('q') ?? '').trim().slice(0, SEARCH_MAX_LENGTH),
     verified: params.get('verified') === '1',
     online: params.get('online') === '1',
+    jobs: params.get('jobs') === '1',
     sort: sort === 'new' || sort === 'nearest' ? sort : 'recommended',
     map: params.get('map') === '1',
   }
@@ -47,12 +49,13 @@ export function catalogPath(category: string, city: string): string {
 }
 
 export function catalogHref(state: Partial<CatalogState>): string {
-  const { category = '', city = '', q = '', verified, online, sort, map } = state
+  const { category = '', city = '', q = '', verified, online, jobs, sort, map } = state
   const params = new URLSearchParams()
   if (city && !category) params.set('city', city)
   if (q.trim()) params.set('q', q.trim())
   if (verified) params.set('verified', '1')
   if (online) params.set('online', '1')
+  if (jobs) params.set('jobs', '1')
   if (sort && sort !== 'recommended') params.set('sort', sort)
   if (map) params.set('map', '1')
   const search = params.toString()
@@ -77,7 +80,7 @@ export function legacyCatalogHref(route: CatalogRoute, params: URLSearchParams):
 
 /** Чи змінено щось, крім сторінки категорії або міста. */
 export function hasExtraFilters(state: CatalogState): boolean {
-  return Boolean(state.q || state.verified || state.online)
+  return Boolean(state.q || state.verified || state.online || state.jobs)
 }
 
 export function businessQuery(state: CatalogState, point: { lat: number; lng: number } | null): BusinessQuery {
@@ -87,6 +90,7 @@ export function businessQuery(state: CatalogState, point: { lat: number; lng: nu
     q: state.q || undefined,
     verified: state.verified ? '1' : undefined,
     online: state.online ? '1' : undefined,
+    jobs: state.jobs ? '1' : undefined,
     sort: state.sort === 'recommended' ? undefined : state.sort,
     ...(state.sort === 'nearest' && point ? { lat: point.lat, lng: point.lng } : {}),
   }

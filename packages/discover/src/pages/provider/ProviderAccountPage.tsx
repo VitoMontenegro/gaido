@@ -11,6 +11,7 @@ import { cn } from '@gaido/ui-primitives/cn'
 import { FOCUS_RING } from '../../components/catalog/focusRing'
 import BusinessForm from '../../components/provider/BusinessForm'
 import PointLocationForm, { VISIBILITY_LABELS } from '../../components/provider/PointLocationForm'
+import JobsCabinet, { JOBS_SECTION_ID } from '../../components/jobs/JobsCabinet'
 import { businessFormValues, type BusinessFormValues } from '../../lib/businessForm'
 import { forgetBusinessForm } from '../../lib/returnTo'
 import { Seo } from '../../lib/seo'
@@ -145,6 +146,14 @@ export default function ProviderAccountPage() {
           />
         )}
 
+        {profile && hasBusiness && (
+          <JobsCabinet
+            categories={categories.data.items}
+            readOnly={blocked}
+            defaults={{ category: data.category?.slug, city_id: data.city_id }}
+          />
+        )}
+
         {profile && hasBusiness && !blocked && (
           <>
             <section className="space-y-4" aria-labelledby="points-title">
@@ -197,6 +206,9 @@ function StatusNote({ account }: { account: ProviderAccount }) {
       <p>{text}</p>
       <Link to={`/provider/${profile.website_slug}`} className={cn('link-accent rounded text-sm', FOCUS_RING)}>
         Переглянути картку
+      </Link>
+      <Link to={{ hash: JOBS_SECTION_ID }} className={cn('link-accent rounded text-sm', FOCUS_RING)}>
+        Вакансії
       </Link>
     </div>
   )

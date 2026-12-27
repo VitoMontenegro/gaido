@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { notificationsApi, type NotificationItem } from '@gaido/api-client/api/notifications'
 import { useNotifications } from '@gaido/api-client/hooks/useNotifications'
 
@@ -13,6 +14,7 @@ const LABELS: Record<string, string> = {
   INQUIRY_HELP: 'Запит допомоги в чаті',
   REVIEW_COMMENT: 'Відповідь на відгук',
   REVIEW_DISPUTE: 'Оскарження відгуку',
+  JOB_EXPIRING: 'Термін вакансії спливає',
 }
 
 type DisputePayload = {
@@ -31,7 +33,18 @@ function parsePayload(raw: string): DisputePayload | null {
   }
 }
 
+function JobExpiringBody({ payload }: { payload: string }) {
+  const data = parsePayload(payload) as { title?: string } | null
+  return (
+    <div className="mt-2 space-y-1 text-sm text-ink">
+      {data?.title && <p className="wrap-anywhere">{data.title}</p>}
+      <Link to="/account/provider#vakansii" className="link-accent text-sm">Відкрити вакансії</Link>
+    </div>
+  )
+}
+
 function NotificationBody({ item }: { item: NotificationItem }) {
+  if (item.type === 'JOB_EXPIRING') return <JobExpiringBody payload={item.payload} />
   if (item.type !== 'REVIEW_DISPUTE') return null
   const data = parsePayload(item.payload)
   if (!data) return null

@@ -17,6 +17,7 @@ export const NOTIFICATION_LABELS: Record<string, string> = {
   TOUR_APPROVED: 'Тур погоджено',
   TOUR_REJECTED: 'Тур відхилено',
   TOUR_UNPUBLISHED: 'Тур знято з публікації',
+  JOB_EXPIRING: 'Термін вакансії спливає',
 }
 
 export type InquiryNotifPayload = {
@@ -47,6 +48,8 @@ export function notificationHref(type: string, payload: string, isGuide: boolean
     if (type === 'TOUR_INQUIRY_NEW') return `/account/tours/inquiries/${data.tour_inquiry_id}`
     return `/account/tour-inquiries/${data.tour_inquiry_id}`
   }
+  // Кабінет бізнесу живе в розділі /servis.
+  if (type === 'JOB_EXPIRING') return '/account/provider#vakansii'
   if (type === 'TOUR_REVIEW_REQUESTED') return '/admin?tab=tours'
   if (type.startsWith('TOUR_') && data?.tour_id) return `/account/tours/${data.tour_id}/edit`
   if (data?.inquiry_id) {

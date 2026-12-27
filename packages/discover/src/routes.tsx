@@ -31,6 +31,8 @@ function GuidesCanonicalRedirect() {
 const CatalogPage = lazyImport(() => import('@gaido/discover/pages/CatalogPage'))
 const NotFoundPage = lazyImport(() => import('@gaido/discover/pages/NotFoundPage'))
 const ProviderPage = lazyImport(() => import('@gaido/discover/pages/ProviderPage'))
+const VacanciesPage = lazyImport(() => import('@gaido/discover/pages/VacanciesPage'))
+const VacancyPage = lazyImport(() => import('@gaido/discover/pages/VacancyPage'))
 const ProviderAccountPage = lazyImport(() => import('@gaido/discover/pages/provider/ProviderAccountPage'))
 const LoginPage = lazyImport(() => import('@gaido/discover/pages/AuthPages').then((m) => ({ default: m.default })))
 const RegisterTouristPage = lazyImport(() => import('@gaido/discover/pages/AuthPages').then((m) => ({ default: m.RegisterTouristPage })))
@@ -50,6 +52,8 @@ export function discoverPublicRoutes() {
       <Route index element={<Lazy><CatalogPage /></Lazy>} />
       <Route path="discover" element={<DiscoverRedirect />} />
       <Route path="provider/:slug" element={<Lazy><ProviderPage /></Lazy>} />
+      <Route path="vakansii" element={<Lazy><VacanciesPage /></Lazy>} />
+      <Route path="vakansii/:ref" element={<Lazy><VacancyPage /></Lazy>} />
       <Route path="login" element={<Lazy><LoginPage /></Lazy>} />
       <Route path="register" element={<Lazy><RegisterTouristPage /></Lazy>} />
       <Route path="forgot-password" element={<Lazy><ForgotPasswordPage /></Lazy>} />

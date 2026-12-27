@@ -23,6 +23,17 @@ type SeoProps = {
   jsonLd?: Record<string, unknown> | Record<string, unknown>[]
 }
 
+/** Блоки JSON-LD з відповіді /seo/page-meta. */
+export function parseJsonLd(blocks: string[] | undefined): Record<string, unknown>[] {
+  return (blocks ?? []).flatMap((block) => {
+    try {
+      return [JSON.parse(block) as Record<string, unknown>]
+    } catch {
+      return []
+    }
+  })
+}
+
 export function DefaultSocialMeta() {
   const ogImage = resolveOgImage()
 

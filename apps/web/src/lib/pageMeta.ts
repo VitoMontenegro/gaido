@@ -56,11 +56,14 @@ function fallbackMeta(_path: string): PageMeta {
   }
 }
 
+/** Вакансію закривають і її термін спливає, тому стара відповідь не годиться. */
+const LIVE_PATH = /^(?:\/servis)?\/vakansii(?:\/|$)/
+
 export async function fetchPageMeta(pathname: string): Promise<PageMeta> {
   const path = pathname.startsWith('/') ? pathname : `/${pathname}`
   const url = `${apiBase()}/api/v1/seo/page-meta?path=${encodeURIComponent(path)}&host=${encodeURIComponent(siteHostFromEnv())}`
   try {
-    const res = await fetch(url, { next: { revalidate: 60 } })
+    const res = await fetch(url, LIVE_PATH.test(path) ? { cache: 'no-store' } : { next: { revalidate: 60 } })
     if (!res.ok) return fallbackMeta(path)
     const meta = (await res.json()) as PageMeta
     if (meta.found === false) {

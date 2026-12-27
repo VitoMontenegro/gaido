@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { notificationsApi, type NotificationItem } from '@gaido/api-client/api/notifications'
 import { useNotifications } from '@gaido/api-client/hooks/useNotifications'
+import { servicesUrl } from '@gaido/site-urls/site'
 import { NOTIFICATION_LABELS } from '../lib/notificationLabels'
 
 type DisputePayload = {
@@ -20,6 +21,13 @@ function parsePayload(raw: string): DisputePayload | null {
 }
 
 function NotificationBody({ item }: { item: NotificationItem }) {
+  if (item.type === 'JOB_EXPIRING') {
+    return (
+      <a href={servicesUrl('/account/provider#vakansii')} className="mt-2 inline-block text-sm text-ink underline">
+        Відкрити вакансії
+      </a>
+    )
+  }
   if (item.type !== 'REVIEW_DISPUTE') return null
   const data = parsePayload(item.payload)
   if (!data) return null

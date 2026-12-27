@@ -5,8 +5,8 @@ const p = (search: string) => new URLSearchParams(search)
 
 describe('catalog state in the URL', () => {
   it('survives a round trip', () => {
-    const state = readCatalogState({ category: 'beauty', city: 'berlin' }, p('q=манікюр&verified=1&online=1&sort=new&map=1'))
-    expect(state).toEqual({ category: 'beauty', city: 'berlin', q: 'манікюр', verified: true, online: true, sort: 'new', map: true })
+    const state = readCatalogState({ category: 'beauty', city: 'berlin' }, p('q=манікюр&verified=1&online=1&jobs=1&sort=new&map=1'))
+    expect(state).toEqual({ category: 'beauty', city: 'berlin', q: 'манікюр', verified: true, online: true, jobs: true, sort: 'new', map: true })
     const url = new URL(catalogHref(state), 'http://x')
     expect(url.pathname).toBe('/beauty/berlin')
     expect(readCatalogState({ category: 'beauty', city: 'berlin' }, url.searchParams)).toEqual(state)
@@ -23,6 +23,13 @@ describe('catalog state in the URL', () => {
     expect(state.sort).toBe('recommended')
     expect(state.verified).toBe(false)
     expect(hasExtraFilters(state)).toBe(false)
+  })
+
+  it('keeps the vacancy filter', () => {
+    const state = readCatalogState({}, p('jobs=1'))
+    expect(hasExtraFilters(state)).toBe(true)
+    expect(catalogHref(state)).toBe('/?jobs=1')
+    expect(businessQuery(state, null)).toMatchObject({ jobs: '1' })
   })
 
   it('sends coordinates only when sorting by distance', () => {

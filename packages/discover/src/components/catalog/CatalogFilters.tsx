@@ -81,6 +81,7 @@ export default function CatalogFilters({ state, categories, cityName, onChange, 
         <div className="flex flex-wrap gap-3 md:col-span-2 xl:flex-1">
           <Toggle pressed={state.verified} onClick={() => onChange({ verified: !state.verified })}>Перевірені</Toggle>
           <Toggle pressed={state.online} onClick={() => onChange({ online: !state.online })}>Онлайн</Toggle>
+          <Toggle pressed={state.jobs} onClick={() => onChange({ jobs: !state.jobs })}>Є вакансії</Toggle>
           <button type="button" className={cn('btn-secondary min-h-12 gap-2 px-4 max-sm:w-full sm:ml-auto', FOCUS_RING)} onClick={onOpenMap}>
             <MapIcon className="h-5 w-5" aria-hidden />
             Мапа на весь екран

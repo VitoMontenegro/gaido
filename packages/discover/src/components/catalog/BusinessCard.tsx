@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckBadgeIcon, GlobeAltIcon, MapPinIcon, StarIcon } from '@heroicons/react/24/solid'
+import { BriefcaseIcon, CheckBadgeIcon, GlobeAltIcon, MapPinIcon, StarIcon } from '@heroicons/react/24/solid'
 import type { BusinessListItem } from '@gaido/api-client/api/types/businesses'
 import { resolveMediaUrl } from '@gaido/api-client/api/http'
 import { useRevealContacts } from '@gaido/api-client/hooks/useRevealContacts'
@@ -59,7 +59,7 @@ export default function BusinessCard({ item, icon }: { item: BusinessListItem; i
     <article className="flex h-full flex-col overflow-hidden rounded-[28px] border border-divider bg-surface shadow-[0_2px_10px_rgba(0,0,0,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)]">
       <div className="relative aspect-16/10 bg-sand-100">
         <Cover key={item.cover_url} item={item} icon={icon} />
-        {(item.is_verified || item.is_online) && (
+        {(item.is_verified || item.is_online || item.jobs_count > 0) && (
           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
             {item.is_verified && (
               <Badge>
@@ -72,6 +72,18 @@ export default function BusinessCard({ item, icon }: { item: BusinessListItem; i
                 <GlobeAltIcon className="h-4 w-4 text-teal" aria-hidden />
                 Онлайн
               </Badge>
+            )}
+            {item.jobs_count > 0 && (
+              <Link
+                to={`${href}?tab=vakansii`}
+                aria-label={`Є вакансії: ${item.jobs_count}, ${item.name}`}
+                className={cn('rounded-md no-underline', FOCUS_RING)}
+              >
+                <Badge>
+                  <BriefcaseIcon className="h-4 w-4 text-teal" aria-hidden />
+                  Є вакансії · {item.jobs_count}
+                </Badge>
+              </Link>
             )}
           </div>
         )}

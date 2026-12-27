@@ -32,7 +32,7 @@ import {
   type CatalogState,
 } from '../lib/catalogUrl'
 import { plural } from '../lib/plural'
-import { Seo } from '../lib/seo'
+import { parseJsonLd, Seo } from '../lib/seo'
 import NotFoundPage from './NotFoundPage'
 
 const HERO_SUBTITLE = 'Знайдіть україномовних спеціалістів і сервіси поруч з вами'
@@ -41,16 +41,6 @@ const HERO_SUBTITLE = 'Знайдіть україномовних спеціа�
 const EMPTY_PARAGRAPH = 'Поки що тут немає закладів'
 
 const GRID = 'grid gap-4 md:grid-cols-2 xl:grid-cols-4'
-
-function parseJsonLd(blocks: string[] | undefined): Record<string, unknown>[] {
-  return (blocks ?? []).flatMap((block) => {
-    try {
-      return [JSON.parse(block) as Record<string, unknown>]
-    } catch {
-      return []
-    }
-  })
-}
 
 /** Посилання на міста з crawl_body мають повну адресу; для SPA лишаємо шлях усередині розділу. */
 function sectionPath(link: SeoCrawlLink): string {

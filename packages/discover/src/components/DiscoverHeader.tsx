@@ -73,6 +73,16 @@ export default function DiscoverHeader() {
           <div className="flex h-14 items-center gap-3 md:h-18 md:gap-6">
             <BrandLogo compactOnMobile homeTo="/" variant={solidHeader ? 'default' : 'inverse'} />
             <nav className="ml-auto hidden items-center gap-1 md:flex" aria-label="Розділи">
+              <Link
+                to="/vakansii"
+                aria-current={location.pathname === '/vakansii' ? 'page' : undefined}
+                className={cn(
+                  'rounded-xl px-3 py-2 text-sm transition',
+                  solidHeader ? 'text-ink hover:bg-sand-100' : 'text-white/90 hover:bg-white/10',
+                )}
+              >
+                Вакансії
+              </Link>
               {sectionLinksExcept('services').map((item) => (
                 <a
                   key={item.id}
@@ -130,6 +140,11 @@ export default function DiscoverHeader() {
           <button type="button" className="absolute inset-0 bg-ink/25 backdrop-blur-[2px]" aria-label="Закрити меню" onClick={() => setMenuOpen(false)} />
           <nav id="mobile-nav" className="absolute inset-x-0 top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-divider bg-page px-5 py-4 shadow-[0_16px_40px_rgba(0,0,0,0.08)]" aria-label="Мобільна навігація">
             <ul className="space-y-1">
+              <li>
+                <Link to="/vakansii" className="flex min-h-11 items-center rounded-xl px-3 text-base font-medium text-ink transition hover:bg-sand-100">
+                  Вакансії
+                </Link>
+              </li>
               {sectionLinksExcept('services').map((item) => (
                 <li key={item.id}>
                   <a href={item.href()} className="flex min-h-11 items-center rounded-xl px-3 text-base font-medium text-ink transition hover:bg-sand-100">
