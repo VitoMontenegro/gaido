@@ -64,12 +64,13 @@ func scanJob(row pgx.CollectableRow) (domain.Job, error) {
 		j.Category = &cat
 	}
 	j.Business = &b
-	j.Slug = jobSlug(j.Title)
+	j.Slug = listingSlug(j.Title, "vakansiia")
 	return j, err
 }
 
-func jobSlug(title string) string {
-	return strings.Trim(strings.ReplaceAll(identity.ProfileSlug(title, "vakansiia"), "_", "-"), "-")
+// listingSlug — частина адреси з назви вакансії або оголошення.
+func listingSlug(title, fallback string) string {
+	return strings.Trim(strings.ReplaceAll(identity.ProfileSlug(title, fallback), "_", "-"), "-")
 }
 
 type JobRepo struct{ db *DB }
@@ -147,7 +148,7 @@ func (r *JobRepo) ListSitemapJobs(ctx context.Context, limit int) ([]JobSitemapE
 		var e JobSitemapEntry
 		var title string
 		err := row.Scan(&e.ID, &title, &e.UpdatedAt)
-		e.Slug = jobSlug(title)
+		e.Slug = listingSlug(title, "vakansiia")
 		return e, err
 	})
 }

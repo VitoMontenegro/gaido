@@ -122,7 +122,7 @@ func (h *Handlers) GetSpaPageMetaJSON(w http.ResponseWriter, r *http.Request) {
 	host = allowedPageMetaHost(host)
 	key := host + "\n" + path
 
-	live := isVacancyPath(path)
+	live := isVacancyPath(path) || isForumPath(path)
 	if live {
 		w.Header().Set("Cache-Control", "no-store")
 	} else {

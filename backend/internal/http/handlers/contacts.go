@@ -62,7 +62,7 @@ func (h *Handlers) RevealContacts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch req.Type {
-	case "guide", "tour", "carrier", "ride", "provider", "job":
+	case "guide", "tour", "carrier", "ride", "provider", "job", "classified":
 	default:
 		response.Error(w, r, apperrors.ErrValidation)
 		return
@@ -166,6 +166,12 @@ func (h *Handlers) contactsFor(r *http.Request, kind string, id int64) map[strin
 			return nil
 		}
 		return jobContacts(j)
+	case "classified":
+		c, err := h.Classifieds.GetForReveal(ctx, uid, id)
+		if err != nil || c == nil {
+			return nil
+		}
+		return listingContacts(c.ContactText, c.ContactURL)
 	}
 	return nil
 }

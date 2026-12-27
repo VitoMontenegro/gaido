@@ -1,6 +1,7 @@
 import { api, apiBlob } from './http'
 import { buildUploadForm, type UploadFile } from './upload'
 import type { SiteContentPayload } from './types/site'
+import type { ClassifiedStatus } from './types/classifieds'
 
 export type AdminGuideDocument = {
   id: number
@@ -148,6 +149,8 @@ export type AdminComplaint = {
   created_at: string
   reporter_login: string
   reporter_email: string
+  /** Лише для classified; null — інший тип або оголошення вже видалено. */
+  target: { title: string; slug: string; status: ClassifiedStatus } | null
 }
 
 export type MailSettings = {

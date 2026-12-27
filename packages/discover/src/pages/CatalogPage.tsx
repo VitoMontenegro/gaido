@@ -18,6 +18,7 @@ import CatalogSearch from '../components/catalog/CatalogSearch'
 import CategoryGrid from '../components/catalog/CategoryGrid'
 import EmptyState from '../components/catalog/EmptyState'
 import { FOCUS_RING } from '../components/catalog/focusRing'
+import ForumTeaser from '../components/forum/ForumTeaser'
 import Breadcrumbs from '../components/Breadcrumbs'
 import HomeHero from '../components/HomeHero'
 import { useLocation as useSavedLocation } from '../contexts/LocationContext'
@@ -296,6 +297,8 @@ function Catalog({ state }: { state: CatalogState }) {
             </>
           )}
         </section>
+
+        {isHome && <ForumTeaser />}
 
         <AddBusinessCta />
 

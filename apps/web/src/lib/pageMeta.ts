@@ -56,8 +56,8 @@ function fallbackMeta(_path: string): PageMeta {
   }
 }
 
-/** Вакансію закривають і її термін спливає, тому стара відповідь не годиться. */
-const LIVE_PATH = /^(?:\/servis)?\/vakansii(?:\/|$)/
+/** Вакансію чи оголошення знімають і їхній термін спливає, тому стара відповідь не годиться. */
+const LIVE_PATH = /^(?:\/servis)?\/(?:vakansii|forum)(?:\/|$)/
 
 export async function fetchPageMeta(pathname: string): Promise<PageMeta> {
   const path = pathname.startsWith('/') ? pathname : `/${pathname}`

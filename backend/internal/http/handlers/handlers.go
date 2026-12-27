@@ -1,12 +1,17 @@
 package handlers
 
 import (
+	"context"
+	"errors"
 	"log/slog"
+	"net/http"
 
+	"github.com/vitomonte/experts-tourister/internal/apperrors"
 	"github.com/vitomonte/experts-tourister/internal/auth"
 	"github.com/vitomonte/experts-tourister/internal/auth/oauth"
 	redisclient "github.com/vitomonte/experts-tourister/internal/cache/redis"
 	"github.com/vitomonte/experts-tourister/internal/config"
+	"github.com/vitomonte/experts-tourister/internal/http/response"
 	"github.com/vitomonte/experts-tourister/internal/media"
 	"github.com/vitomonte/experts-tourister/internal/rbac"
 	"github.com/vitomonte/experts-tourister/internal/repo/postgres"
@@ -59,6 +64,7 @@ type Handlers struct {
 	Carriers          *postgres.CarrierRepo
 	TransportBookings *postgres.TransportBookingRepo
 	Jobs              *postgres.JobRepo
+	Classifieds       *postgres.ClassifiedRepo
 	Looking           *postgres.LookingRepo
 	EmailTokens       *postgres.EmailTokenRepo
 	Mail              *mailsvc.Service
@@ -70,4 +76,15 @@ type Handlers struct {
 	Turnstile         *turnstile.Service
 	// Tours — багатоденні тури, організатори, заїзди, заявки.
 	Tours *tour.Repo
+}
+
+// serverError пише збій у журнал і відповідає 500. Запит, який скасував сам відвідувач
+// (закрив сторінку, змінив фільтр), збоєм не є: 499, як у nginx, без запису ERROR.
+func (h *Handlers) serverError(w http.ResponseWriter, r *http.Request, msg string, err error, attrs ...any) {
+	if errors.Is(err, context.Canceled) && r.Context().Err() != nil {
+		response.Error(w, r, apperrors.ErrClientClosed)
+		return
+	}
+	h.Log.Error(msg, append(attrs, "error", err)...)
+	response.Error(w, r, apperrors.ErrInternal)
 }

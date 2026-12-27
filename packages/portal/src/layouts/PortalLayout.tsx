@@ -78,7 +78,7 @@ export function PortalAdminLayout() {
             Вийти
           </button>
         </aside>
-        <div>
+        <div className="min-w-0">
           <ErrorBoundary>
             <Outlet />
           </ErrorBoundary>

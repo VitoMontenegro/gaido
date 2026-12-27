@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { notificationsApi, type NotificationItem } from '@gaido/api-client/api/notifications'
 import { useNotifications } from '@gaido/api-client/hooks/useNotifications'
+import { classifiedPath, MY_CLASSIFIEDS_PATH } from '../lib/classifieds'
 
 const LABELS: Record<string, string> = {
   EXCURSION_APPROVED: 'Екскурсію схвалено',
@@ -15,6 +16,10 @@ const LABELS: Record<string, string> = {
   REVIEW_COMMENT: 'Відповідь на відгук',
   REVIEW_DISPUTE: 'Оскарження відгуку',
   JOB_EXPIRING: 'Термін вакансії спливає',
+  CLASSIFIED_PUBLISHED: 'Оголошення опубліковано',
+  CLASSIFIED_REJECTED: 'Оголошення відхилено',
+  CLASSIFIED_UNPUBLISHED: 'Оголошення знято з публікації',
+  CLASSIFIED_EXPIRING: 'Термін оголошення спливає',
 }
 
 type DisputePayload = {
@@ -43,7 +48,25 @@ function JobExpiringBody({ payload }: { payload: string }) {
   )
 }
 
+function ClassifiedBody({ type, payload }: { type: string; payload: string }) {
+  const data = parsePayload(payload) as { classified_id?: number; title?: string; slug?: string; reason?: string } | null
+  const published = type === 'CLASSIFIED_PUBLISHED' && data?.classified_id
+  return (
+    <div className="mt-2 space-y-1 text-sm text-ink">
+      {data?.title && <p className="wrap-anywhere">{data.title}</p>}
+      {data?.reason && <p className="wrap-anywhere">Причина: {data.reason}</p>}
+      <Link
+        to={published ? classifiedPath({ id: data.classified_id!, slug: data.slug ?? '' }) : MY_CLASSIFIEDS_PATH}
+        className="link-accent text-sm"
+      >
+        {published ? 'Переглянути оголошення' : 'Мої оголошення'}
+      </Link>
+    </div>
+  )
+}
+
 function NotificationBody({ item }: { item: NotificationItem }) {
+  if (item.type.startsWith('CLASSIFIED_')) return <ClassifiedBody type={item.type} payload={item.payload} />
   if (item.type === 'JOB_EXPIRING') return <JobExpiringBody payload={item.payload} />
   if (item.type !== 'REVIEW_DISPUTE') return null
   const data = parsePayload(item.payload)

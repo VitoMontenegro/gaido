@@ -50,7 +50,7 @@ seed-tours-reset:
 seed-tours-clean:
 	cd backend && go run ./cmd/seed -tours-clean
 
-# Демо-бізнеси каталогу /servis/ (8 бізнесів, див. backend/internal/seed/demo_services.go)
+# Демо-бізнеси каталогу /servis/ (8 бізнесів і 6 оголошень форуму, див. backend/internal/seed/demo_services.go)
 seed-services:
 	cd backend && go run ./cmd/seed -services
 

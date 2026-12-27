@@ -34,7 +34,7 @@ const (
 
 var jobTelegramRe = regexp.MustCompile(`^@[A-Za-z0-9_]{4,32}$`)
 
-// jobContactKey визначає канал контакту вакансії. Порожній рядок — контакт не розпізнано.
+// jobContactKey визначає канал контакту вакансії або оголошення. Порожній рядок — контакт не розпізнано.
 func jobContactKey(text string) string {
 	switch {
 	case emailRe.MatchString(text):
@@ -47,11 +47,11 @@ func jobContactKey(text string) string {
 	return ""
 }
 
-// jobContacts — власні контакти вакансії, а якщо їх немає, контакти бізнесу.
+// listingContacts — контакти, вказані в самій вакансії або оголошенні.
 // Посилання лише http(s): старі записи могли зберегти будь-що.
-func jobContacts(j *domain.Job) map[string]string {
+func listingContacts(text, rawURL string) map[string]string {
 	out := map[string]string{}
-	if link, ok := normalizeHTTPURL(j.ContactURL); ok && link != "" {
+	if link, ok := normalizeHTTPURL(rawURL); ok && link != "" {
 		key := "website"
 		if u, err := url.Parse(link); err == nil {
 			switch strings.ToLower(strings.TrimPrefix(u.Hostname(), "www.")) {
@@ -63,10 +63,16 @@ func jobContacts(j *domain.Job) map[string]string {
 		}
 		out[key] = link
 	}
-	text := strings.TrimSpace(j.ContactText)
+	text = strings.TrimSpace(text)
 	if key := jobContactKey(text); key != "" {
 		out[key] = text
 	}
+	return out
+}
+
+// jobContacts — власні контакти вакансії, а якщо їх немає, контакти бізнесу.
+func jobContacts(j *domain.Job) map[string]string {
+	out := listingContacts(j.ContactText, j.ContactURL)
 	if len(out) > 0 {
 		return out
 	}
@@ -109,8 +115,7 @@ func (h *Handlers) ListJobs(w http.ResponseWriter, r *http.Request) {
 	}
 	items, total, err := h.Jobs.ListJobs(r.Context(), p)
 	if err != nil {
-		h.Log.Error("list jobs failed", "error", err)
-		response.Error(w, r, apperrors.ErrInternal)
+		h.serverError(w, r, "list jobs failed", err)
 		return
 	}
 	h.setJobChannels(r, items)
@@ -126,8 +131,7 @@ func (h *Handlers) GetJob(w http.ResponseWriter, r *http.Request) {
 	}
 	j, err := h.Jobs.GetPublic(r.Context(), id)
 	if err != nil {
-		h.Log.Error("get job failed", "job_id", id, "error", err)
-		response.Error(w, r, apperrors.ErrInternal)
+		h.serverError(w, r, "get job failed", err, "job_id", id)
 		return
 	}
 	if j == nil {
@@ -179,8 +183,7 @@ func (h *Handlers) jobProvider(w http.ResponseWriter, r *http.Request, write boo
 func (h *Handlers) respondOwnJob(w http.ResponseWriter, r *http.Request, code int, providerID, id int64) {
 	j, err := h.Jobs.GetByProvider(r.Context(), providerID, id)
 	if err != nil {
-		h.Log.Error("get own job failed", "job_id", id, "error", err)
-		response.Error(w, r, apperrors.ErrInternal)
+		h.serverError(w, r, "get own job failed", err, "job_id", id)
 		return
 	}
 	if j == nil {
@@ -197,8 +200,7 @@ func (h *Handlers) ListProviderJobs(w http.ResponseWriter, r *http.Request) {
 	}
 	items, err := h.Jobs.ListByProvider(r.Context(), providerID)
 	if err != nil {
-		h.Log.Error("list own jobs failed", "provider_id", providerID, "error", err)
-		response.Error(w, r, apperrors.ErrInternal)
+		h.serverError(w, r, "list own jobs failed", err, "provider_id", providerID)
 		return
 	}
 	response.JSON(w, r, 200, map[string]any{"items": h.ownJobs(r, items)})

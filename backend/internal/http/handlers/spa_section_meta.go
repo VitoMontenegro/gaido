@@ -261,6 +261,8 @@ func (h *Handlers) resolveServicesMeta(ctx context.Context, path, base string) *
 			return h.vacancyMeta(ctx, base, defaultImage, parts[1])
 		}
 		return nil
+	case "forum":
+		return h.forumMeta(ctx, base, defaultImage, parts[1:])
 	case "provider":
 		if len(parts) != 2 {
 			return nil
@@ -307,6 +309,10 @@ func (h *Handlers) servicesHomeMeta(ctx context.Context, base, defaultImage stri
 	faq := servicesHomeFAQ(paidContacts)
 	body := newCrawlBody(seoServicesHomeHeading, splitParagraphs(portalHubServicesText)...).
 		withSection("Категорії", nil, links).
+		withSection("Вакансії та оголошення", nil, []CrawlLink{
+			crawlLink(seoVacanciesHeading, absURL(base, "/vakansii")),
+			crawlLink(forumHome.heading, absURL(base, forumHome.path)),
+		}).
 		withFAQ(faq)
 	return (&SpaPageMeta{
 		Title:       pageTitleSuffix(seoServicesHomeTitle),

@@ -28,6 +28,22 @@ function NotificationBody({ item }: { item: NotificationItem }) {
       </a>
     )
   }
+  if (item.type.startsWith('CLASSIFIED_')) {
+    const classified = parsePayload(item.payload) as { classified_id?: number; title?: string; slug?: string; reason?: string } | null
+    const published = item.type === 'CLASSIFIED_PUBLISHED' && classified?.classified_id
+    const path = published
+      ? `/forum/ogoloshennia/${classified.slug ? `${classified.slug}-` : ''}${classified.classified_id}`
+      : '/account/ogoloshennia'
+    return (
+      <div className="mt-2 space-y-1 text-sm text-ink">
+        {classified?.title && <p>{classified.title}</p>}
+        {classified?.reason && <p>Причина: {classified.reason}</p>}
+        <a href={servicesUrl(path)} className="inline-block underline">
+          {published ? 'Переглянути оголошення' : 'Мої оголошення'}
+        </a>
+      </div>
+    )
+  }
   if (item.type !== 'REVIEW_DISPUTE') return null
   const data = parsePayload(item.payload)
   if (!data) return null

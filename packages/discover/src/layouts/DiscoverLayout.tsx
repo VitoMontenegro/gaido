@@ -9,16 +9,21 @@ import CookieBanner from '../components/CookieBanner'
 import { useTelegramBotURL } from '../hooks/useTelegramBotURL'
 import { LocationProvider } from '../contexts/LocationContext'
 import { userDisplayName } from '@gaido/api-client/api/auth'
-import { BUSINESS_FORM_PATH, businessFormPending, rememberBusinessForm } from '../lib/returnTo'
+import { BUSINESS_FORM_PATH, forgetReturn, pendingReturn, rememberReturn } from '../lib/returnTo'
+import { MY_CLASSIFIEDS_PATH } from '../lib/classifieds'
 
-/** Після листа підтвердження чи OAuth людина опиняється на головній — ведемо назад до форми. */
-function useReturnToBusinessForm() {
+/** Після листа підтвердження чи OAuth людина опиняється на головній — ведемо назад, куди вона йшла. */
+function useReturnAfterLogin() {
   const { data: me } = useMe()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const navigate = useNavigate()
   useEffect(() => {
-    if (me && pathname === '/' && businessFormPending()) navigate(BUSINESS_FORM_PATH, { replace: true })
-  }, [me, pathname, navigate])
+    if (!me) return
+    const target = pendingReturn()
+    if (!target) return
+    if (target === pathname + search) forgetReturn()
+    else if (pathname === '/') navigate(target, { replace: true })
+  }, [me, pathname, search, navigate])
 }
 
 function AccountNavLink({ to, children, end }: { to: string; children: React.ReactNode; end?: boolean }) {
@@ -37,7 +42,7 @@ function AccountNavLink({ to, children, end }: { to: string; children: React.Rea
 
 export function DiscoverPublicLayout() {
   useTelegramBotURL()
-  useReturnToBusinessForm()
+  useReturnAfterLogin()
   return (
     <LocationProvider>
       <div className="flex min-h-screen flex-col">
@@ -61,7 +66,8 @@ export function DiscoverAccountLayout() {
   const isAdmin = useHasRole('ROLE_ADMIN')
   const isModerator = useHasRole('ROLE_MODERATOR')
   // Шлях без basename розділу (/servis): саме такий розуміє перенаправлення після входу.
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  useReturnAfterLogin()
 
   if (authLoading || isLoading) {
     return (
@@ -72,7 +78,8 @@ export function DiscoverAccountLayout() {
   }
 
   if (isError || !me) {
-    if (pathname === BUSINESS_FORM_PATH) rememberBusinessForm()
+    // Форма бізнесу та «Мої оголошення» чекають на людину й після листа підтвердження.
+    if (pathname === BUSINESS_FORM_PATH || pathname.startsWith(MY_CLASSIFIEDS_PATH)) rememberReturn(pathname + search)
     return <Navigate to="/login" replace state={{ from: pathname }} />
   }
 
@@ -90,6 +97,7 @@ export function DiscoverAccountLayout() {
             <AccountNavLink to="/account/favorites">Обране</AccountNavLink>
             <AccountNavLink to="/account/settings">Налаштування</AccountNavLink>
             <AccountNavLink to="/account/provider">Мій бізнес</AccountNavLink>
+            <AccountNavLink to={MY_CLASSIFIEDS_PATH}>Мої оголошення</AccountNavLink>
             {(isAdmin || isModerator) && (
               <>
                 {isModerator && <AccountNavLink to="/moderator">Модератор</AccountNavLink>}
@@ -167,7 +175,7 @@ export function DiscoverAdminLayout() {
             Вийти
           </button>
         </aside>
-        <div>
+        <div className="min-w-0">
           <ErrorBoundary>
             <Outlet />
           </ErrorBoundary>

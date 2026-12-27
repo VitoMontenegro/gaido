@@ -10,8 +10,9 @@ import GuideAvatar from './GuideAvatar'
 import GeoCityPicker from '@gaido/ui-primitives/GeoCityPicker'
 import { AdminGuideDocuments } from './AdminGuideDocuments'
 import { guideTypeBadgeLabel } from '../lib/fancybox'
+import { CLASSIFIED_STATUS_LABELS } from '@gaido/api-client/api/types/classifieds'
 
-function statusBadge(status: string) {
+export function statusBadge(status: string) {
   const map: Record<string, string> = {
     ACTIVE: 'bg-emerald-50 text-emerald-700',
     PUBLISHED: 'bg-emerald-50 text-emerald-700',
@@ -30,6 +31,7 @@ function statusBadge(status: string) {
     SUSPENDED: 'bg-red-50 text-red-700',
     RESOLVED: 'bg-emerald-50 text-emerald-700',
     DISMISSED: 'bg-stone-100 text-stone-600',
+    ARCHIVED: 'bg-stone-100 text-stone-600',
   }
   return map[status] ?? 'bg-sand-100 text-stone-600'
 }
@@ -1291,7 +1293,27 @@ export function AdminOfferingsList({ statusFilter }: { statusFilter?: string }) 
   )
 }
 
-export function AdminComplaintsList({ statusFilter }: { statusFilter?: string }) {
+/** Ціль скарги. Оголошення форуму відкривається у вкладці «Форум»: у неопублікованого немає відкритої сторінки. */
+export function ComplaintTarget({ complaint: c, onOpenClassified }: { complaint: AdminComplaint; onOpenClassified: (id: number) => void }) {
+  if (c.target_type !== 'classified') return <>{c.target_type} #{c.target_id}</>
+  if (!c.target) return <>Оголошення #{c.target_id} — видалене</>
+  const path = `/forum/ogoloshennia/${c.target.slug}-${c.target_id}`
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 [overflow-wrap:anywhere]">
+      <button type="button" className="link-accent text-left text-sm" onClick={() => onOpenClassified(c.target_id)}>
+        Оголошення «{c.target.title}»
+      </button>
+      <span className="text-xs text-stone-500">{CLASSIFIED_STATUS_LABELS[c.target.status]}</span>
+      {c.target.status === 'published' && (isServicesSite() ? (
+        <Link to={path} className="text-sm text-teal hover:underline" target="_blank" rel="noreferrer">Відкрита сторінка</Link>
+      ) : (
+        <a href={servicesUrl(path)} className="text-sm text-teal hover:underline" target="_blank" rel="noreferrer">Відкрита сторінка</a>
+      ))}
+    </span>
+  )
+}
+
+export function AdminComplaintsList({ statusFilter, onOpenClassified }: { statusFilter?: string; onOpenClassified: (id: number) => void }) {
   const qc = useQueryClient()
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['admin-complaints', statusFilter ?? 'all'],
@@ -1338,7 +1360,9 @@ export function AdminComplaintsList({ statusFilter }: { statusFilter?: string })
                 <p className="font-medium">{c.reporter_login}</p>
                 <p className="text-xs text-stone-500">{c.reporter_email}</p>
               </td>
-              <td className="px-4 py-2.5 text-stone-600">{c.target_type} #{c.target_id}</td>
+              <td className="px-4 py-2.5 text-stone-600">
+                <ComplaintTarget complaint={c} onOpenClassified={onOpenClassified} />
+              </td>
               <td className="px-4 py-2.5 text-sm text-stone-500">{c.reason}</td>
               <td className="px-4 py-2.5">
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusBadge(c.status.toUpperCase())}`}>
@@ -1380,7 +1404,7 @@ export function AdminComplaintsList({ statusFilter }: { statusFilter?: string })
   )
 }
 
-function ListShell({
+export function ListShell({
   title,
   count,
   toolbar,

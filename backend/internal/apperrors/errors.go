@@ -35,6 +35,7 @@ var (
 	ErrSlugTaken          = New("SLUG_TAKEN", "Ця адреса профілю вже зайнята", 409)
 	ErrReviewExists       = New("REVIEW_ALREADY_EXISTS", "Review already exists for this excursion", 409)
 	ErrDisputeExists      = New("DISPUTE_ALREADY_EXISTS", "Review already disputed", 409)
+	ErrClientClosed       = New("CLIENT_CLOSED_REQUEST", "Client closed request", 499)
 	ErrInternal           = New("INTERNAL_ERROR", "Internal server error", 500)
 	ErrSubscriptionReq    = New("GUIDE_SUBSCRIPTION_REQUIRED", "Guide subscription is required", 403)
 	ErrCarrierProfileReq  = New("CARRIER_PROFILE_REQUIRED", "Спочатку заповніть профіль перевізника", 403)

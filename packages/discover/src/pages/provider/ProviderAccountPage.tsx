@@ -13,7 +13,6 @@ import BusinessForm from '../../components/provider/BusinessForm'
 import PointLocationForm, { VISIBILITY_LABELS } from '../../components/provider/PointLocationForm'
 import JobsCabinet, { JOBS_SECTION_ID } from '../../components/jobs/JobsCabinet'
 import { businessFormValues, type BusinessFormValues } from '../../lib/businessForm'
-import { forgetBusinessForm } from '../../lib/returnTo'
 import { Seo } from '../../lib/seo'
 
 const OFFERING_STATUS: Record<string, string> = {
@@ -34,10 +33,6 @@ export default function ProviderAccountPage() {
   const [initial, setInitial] = useState<BusinessFormValues | null>(null)
   const [saved, setSaved] = useState<BusinessSubmitResult | null>(null)
   const savedRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    forgetBusinessForm()
-  }, [])
 
   useEffect(() => {
     if (!saved) return

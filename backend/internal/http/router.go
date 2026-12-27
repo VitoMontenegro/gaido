@@ -81,6 +81,9 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 		api.With(optionalAuth).Get("/providers/{slug}", h.GetProviderPublic)
 		api.Get("/jobs", h.ListJobs)
 		api.Get("/jobs/{id}", h.GetJob)
+		api.Get("/classifieds/categories", h.ListClassifiedCategories)
+		api.With(optionalAuth).Get("/classifieds", h.ListClassifieds)
+		api.With(optionalAuth).Get("/classifieds/{id}", h.GetClassified)
 		api.Get("/looking-requests", h.ListLookingRequests)
 
 		api.Get("/site", h.GetSite)
@@ -282,6 +285,25 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 			pr.Delete("/account/provider/jobs/{id}", h.DeleteProviderJob)
 			pr.Post("/account/provider/jobs/{id}/close", h.CloseProviderJob)
 			pr.Post("/account/provider/jobs/{id}/extend", h.ExtendProviderJob)
+			// Форум /servis/forum: писати може будь-який акаунт, бізнес не потрібен.
+			pr.Get("/account/classifieds", h.ListMyClassifieds)
+			pr.With(
+				middleware.UserRateLimit(5, time.Minute, cfg.TrustProxy),
+				middleware.UserRateLimit(30, time.Hour, cfg.TrustProxy),
+			).Post("/account/classifieds", h.CreateClassified)
+			pr.With(middleware.UserRateLimit(30, time.Minute, cfg.TrustProxy)).Post("/account/classifieds/media", h.UploadClassifiedMedia)
+			classifiedWrites := pr.With(middleware.UserRateLimit(30, time.Minute, cfg.TrustProxy))
+			pr.Get("/account/classifieds/{id}", h.GetMyClassified)
+			classifiedWrites.Put("/account/classifieds/{id}", h.UpdateClassified)
+			classifiedWrites.Delete("/account/classifieds/{id}", h.DeleteClassified)
+			classifiedWrites.Post("/account/classifieds/{id}/withdraw", h.WithdrawClassified)
+			classifiedWrites.Post("/account/classifieds/{id}/extend", h.ExtendClassified)
+			classifiedWrites.Put("/classifieds/{id}/recommendation", h.RecommendClassified)
+			classifiedWrites.Delete("/classifieds/{id}/recommendation", h.UnrecommendClassified)
+			pr.With(
+				middleware.UserRateLimit(5, time.Minute, cfg.TrustProxy),
+				middleware.UserRateLimit(20, 24*time.Hour, cfg.TrustProxy),
+			).Post("/complaints", h.CreateComplaint)
 			pr.Get("/account/transport/rides", h.ListMyTransportRides)
 			pr.Post("/account/transport/rides", h.CreateTransportRide)
 			pr.Put("/account/transport/rides/{id}", h.UpdateTransportRide)
@@ -334,6 +356,11 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 			mr.Post("/moderator/providers/{id}", h.ModUpdateProvider)
 			mr.Get("/moderator/offerings", h.ModListOfferings)
 			mr.Post("/moderator/offerings/{id}", h.ModUpdateOffering)
+			mr.Get("/moderator/classifieds", h.ModListClassifieds)
+			mr.Get("/moderator/classifieds/{id}", h.ModGetClassified)
+			mr.Post("/moderator/classifieds/{id}/publish", h.ModPublishClassified)
+			mr.Post("/moderator/classifieds/{id}/reject", h.ModRejectClassified)
+			mr.Post("/moderator/classifieds/{id}/unpublish", h.ModUnpublishClassified)
 			mr.Get("/moderator/complaints", h.ModListComplaints)
 			mr.Post("/moderator/complaints/{id}", h.ModUpdateComplaint)
 		})

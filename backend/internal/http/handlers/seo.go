@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -216,7 +217,7 @@ func (h *Handlers) SitemapXML(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(b.String()))
 }
 
-// writeServicesSitemap — категорії, непорожні пари з містом і бізнеси каталогу.
+// writeServicesSitemap — категорії, вакансії, оголошення, непорожні пари з містом і бізнеси каталогу.
 func (h *Handlers) writeServicesSitemap(ctx context.Context, base, today string, writeURL func(loc, lastmod string)) {
 	if h.Providers != nil {
 		if cats, err := h.Providers.ListCategories(ctx); err == nil {
@@ -232,6 +233,23 @@ func (h *Handlers) writeServicesSitemap(ctx context.Context, base, today string,
 			writeURL(base+"/vakansii", today)
 			for _, j := range jobs {
 				writeURL(base+"/vakansii/"+j.Slug+"-"+strconv.FormatInt(j.ID, 10), j.UpdatedAt.Format("2006-01-02"))
+			}
+		}
+	}
+	if h.Classifieds != nil {
+		writeURL(base+"/forum/pravyla", today)
+		if ads, err := h.Classifieds.ListSitemap(ctx, 5000); err != nil {
+			h.Log.Error("sitemap: classifieds", "error", err)
+		} else if len(ads) > 0 {
+			writeURL(base+forumHome.path, today)
+			// Порожня рубрика має noindex, тому її тут немає.
+			for _, page := range forumRubrics {
+				if slices.ContainsFunc(ads, func(c postgres.ClassifiedSitemapEntry) bool { return c.Rubric == page.rubric }) {
+					writeURL(base+page.path, today)
+				}
+			}
+			for _, c := range ads {
+				writeURL(base+"/forum/ogoloshennia/"+c.Slug+"-"+strconv.FormatInt(c.ID, 10), c.UpdatedAt.Format("2006-01-02"))
 			}
 		}
 	}

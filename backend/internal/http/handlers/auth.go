@@ -209,7 +209,9 @@ func (h *Handlers) Refresh(w http.ResponseWriter, r *http.Request) {
 		h.refreshNoSession(w, r)
 		return
 	}
-	_ = h.Users.DeleteRefreshToken(r.Context(), hash)
+	if err := h.Users.RetireRefreshToken(r.Context(), userID, hash); err != nil {
+		h.Log.Warn("retire refresh token", "err", err)
+	}
 	h.WriteTokens(w, r, u.ID, u.Roles)
 }
 func (h *Handlers) Logout(w http.ResponseWriter, r *http.Request) {

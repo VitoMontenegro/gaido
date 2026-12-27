@@ -8,7 +8,8 @@ import CountryCoverList from '../components/CountryCoverList'
 import { ImageUrlField } from '../components/ImageUrlField'
 import { useHasRole, useMe } from '@gaido/api-client/hooks/useAuth'
 import { SiteContentEditor } from '../components/SiteContentEditor'
-import { AdminExcursionsList, AdminGuidesList, AdminReviewsList, AdminUsersList, AdminCarriersList, AdminTransportRidesList, AdminProvidersList, AdminOfferingsList, AdminComplaintsList } from '../components/AdminEntityLists'
+import { AdminExcursionsList, AdminGuidesList, AdminReviewsList, AdminUsersList, AdminCarriersList, AdminTransportRidesList, AdminProvidersList, AdminOfferingsList, AdminComplaintsList, ComplaintTarget } from '../components/AdminEntityLists'
+import AdminClassifieds from '../components/AdminClassifieds'
 import AdminInquiriesPanel from '../components/AdminInquiriesPanel'
 import AdminToursPanel from '../components/AdminToursPanel'
 import AdminAnalyticsRankings from '../components/AdminAnalyticsRankings'
@@ -19,7 +20,7 @@ import { getSiteMode, type SiteMode } from '@gaido/site-urls/site'
 import { BODY_FONT_STACK } from '@gaido/ui-primitives/bodyFont'
 import { useDocumentTitle } from '@gaido/ui-primitives/useDocumentTitle'
 
-type AdminTab = 'analytics' | 'users' | 'guides' | 'excursions' | 'tours' | 'reviews' | 'carriers' | 'vezu' | 'providers' | 'offerings' | 'complaints' | 'inquiries' | 'settings' | 'content' | 'journal' | 'places' | 'audit' | 'cookies'
+type AdminTab = 'analytics' | 'users' | 'guides' | 'excursions' | 'tours' | 'reviews' | 'carriers' | 'vezu' | 'providers' | 'offerings' | 'forum' | 'complaints' | 'inquiries' | 'settings' | 'content' | 'journal' | 'places' | 'audit' | 'cookies'
 
 const ALL_SITES: SiteMode[] = ['portal', 'guides', 'transport', 'services']
 
@@ -33,6 +34,7 @@ const TABS: { id: AdminTab; label: string; siteModes: SiteMode[] }[] = [
   { id: 'vezu', label: 'Vezu рейси', siteModes: ['portal', 'transport'] },
   { id: 'providers', label: 'Автори оголошень', siteModes: ['portal', 'services'] },
   { id: 'offerings', label: 'Оголошення', siteModes: ['portal', 'services'] },
+  { id: 'forum', label: 'Форум', siteModes: ['portal', 'services'] },
   { id: 'complaints', label: 'Скарги', siteModes: ['portal', 'services'] },
   { id: 'inquiries', label: 'Заявки', siteModes: ['portal', 'guides'] },
   { id: 'reviews', label: 'Відгуки', siteModes: ['portal', 'guides'] },
@@ -69,6 +71,7 @@ export default function AdminPage() {
   const [providersFilter, setProvidersFilter] = useState<string | undefined>()
   const [offeringsFilter, setOfferingsFilter] = useState<string | undefined>()
   const [complaintsFilter, setComplaintsFilter] = useState<string | undefined>()
+  const [forumId, setForumId] = useState<number | null>(null)
 
   useEffect(() => {
     const tabs = tabsFor(siteMode)
@@ -121,6 +124,7 @@ export default function AdminPage() {
                 if (t.id === 'providers') setProvidersFilter(undefined)
                 if (t.id === 'offerings') setOfferingsFilter(undefined)
                 if (t.id === 'complaints') setComplaintsFilter(undefined)
+                if (t.id === 'forum') setForumId(null)
                 setTab(t.id)
               }}
               className={tab === t.id
@@ -268,9 +272,13 @@ export default function AdminPage() {
                 </button>
               ))}
             </div>
-            <AdminComplaintsList statusFilter={complaintsFilter} />
+            <AdminComplaintsList
+              statusFilter={complaintsFilter}
+              onOpenClassified={(id) => { setForumId(id); setTab('forum') }}
+            />
           </div>
         )}
+        {tab === 'forum' && <AdminClassifieds focusId={forumId} onFocus={setForumId} />}
         {tab === 'inquiries' && <AdminInquiriesPanel />}
         {tab === 'reviews' && <AdminReviewsList />}
 
@@ -864,7 +872,7 @@ function statusClass(status: string) {
   return 'bg-sand-100 text-stone-600'
 }
 
-type ModSection = 'excursions' | 'reviews' | 'documents' | 'geo' | 'journal' | 'transport' | 'carriers' | 'providers' | 'offerings' | 'complaints'
+type ModSection = 'excursions' | 'reviews' | 'documents' | 'geo' | 'journal' | 'transport' | 'carriers' | 'providers' | 'offerings' | 'forum' | 'complaints'
 
 const MOD_SECTIONS: { id: ModSection; label: string; siteModes: SiteMode[] }[] = [
   { id: 'excursions', label: 'Екскурсії', siteModes: ['portal', 'guides'] },
@@ -875,6 +883,7 @@ const MOD_SECTIONS: { id: ModSection; label: string; siteModes: SiteMode[] }[] =
   { id: 'carriers', label: 'Перевізники', siteModes: ['portal', 'transport'] },
   { id: 'providers', label: 'Автори оголошень', siteModes: ['portal', 'services'] },
   { id: 'offerings', label: 'Оголошення', siteModes: ['portal', 'services'] },
+  { id: 'forum', label: 'Форум', siteModes: ['portal', 'services'] },
   { id: 'complaints', label: 'Скарги', siteModes: ['portal', 'services'] },
   { id: 'journal', label: 'Журнал', siteModes: ['portal', 'guides'] },
 ]
@@ -937,6 +946,7 @@ export function ModeratorPage() {
     enabled: isModerator && section === 'complaints',
   })
 
+  const [forumId, setForumId] = useState<number | null>(null)
   const [geoCountry, setGeoCountry] = useState({ slug: '', name: '' })
   const [geoRegion, setGeoRegion] = useState({ country_id: 0, slug: '', name: '' })
   const [geoCity, setGeoCity] = useState({ country_id: 0, region_id: 0, slug: '', name: '', latitude: 0, longitude: 0 })
@@ -966,7 +976,10 @@ export function ModeratorPage() {
             <button
               key={s.id}
               type="button"
-              onClick={() => setSection(s.id)}
+              onClick={() => {
+                if (s.id === 'forum') setForumId(null)
+                setSection(s.id)
+              }}
               className={section === s.id
                 ? 'rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white'
                 : 'rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium transition hover:bg-sand-100'}
@@ -977,6 +990,8 @@ export function ModeratorPage() {
         </nav>
 
         {section === 'journal' && <ArticlesEditor apiBase="moderator" />}
+
+        {section === 'forum' && <AdminClassifieds focusId={forumId} onFocus={setForumId} />}
 
         {section === 'transport' && (
           <div className="card">
@@ -1076,9 +1091,11 @@ export function ModeratorPage() {
             <ul className="space-y-2">
               {(modComplaints?.items ?? []).map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sand-50 px-3 py-2">
-                  <div>
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
                     <span className="font-medium">{c.reporter_login}</span>
-                    <span className="text-muted"> про {c.target_type} #{c.target_id}</span>
+                    <span className="text-muted"> про </span>
+                    <ComplaintTarget complaint={c} onOpenClassified={(id) => { setForumId(id); setSection('forum') }} />
+                    <p className="text-sm text-muted">{c.reason}</p>
                   </div>
                   <div className="flex gap-2">
                     {c.status === 'open' && (

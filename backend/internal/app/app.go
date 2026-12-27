@@ -99,6 +99,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		Carriers:          postgres.NewCarrierRepo(db),
 		TransportBookings: postgres.NewTransportBookingRepo(db),
 		Jobs:              postgres.NewJobRepo(db),
+		Classifieds:       postgres.NewClassifiedRepo(db),
 		Looking:           postgres.NewLookingRepo(db),
 		EmailTokens:       postgres.NewEmailTokenRepo(db),
 		Inquiries:         postgres.NewInquiryRepo(db),
@@ -150,7 +151,7 @@ func (a *App) startBackgroundJobs() {
 
 const listingExpiryStartDelay = 30 * time.Second
 
-// startListingExpiryLoop нагадує про завершення терміну вакансій і архівує прострочені.
+// startListingExpiryLoop нагадує про завершення терміну вакансій і оголошень та архівує прострочені.
 func (a *App) startListingExpiryLoop(ctx context.Context) {
 	h := a.handlers
 	svc := &expiry.Service{
@@ -159,6 +160,11 @@ func (a *App) startListingExpiryLoop(ctx context.Context) {
 			Name: "jobs", Claim: h.Jobs.ClaimExpiryReminder, Archive: h.Jobs.ArchiveExpired,
 			Letter: func(m domain.ExpiryReminder) mailsvc.Letter {
 				return mailsvc.JobExpiringLetter(a.cfg.PublicBaseURL, m.FirstName, m.Title, m.ExpiresAt)
+			},
+		}, {
+			Name: "classifieds", Claim: h.Classifieds.ClaimExpiryReminder, Archive: h.Classifieds.ArchiveExpired,
+			Letter: func(m domain.ExpiryReminder) mailsvc.Letter {
+				return mailsvc.ClassifiedExpiringLetter(a.cfg.PublicBaseURL, m.FirstName, m.Title, m.ExpiresAt)
 			},
 		}},
 		Notified: func(ctx context.Context, userID int64) {

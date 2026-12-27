@@ -665,6 +665,11 @@ func testPNG(t *testing.T) []byte {
 
 func uploadBusinessPhoto(t *testing.T, a *app.App, token, mime string, data []byte) smokeResp {
 	t.Helper()
+	return uploadPhotoTo(t, a, "/api/v1/account/provider/media", token, mime, data)
+}
+
+func uploadPhotoTo(t *testing.T, a *app.App, path, token, mime string, data []byte) smokeResp {
+	t.Helper()
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	part, err := mw.CreatePart(textproto.MIMEHeader{
@@ -675,7 +680,7 @@ func uploadBusinessPhoto(t *testing.T, a *app.App, token, mime string, data []by
 	}
 	_, _ = part.Write(data)
 	_ = mw.Close()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/account/provider/media", &buf)
+	req := httptest.NewRequest(http.MethodPost, path, &buf)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()

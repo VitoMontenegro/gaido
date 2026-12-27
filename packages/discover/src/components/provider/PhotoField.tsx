@@ -12,6 +12,9 @@ type Props = {
   onChange: (update: (photos: string[]) => string[]) => void
   onBusyChange: (busy: boolean) => void
   error?: string
+  max?: number
+  upload?: (file: { blob: Blob; filename: string }) => Promise<{ public_key: string }>
+  hint?: string
 }
 
 async function prepare(file: File) {
@@ -23,25 +26,38 @@ async function prepare(file: File) {
   }
 }
 
-export default function PhotoField({ photos, onChange, onBusyChange, error }: Props) {
+export default function PhotoField({
+  photos,
+  onChange,
+  onBusyChange,
+  error,
+  max = BUSINESS_MAX_PHOTOS,
+  upload = providerApi.uploadBusinessPhoto,
+  hint = `До ${max} фото. Перше буде обкладинкою картки. Зміни зʼявляться після збереження.`,
+}: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const addRef = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
   const [uploadError, setUploadError] = useState('')
-  const free = BUSINESS_MAX_PHOTOS - photos.length
+  const free = max - photos.length
 
-  const upload = async (files: File[]) => {
+  const addFiles = async (files: File[]) => {
     if (files.length === 0) return
     setBusy(true)
     onBusyChange(true)
-    setUploadError(files.length > free ? `Можна додати не більше ${BUSINESS_MAX_PHOTOS} фото.` : '')
+    setUploadError(files.length > free ? `Можна додати не більше ${max} фото.` : '')
     try {
       for (const file of files.slice(0, free)) {
-        const { public_key } = await providerApi.uploadBusinessPhoto(await prepare(file))
-        onChange((current) => [...current, public_key].slice(0, BUSINESS_MAX_PHOTOS))
+        const { public_key } = await upload(await prepare(file))
+        onChange((current) => [...current, public_key].slice(0, max))
       }
     } catch (e) {
-      setUploadError(formatApiError(e, { RATE_LIMITED: 'Забагато завантажень поспіль. Зачекайте хвилину.' }))
+      setUploadError(
+        formatApiError(e, {
+          RATE_LIMITED: 'Забагато завантажень поспіль. Зачекайте хвилину.',
+          ACCOUNT_BLOCKED: 'Акаунт заблоковано, тому фото не завантажуються.',
+        }),
+      )
     } finally {
       setBusy(false)
       onBusyChange(false)
@@ -52,7 +68,7 @@ export default function PhotoField({ photos, onChange, onBusyChange, error }: Pr
     <fieldset data-field="photos" className="space-y-3" aria-describedby="photos-hint">
       <legend className="form-field-label">Фото</legend>
       <p id="photos-hint" className="text-sm text-muted">
-        До {BUSINESS_MAX_PHOTOS} фото. Перше буде обкладинкою картки. Зміни зʼявляться після збереження.
+        {hint}
       </p>
       {photos.length > 0 && (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -97,7 +113,7 @@ export default function PhotoField({ photos, onChange, onBusyChange, error }: Pr
         onChange={(e) => {
           const files = [...(e.target.files ?? [])]
           e.target.value = ''
-          void upload(files)
+          void addFiles(files)
         }}
       />
       <button
@@ -110,7 +126,7 @@ export default function PhotoField({ photos, onChange, onBusyChange, error }: Pr
         }}
       >
         <PhotoIcon className="h-5 w-5" aria-hidden />
-        {busy ? 'Завантажуємо…' : free > 0 ? 'Додати фото' : `Додано ${BUSINESS_MAX_PHOTOS} фото`}
+        {busy ? 'Завантажуємо…' : free > 0 ? 'Додати фото' : `Додано ${max} фото`}
       </button>
       {(error || uploadError) && (
         <p className="text-sm text-red-700" role="alert">{uploadError || error}</p>

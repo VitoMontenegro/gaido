@@ -7,12 +7,23 @@ import ResetPasswordForm from '@gaido/ui-primitives/ResetPasswordForm'
 import { LoginForm, RegisterForm } from '@gaido/ui-primitives/AuthForms'
 import { pageTitle } from '@gaido/site-urls/brand'
 import { servicesPostLoginUrl } from '@gaido/site-urls/site'
-import { BUSINESS_FORM_PATH, businessFormPending } from '../lib/returnTo'
+import { BUSINESS_FORM_PATH, pendingReturn } from '../lib/returnTo'
+import { MY_CLASSIFIEDS_PATH } from '../lib/classifieds'
 
-const BUSINESS_HINT = 'Увійдіть або зареєструйтесь, щоб додати бізнес у каталог. Після цього повернемо вас до форми.'
+function returnHint(path: string | null): string {
+  if (!path) return ''
+  if (path === BUSINESS_FORM_PATH) {
+    return 'Увійдіть або зареєструйтесь, щоб додати бізнес у каталог. Після цього повернемо вас до форми.'
+  }
+  if (path.startsWith(MY_CLASSIFIEDS_PATH)) {
+    return 'Увійдіть або зареєструйтесь, щоб керувати оголошеннями. Після цього повернемо вас на потрібну сторінку.'
+  }
+  return 'Після входу повернемо вас на сторінку, з якої ви прийшли.'
+}
 
-function BusinessHint() {
-  return businessFormPending() ? <p className="mb-4 rounded-xl bg-brand-50 px-4 py-3 text-sm text-ink">{BUSINESS_HINT}</p> : null
+function ReturnHint() {
+  const hint = returnHint(pendingReturn())
+  return hint ? <p className="mb-4 rounded-xl bg-brand-50 px-4 py-3 text-sm text-ink">{hint}</p> : null
 }
 
 export default function LoginPage() {
@@ -24,11 +35,11 @@ export default function LoginPage() {
       <Helmet><title>{pageTitle('Вхід')}</title></Helmet>
       <div className="container-site flex min-h-[60vh] max-w-md flex-col justify-center py-12">
         <h1 className="section-title-sm mb-6">Вхід</h1>
-        <BusinessHint />
+        <ReturnHint />
         <LoginForm
           onSuccess={(_token, roles) => {
             const fromPath = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : undefined
-            navigate(businessFormPending() ? BUSINESS_FORM_PATH : servicesPostLoginUrl(fromPath, roles))
+            navigate(pendingReturn() ?? servicesPostLoginUrl(fromPath, roles))
           }}
         />
         <p className="mt-3 text-center text-sm">
@@ -50,7 +61,7 @@ export function RegisterTouristPage() {
       <div className="container-site max-w-md py-12">
         <h1 className="section-title-sm mb-2">Реєстрація</h1>
         <p className="mb-6 text-sm text-muted">Створіть акаунт, щоб зберігати обране та залишати відгуки.</p>
-        <BusinessHint />
+        <ReturnHint />
         <RegisterForm />
       </div>
     </>

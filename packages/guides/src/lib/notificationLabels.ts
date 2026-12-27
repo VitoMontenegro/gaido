@@ -18,6 +18,10 @@ export const NOTIFICATION_LABELS: Record<string, string> = {
   TOUR_REJECTED: 'Тур відхилено',
   TOUR_UNPUBLISHED: 'Тур знято з публікації',
   JOB_EXPIRING: 'Термін вакансії спливає',
+  CLASSIFIED_PUBLISHED: 'Оголошення опубліковано',
+  CLASSIFIED_REJECTED: 'Оголошення відхилено',
+  CLASSIFIED_UNPUBLISHED: 'Оголошення знято з публікації',
+  CLASSIFIED_EXPIRING: 'Термін оголошення спливає',
 }
 
 export type InquiryNotifPayload = {
@@ -50,6 +54,8 @@ export function notificationHref(type: string, payload: string, isGuide: boolean
   }
   // Кабінет бізнесу живе в розділі /servis.
   if (type === 'JOB_EXPIRING') return '/account/provider#vakansii'
+  // Оголошення форуму теж живуть у /servis.
+  if (type.startsWith('CLASSIFIED_')) return '/account/ogoloshennia'
   if (type === 'TOUR_REVIEW_REQUESTED') return '/admin?tab=tours'
   if (type.startsWith('TOUR_') && data?.tour_id) return `/account/tours/${data.tour_id}/edit`
   if (data?.inquiry_id) {

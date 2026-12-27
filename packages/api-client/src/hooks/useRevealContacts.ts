@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, formatApiError } from '../api/http'
 
-export type ContactTarget = 'guide' | 'tour' | 'carrier' | 'ride' | 'provider' | 'job'
+export type ContactTarget = 'guide' | 'tour' | 'carrier' | 'ride' | 'provider' | 'job' | 'classified'
 
 export type ContactChannel =
   | 'phone'

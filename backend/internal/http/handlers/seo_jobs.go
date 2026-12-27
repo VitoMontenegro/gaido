@@ -24,8 +24,8 @@ var jobFormatLabels = map[string]string{
 	domain.JobFormatHybrid: "Гібридно",
 }
 
-// jobRefRe — «slug-id» або просто id: як jobIdFromRef на клієнті.
-var jobRefRe = regexp.MustCompile(`(?:^|-)([1-9]\d{0,14})$`)
+// listingRefRe — «slug-id» або просто id: як jobIdFromRef і classifiedIdFromRef на клієнті.
+var listingRefRe = regexp.MustCompile(`(?:^|-)([1-9]\d{0,14})$`)
 
 // isVacancyPath — сторінки вакансій. Їх meta не кешується: вакансію закривають,
 // а термін спливає, і стара відповідь показувала б її активною.
@@ -93,7 +93,7 @@ func (h *Handlers) vacanciesMeta(ctx context.Context, base, defaultImage string)
 // сторінка відкривається, а canonical веде на правильну адресу.
 // Прострочена, закрита чи вакансія прихованого бізнесу — nil.
 func (h *Handlers) vacancyMeta(ctx context.Context, base, defaultImage, ref string) *SpaPageMeta {
-	m := jobRefRe.FindStringSubmatch(ref)
+	m := listingRefRe.FindStringSubmatch(ref)
 	if h.Jobs == nil || m == nil {
 		return nil
 	}

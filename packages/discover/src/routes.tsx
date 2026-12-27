@@ -33,6 +33,11 @@ const NotFoundPage = lazyImport(() => import('@gaido/discover/pages/NotFoundPage
 const ProviderPage = lazyImport(() => import('@gaido/discover/pages/ProviderPage'))
 const VacanciesPage = lazyImport(() => import('@gaido/discover/pages/VacanciesPage'))
 const VacancyPage = lazyImport(() => import('@gaido/discover/pages/VacancyPage'))
+const ForumPage = lazyImport(() => import('@gaido/discover/pages/ForumPage'))
+const ForumRulesPage = lazyImport(() => import('@gaido/discover/pages/ForumRulesPage'))
+const ClassifiedPage = lazyImport(() => import('@gaido/discover/pages/ClassifiedPage'))
+const MyClassifiedsPage = lazyImport(() => import('@gaido/discover/pages/account/MyClassifiedsPage'))
+const ClassifiedFormPage = lazyImport(() => import('@gaido/discover/pages/account/ClassifiedFormPage'))
 const ProviderAccountPage = lazyImport(() => import('@gaido/discover/pages/provider/ProviderAccountPage'))
 const LoginPage = lazyImport(() => import('@gaido/discover/pages/AuthPages').then((m) => ({ default: m.default })))
 const RegisterTouristPage = lazyImport(() => import('@gaido/discover/pages/AuthPages').then((m) => ({ default: m.RegisterTouristPage })))
@@ -54,6 +59,11 @@ export function discoverPublicRoutes() {
       <Route path="provider/:slug" element={<Lazy><ProviderPage /></Lazy>} />
       <Route path="vakansii" element={<Lazy><VacanciesPage /></Lazy>} />
       <Route path="vakansii/:ref" element={<Lazy><VacancyPage /></Lazy>} />
+      <Route path="forum" element={<Lazy><ForumPage /></Lazy>} />
+      <Route path="forum/pravyla" element={<Lazy><ForumRulesPage /></Lazy>} />
+      <Route path="forum/ogoloshennia/:ref" element={<Lazy><ClassifiedPage /></Lazy>} />
+      <Route path="forum/:rubric" element={<Lazy><ForumPage /></Lazy>} />
+      <Route path="forum/*" element={<Lazy><NotFoundPage /></Lazy>} />
       <Route path="login" element={<Lazy><LoginPage /></Lazy>} />
       <Route path="register" element={<Lazy><RegisterTouristPage /></Lazy>} />
       <Route path="forgot-password" element={<Lazy><ForgotPasswordPage /></Lazy>} />
@@ -81,6 +91,9 @@ export function discoverAccountRoutes() {
       <Route path="/account/favorites" element={<Lazy><FavoritesPage /></Lazy>} />
       <Route path="/account/settings" element={<Lazy><SettingsPage /></Lazy>} />
       <Route path="/account/provider" element={<Lazy><ProviderAccountPage /></Lazy>} />
+      <Route path="/account/ogoloshennia" element={<Lazy><MyClassifiedsPage /></Lazy>} />
+      <Route path="/account/ogoloshennia/nove" element={<Lazy><ClassifiedFormPage /></Lazy>} />
+      <Route path="/account/ogoloshennia/:id" element={<Lazy><ClassifiedFormPage /></Lazy>} />
     </>
   )
 }

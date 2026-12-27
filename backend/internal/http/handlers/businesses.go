@@ -63,8 +63,7 @@ func businessParamsFromRequest(r *http.Request) postgres.BusinessParams {
 func (h *Handlers) ListBusinesses(w http.ResponseWriter, r *http.Request) {
 	items, total, err := h.Businesses.ListBusinesses(r.Context(), businessParamsFromRequest(r))
 	if err != nil {
-		h.Log.Error("list businesses failed", "error", err)
-		response.Error(w, r, apperrors.ErrInternal)
+		h.serverError(w, r, "list businesses failed", err)
 		return
 	}
 	paymentsOn, _ := h.Settings.GetBool(r.Context(), "guide_placement_payments_enabled", false)
@@ -85,8 +84,7 @@ func (h *Handlers) ListBusinesses(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) ListBusinessMapPoints(w http.ResponseWriter, r *http.Request) {
 	items, err := h.Businesses.BusinessMapPoints(r.Context(), businessParamsFromRequest(r))
 	if err != nil {
-		h.Log.Error("business map points failed", "error", err)
-		response.Error(w, r, apperrors.ErrInternal)
+		h.serverError(w, r, "business map points failed", err)
 		return
 	}
 	response.JSON(w, r, 200, map[string]any{"items": items})
@@ -351,6 +349,11 @@ func (h *Handlers) UploadProviderMedia(w http.ResponseWriter, r *http.Request) {
 	if h.rejectIfProviderClosed(w, r, middleware.UserIDFromContext(r.Context())) {
 		return
 	}
+	h.uploadPhoto(w, r)
+}
+
+// uploadPhoto приймає лише зображення.
+func (h *Handlers) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 	// Форма може містити два файли: кадр і оригінал.
 	r.Body = http.MaxBytesReader(w, r.Body, 2*h.Cfg.MediaMaxUploadBytes+1<<20)
 	for _, field := range []string{"file", "original"} {
@@ -361,7 +364,7 @@ func (h *Handlers) UploadProviderMedia(w http.ResponseWriter, r *http.Request) {
 		head := make([]byte, 5)
 		n, _ := file.Read(head)
 		_ = file.Close()
-		// /media приймає і PDF, але для фото бізнесу він не підходить.
+		// /media приймає і PDF, але для фото він не підходить.
 		if string(head[:n]) == "%PDF-" {
 			response.Error(w, r, mediaUploadError(errors.New("unsupported mime type")))
 			return

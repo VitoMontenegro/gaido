@@ -125,7 +125,7 @@ func TestServicesSEO_catalogPages(t *testing.T) {
 		t.Fatalf("empty pair: %+v", empty)
 	}
 	for _, path := range []string{"/servis/nope", "/servis/tech", "/servis/jobs", "/servis/beauty/nope",
-		"/servis/nope/" + e.slugA, "/servis/beauty/" + e.slugA + "/x", "/servis/forum", "/servis/vakansii/x", "/servis/vakansii/x-999999999999", "/servis/vakansii/x/y"} {
+		"/servis/nope/" + e.slugA, "/servis/beauty/" + e.slugA + "/x", "/servis/vakansii/x", "/servis/vakansii/x-999999999999", "/servis/vakansii/x/y"} {
 		if p, _ := e.page(path); p.Found {
 			t.Errorf("%s must be unknown: %+v", path, p)
 		}

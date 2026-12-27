@@ -21,9 +21,9 @@ func main() {
 	tours := flag.Bool("tours", false, "create 40 demo tours for local testing (see internal/seed/demo_tours.go)")
 	toursReset := flag.Bool("tours-reset", false, "delete demo tours and create them again")
 	toursClean := flag.Bool("tours-clean", false, "delete demo tours only")
-	services := flag.Bool("services", false, "create 8 demo businesses for the /servis/ catalog (see internal/seed/demo_services.go)")
-	servicesReset := flag.Bool("services-reset", false, "delete demo businesses and create them again")
-	servicesClean := flag.Bool("services-clean", false, "delete demo businesses only")
+	services := flag.Bool("services", false, "create 8 demo businesses and 6 forum classifieds for /servis/ (see internal/seed/demo_services.go)")
+	servicesReset := flag.Bool("services-reset", false, "delete demo businesses and classifieds and create them again")
+	servicesClean := flag.Bool("services-clean", false, "delete demo businesses and classifieds only")
 	flag.Parse()
 
 	cfg := config.Load()

@@ -178,8 +178,30 @@ func (r *UserRepo) GetRefreshToken(ctx context.Context, hash string) (userID int
 	return
 }
 
+// RefreshTokenGrace is how long an already rotated token still works: parallel
+// tabs send the same cookie, and only one of them can be first.
+const RefreshTokenGrace = 30 * time.Second
+
+// RetireRefreshToken leaves the token valid for RefreshTokenGrace (reuse never
+// extends it) and removes the user's expired tokens.
+func (r *UserRepo) RetireRefreshToken(ctx context.Context, userID int64, hash string) error {
+	now := time.Now()
+	if _, err := r.db.Pool.Exec(ctx, `
+		UPDATE refresh_tokens SET expires_at = LEAST(expires_at, $2) WHERE token_hash = $1
+	`, hash, now.Add(RefreshTokenGrace)); err != nil {
+		return err
+	}
+	_, err := r.db.Pool.Exec(ctx, `DELETE FROM refresh_tokens WHERE user_id = $1 AND expires_at <= $2`, userID, now)
+	return err
+}
+
+// DeleteRefreshToken ends the session, including its tokens still within RefreshTokenGrace.
 func (r *UserRepo) DeleteRefreshToken(ctx context.Context, hash string) error {
-	_, err := r.db.Pool.Exec(ctx, `DELETE FROM refresh_tokens WHERE token_hash=$1`, hash)
+	_, err := r.db.Pool.Exec(ctx, `
+		DELETE FROM refresh_tokens rt USING refresh_tokens cur
+		WHERE cur.token_hash = $1 AND rt.user_id = cur.user_id
+		  AND (rt.id = cur.id OR rt.expires_at <= $2)
+	`, hash, time.Now().Add(RefreshTokenGrace))
 	return err
 }
 
@@ -275,6 +297,18 @@ func (r *UserRepo) SoftDelete(ctx context.Context, id int64) error {
 	}
 	if tag.RowsAffected() == 0 {
 		return pgx.ErrNoRows
+	}
+
+	// Оголошення лишаються для розгляду скарг, але без контактів; голоси зникають.
+	if _, err = tx.Exec(ctx, `
+		UPDATE classifieds
+		SET status = 'archived', contact_text = '', contact_url = '', updated_at = NOW()
+		WHERE user_id = $1
+	`, id); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `DELETE FROM classified_recommendations WHERE user_id = $1`, id); err != nil {
+		return err
 	}
 
 	// Hide guide from public catalog and contact paywall.

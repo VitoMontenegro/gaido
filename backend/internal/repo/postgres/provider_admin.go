@@ -138,9 +138,11 @@ func (r *ProviderRepo) UpdateOfferingStatus(ctx context.Context, offeringID int6
 func (r *ProviderRepo) ListComplaintsAdmin(ctx context.Context, status string) ([]map[string]any, error) {
 	q := `
 		SELECT c.id, c.reporter_id, c.target_type, c.target_id, c.reason, c.status, c.created_at,
-			u.login, u.email
+			u.login, u.email, cl.title,
+			CASE WHEN cl.status = 'published' AND cl.expires_at <= NOW() THEN 'archived' ELSE cl.status END
 		FROM complaints c
 		JOIN users u ON u.id = c.reporter_id
+		LEFT JOIN classifieds cl ON c.target_type = 'classified' AND cl.id = c.target_id
 		WHERE TRUE`
 	args := []any{}
 	if status != "" {
@@ -159,14 +161,20 @@ func (r *ProviderRepo) ListComplaintsAdmin(ctx context.Context, status string) (
 		var targetType, reason, statusStr string
 		var createdAt time.Time
 		var reporterLogin, reporterEmail string
+		var title, targetStatus *string
 		if err := rows.Scan(&id, &reporterID, &targetType, &targetID, &reason, &statusStr, &createdAt,
-			&reporterLogin, &reporterEmail); err != nil {
+			&reporterLogin, &reporterEmail, &title, &targetStatus); err != nil {
 			return nil, err
+		}
+		// Ціль відома лише для оголошень; null — інший тип або оголошення вже видалено.
+		var target map[string]any
+		if title != nil && targetStatus != nil {
+			target = map[string]any{"title": *title, "slug": classifiedSlug(*title), "status": *targetStatus}
 		}
 		out = append(out, map[string]any{
 			"id": id, "reporter_id": reporterID, "target_type": targetType, "target_id": targetID,
 			"reason": reason, "status": statusStr, "created_at": createdAt,
-			"reporter_login": reporterLogin, "reporter_email": reporterEmail,
+			"reporter_login": reporterLogin, "reporter_email": reporterEmail, "target": target,
 		})
 	}
 	if out == nil {
