@@ -495,7 +495,7 @@ export default function OrganizerTourEditPage() {
                 />
                 <span>
                   <span className="font-medium">Старт і закінчення в одному місті</span>
-                  <span className="block text-xs text-stone-500">Увесь тур проходить в одному місті або група повертається туди, звідки виїхала</span>
+                  <span className="block text-xs text-stone-500">Увесь тур проходить в одному місті</span>
                 </span>
               </label>
               <div data-field="content.start_city" className={sameCity ? 'sm:col-span-2' : undefined}>

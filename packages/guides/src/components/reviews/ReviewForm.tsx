@@ -78,8 +78,12 @@ export default function ReviewForm({
   if (!me) {
     return (
       <p className="card text-sm text-stone-600">
+        <Link to="/register" className="link-accent">
+          Зареєструйтеся
+        </Link>
+        {' або '}
         <Link to="/login" state={{ from: `${location.pathname}${location.search}${location.hash}` }} className="link-accent">
-          Увійдіть в акаунт
+          увійдіть в акаунт
         </Link>
         , щоб залишити відгук.
       </p>
