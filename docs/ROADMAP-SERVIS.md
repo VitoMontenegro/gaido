@@ -13,10 +13,10 @@
 | **1.5** | Форма добавления, страница бизнеса, кабинет | Средняя | Sonnet 5.6 | ✅ |
 | **1.6** | 8 демо-бизнесов и описание дизайн-токенов | Низкая | Haiku 5.5 | ✅ |
 | **1.7** | Проверка этапа 1 и исправления | Средняя | Sonnet 5.6 | ✅ |
-| ⏸ | **Проверка и коммит разработчиком** | | | ⬜ |
-| **2.1** | Вакансии: миграция, API, сроки и напоминания | Высокая | Opus 5.6 | ⬜ |
-| **2.2** | Вакансии: кабинет, список, страница, бейдж и фильтр | Средняя | Sonnet 5.6 | ⬜ |
-| **2.3** | Вакансии: SEO, демо-данные, проверка этапа 2 | Средняя | Sonnet 5.6 | ⬜ |
+| ⏸ | **Проверка и коммит разработчиком** | | | ✅ |
+| **2.1** | Вакансии: миграция, API, сроки и напоминания | Высокая | Opus 5.6 | ✅ |
+| **2.2** | Вакансии: кабинет, список, страница, бейдж и фильтр | Средняя | Sonnet 5.6 | ✅ |
+| **2.3** | Вакансии: SEO, демо-данные, проверка этапа 2 | Средняя | Sonnet 5.6 | ✅ |
 | ⏸ | **Проверка и коммит разработчиком** | | | ⬜ |
 | **3.1** | Форум: миграция, API, лимиты, жалобы, архив | Высокая | Opus 5.6 | ⬜ |
 | **3.2** | Форум: модерация в админке | Средняя | Sonnet 5.6 | ⬜ |
@@ -514,55 +514,215 @@ ID моделей: `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-haiku-5-5`.
 - В текстах документов (в БД) упоминается `gaido.top`.
 - ✅ Решено разработчиком 2026-12-27: новая точка без адреса по умолчанию «район», с адресом — «точная»; явный выбор автора сохраняется (`PointLocationForm.tsx`).
 
+### Шаг 2.1 — 2026-12-27, Opus 5.6
+
+**Сделано**
+- Миграция `000102`, кабинет вакансий, публичные список и страница, раскрытие контактов с типом `job`, учёт срока в каталоге, фоновый цикл напоминаний и архива.
+- Этап 1 закоммичен и выложен на staging 2026-12-27, пауза ⏸ после 1.7 отмечена.
+
+**Файлы** (в `backend/`)
+- Новые: `migrations/000102_jobs_cabinet.sql`; в `internal/`: `domain/job.go`, `repo/postgres/job_repo.go`, `http/handlers/jobs.go`, `service/expiry/expiry.go`, `service/mail/expiring.go`, `app/jobs_test.go`.
+- Изменены в `internal/`: `app/app.go` (цикл), `http/router.go`, `http/handlers/{contacts,discover}.go`, `repo/postgres/{business_repo,provider_repo}.go`, `domain/provider.go`, `rbac/policy.csv` (`DELETE` для `ROLE_PROVIDER`), `seed/demo_platform.go`. Старый код вакансий перенесён в новые файлы.
+- Фронтенд не менялся: `contact_text` и `contact_url` в `JobItem` необязательны, использует их только `pages/_legacy/JobsPage.tsx`, который не подключён.
+
+**Поля формы и колонки `jobs`**
+- Посада `title`, опис `description`, вимоги `requirements`, графік `schedule_text`, мова `language`, оплата `salary_text`, місто `city_id`, контакт `contact_text` и `contact_url` уже были. **Добавлены** умови `conditions`, формат `work_format`, термін `expires_at`, категория `category_id`, а также `published_at` и `reminded_at`.
+
+**Контракты: `GET /api/v1/jobs`** (без входа)
+- Параметры: `category` (slug), `city` (slug) или `city_id`, `region_id`, `provider` (**id** бизнеса, не slug), `limit` (24, максимум 60), `offset`. Неизвестные категория, город или бизнес дают пустой список. Сначала новые.
+- `{"items":[…],"total":3}`, элемент:
+  ```json
+  {"id":5,"slug":"volonter-koordynator","provider_id":11,"title":"Волонтер-координатор","company":"UA Help Prague",
+   "category":{"slug":"help-ukrainians","name":"Допомога українцям"},"city_id":76,"city_name":"Прага","city_slug":"prague",
+   "work_format":"office","description":"…","requirements":"…","conditions":"","schedule_text":"3 дні на тиждень",
+   "salary_text":"Добровільно","language":"uk","employment_type":"volunteer","status":"published",
+   "published_at":"2026-10-27T17:40:23+01:00","expires_at":"2027-01-26T07:34:38+01:00",
+   "business":{"id":11,"slug":"ua-help-prague","name":"UA Help Prague","is_verified":true},
+   "contact_channels":["email"]}
+  ```
+- `category` может быть `null`; `city_id`, `region_id` могут отсутствовать, тогда `city_name` и `city_slug` пусты (удалённая работа). `work_format`: `office|remote|hybrid`.
+- `country_id` и `country_name` — страна кандидатов удалённой вакансии; без ограничения `country_id` отсутствует, `country_name` пуст.
+- `slug` считает сервер из названия; адрес страницы — `/servis/vakansii/<slug>-<id>`, искать по `id` после последнего дефиса.
+- `language` — свободный текст. У старых записей там код `uk`, выводить как «Українська».
+- `contact_text` и `contact_url` из ответа убраны.
+
+**Контракты: `GET /api/v1/jobs/{id}`**: тот же объект без обёртки. 404 `NOT_FOUND`, если вакансия просрочена, закрыта или бизнес не виден в каталоге.
+
+**Контракты: `POST /api/v1/contacts/reveal`** `{"type":"job","id":5}` → например `{"email":"hr@example.com"}`; ключи те же, что в `contact_channels`. Отдаются контакты вакансии, а если их нет — контакты бизнеса. Ошибки: 404 (вакансия не видна или контакты закрыты платным размещением), 403 (бот), 429 `RATE_LIMITED`. В `ContactTarget` (`useRevealContacts.ts`) добавить `'job'`.
+
+**Контракты: кабинет `/api/v1/account/provider/jobs`** (вход)
+
+| Метод и путь | Ответ |
+|---|---|
+| `GET /` | 200 `{"items":[…]}`, все статусы, без страниц |
+| `POST /` | 201, объект вакансии; 10 в минуту и 30 в час |
+| `GET /{id}`, `PUT /{id}` | 200, объект вакансии |
+| `POST /{id}/close`, `POST /{id}/extend` (без тела) | 200, объект вакансии |
+| `DELETE /{id}` | 200 `{"status":"deleted"}` |
+
+- Объект — как в открытом ответе, плюс `contact_text`, `contact_url`, `is_visible` (видят ли её посетители). `status`: `published|closed|archived`.
+- Тело `POST` и `PUT`:
+  ```json
+  {"title":"Перукар","category":"beauty","work_format":"office","city_id":77,"description":"…","requirements":"","conditions":"",
+   "schedule_text":"Пн–Пт","salary_text":"","language":"Українська","contact_text":"hr@example.com","contact_url":"","term_days":30}
+  ```
+- `country_id` (необязательно) — страна кандидатов, только для `remote`, иначе отбрасывается; неизвестная страна — ошибка поля `country_id`.
+- **`PUT` заменяет форму целиком**, пропущенное поле очищается; исключение — `term_days`: без него срок прежний.
+- Обязательны `title` (3–150), `category`, `description`; `city_id` — кроме `remote`. Пустой `work_format` = `office`. Тексты до 5000, `schedule_text`, `salary_text`, `contact_text` до 255, `language` до 50, `contact_url` до 500.
+- `contact_text` — телефон, e-mail или `@нікнейм` Telegram; `contact_url` — `http(s)`. Если пусты оба, показываются контакты бизнеса.
+- `term_days` 7–30, по умолчанию 30. При правке действует только для активной вакансии и отсчитывается от сегодня.
+- `close` на закрытой или архивной ничего не меняет. `extend` ставит срок 30 дней от сегодня (не прибавляет к остатку) и возвращает в список закрытую или архивную.
+- Ошибки: 400 `VALIDATION_ERROR` с `error.details.fields[{field,message}]` (у нечитаемого JSON — без `details`); 401; 403 `PROVIDER_REQUIRED` (нет бизнеса в каталоге), `PROVIDER_BLOCKED`, `ROLE_REVOKED`; 404 `NOT_FOUND` (нет или чужая); 429 `RATE_LIMITED`. Заблокированный может читать, но не менять.
+
+**Напоминания и архив**
+- Цикл раз в 5 минут. За 3 дня — уведомление `JOB_EXPIRING` с `{"job_id","title","expires_at"}` и письмо; по истечении — `archived`. Из открытых ответов вакансия исчезает сразу по сроку, не дожидаясь цикла.
+- Отметка `reminded_at` и уведомление пишутся одним запросом с блокировкой строки, поэтому второй экземпляр той же вакансии не возьмёт. **Письмо отправляется не более одного раза:** если почта отказала, оно не повторяется, уведомление остаётся. После сбоя проход останавливается, остальные ждут следующего.
+- Не напоминается заблокированным, со снятой ролью и удалённым.
+- **Для шага 3.1:** добавить `expiry.Kind` в `startListingExpiryLoop` (`app.go`) с функциями по образцу `ClaimExpiryReminder` и `ArchiveExpired`; сроки — `domain.ListingTermDays` и `ListingReminderDays`.
+- При `APP_ENV=test` цикл не запускается, чтобы тесты не слали настоящих писем; тест вызывает проход сам с подставной почтой.
+
+**Решения и отклонения**
+- Старым вакансиям `published_at` = `created_at`, категория взята у основной услуги бизнеса, срок 30 дней от миграции.
+- Вакансии без бизнеса (в локальной БД 3 из 7) из открытого списка пропали: видимого бизнеса у них нет. Записи не удалены.
+- Дата публикации обновляется при продлении только после истечения срока, чтобы «закрыть и продлить» не поднимало вакансию в списке.
+- Turnstile на вакансии не ставился: его проходит отправка бизнеса, без которой вакансию не создать.
+- `employment_type` форма не меняет, старое значение сохраняется.
+
+**Проверено** (копии локальной БД, удалены)
+- Миграция Up → Down → Up: вакансий 7, опубликованных 7 на каждом этапе, контрольная сумма прежних колонок не изменилась.
+- `go build ./...`, `go vet ./...` проходят. Полный набор тестов запущен тремя параллельными частями: падают только три известных smoke-теста. Новые `TestJobs_*` (4) проходят (отдельный прогон с `-race` гонок не нашёл): фильтры и страницы, видимость, контакты, чужой владелец, `blocked`, снятая роль, продление, сбой почты, 8 параллельных проходов, архив.
+- Два экземпляра API на одной копии с локальным подставным SMTP: на 3 вакансии 3 письма и 3 уведомления, просроченная ушла в архив.
+
+**Осталось**
+- Рабочая локальная БД на версии 101: `000102` применится при `./restart-local.sh`.
+- Шагу 2.2: подпись `JOB_EXPIRING` и ссылка в `packages/guides/src/lib/notificationLabels.ts`; типы и методы `api-client`; `'job'` в `ContactTarget`.
+- Шагу 2.3: `jobs.provider_id` при удалении бизнеса становится `NULL`, поэтому очистка демо должна удалять вакансии до бизнесов.
+- Не проверялись: реальная почта, вид письма в почтовых программах, staging.
+
+### Шаг 2.2 — 2026-12-27, Sonnet 5.6
+
+**Сделано**
+- `/account/provider`: раздел «Вакансії» (якорь `#vakansii`): список со статусом и сроком, форма, закрыть, продлить / опубликовать снова, удаление с подтверждением в строке. Форма правки заполняется свежим `GET /{id}`, ошибки у полей, введённое сохраняется.
+- `/servis/vakansii` (фильтры в `?category=&city=`, «Показати ще», пустое состояние) и `/servis/vakansii/<slug>-<id>`: «Відгукнутися», исправление slug, «не знайдено» с `noindex`.
+- Вкладки «Про бізнес» / «Вакансії (N)» на странице бизнеса (`?tab=vakansii`), бейдж «Є вакансії · N», фильтр `jobs=1`, пункт «Вакансії» в шапке.
+- Вопрос о вакансиях в `servicesHomeFAQ`, уведомление `JOB_EXPIRING` с подписью и ссылкой.
+
+**Файлы**
+- `packages/api-client/src/`: новые `api/jobs.ts`, `api/types/jobs.ts`, `api/jobs.test.ts`; `hooks/useRevealContacts.ts` (`'job'`).
+- `packages/discover/src/`: новые `lib/jobs.ts` и тест, `components/jobs/{JobForm,JobsCabinet,JobCard,JobApply}.tsx`, `components/provider/BusinessTabs.tsx`, `pages/{VacanciesPage,VacancyPage}.tsx`; изменены `routes.tsx`, `pages/ProviderPage.tsx`, `pages/provider/ProviderAccountPage.tsx`, `components/{DiscoverHeader,NotificationsPanel}.tsx`, `components/catalog/{BusinessCard,CatalogFilters}.tsx`, `lib/catalogUrl.ts` и тест.
+- `packages/guides/src/`: `lib/notificationLabels.ts`, `components/NotificationsPanel.tsx`.
+- `backend/internal/`: `http/handlers/seo_copy.go`, `service/mail/expiring.go`, `app/businesses_seo_test.go`.
+
+**Решения и отклонения**
+- Вкладки появляются, только если у бизнеса есть вакансии или открыт адрес `?tab=vakansii` (тогда «Відкритих вакансій зараз немає»). На вкладке до 60 вакансий, без «Показати ще».
+- Заблокированный бизнес видит список вакансий без кнопок изменения.
+- Письмо и уведомление ведут на `/servis/account/provider#vakansii`. Без входа якорь после логина теряется: открывается кабинет сверху.
+- Discover-панель уведомлений имеет свой список подписей, `JOB_EXPIRING` добавлен в оба.
+- Тест `TestServicesSEO_catalogPages` запрещал упоминать вакансии в JSON-LD корня; теперь требует вопрос о вакансиях.
+- Go для `/seo/page-meta` не менялся: новые страницы от него не зависят.
+
+**Проверено** (копии проекта и БД, свои API и Next на 8097 и 5197; удалены)
+- TypeScript check, тесты `api-client` 20, `discover` 30, `ui-primitives` 3, `guides` 54; `npx oxlint` — 7 старых предупреждений, в изменённых файлах шага новых нет; `next build`.
+- `go build`, `go vet`. `go test ./...` на копии: три известных smoke-теста и исправленный тест шага (после правки пройден повторно вместе с `SEO|Jobs|Businesses|ProviderAccount`).
+- Браузер на ширинах 375, 768 и 1440px (не каждый шаг на каждой ширине): создание → список → страница → «Відгукнутися» → правка → закрытие → продление → истечение → удаление; фильтры, бейдж, вкладки с клавиатуры, дозагрузка, пустые состояния, ошибки полей, `PROVIDER_BLOCKED`, `ROLE_REVOKED`, `RATE_LIMITED`; фокус; сохранение формы бизнеса; `/svit/`, `/vezu/` открываются.
+
+**Осталось**
+- `apps/web/tsconfig.tsbuildinfo` перезаписан запуском `tsc --noEmit` в папке проекта (был изменён и до шага); в коммит не включать.
+- Не проверялись в браузере: `PROVIDER_REQUIRED` (только тест), ссылка в панели уведомлений `/svit`, заблокированный кабинет при загрузке, Safari, Firefox, телефоны, экранный диктор.
+- Шагу 2.3: `/vakansii` и страница вакансии в `/seo/page-meta` получают `found: false` — серверный HTML с `noindex`, заголовком «Gaido UA», без canonical. После загрузки SPA ставит свои title, description и canonical и снимает серверный `noindex`. Нужны meta, `JobPosting`, sitemap; тексты брать оттуда же, что и сервер. Неверный slug исправляет только клиент.
+- Шагу 2.3: в локальной БД у старых вакансий `salary_text` вида «от 3200 EUR» (русский текст из старых данных).
+
+### Шаг 2.3 — 2026-12-27, Sonnet 5.6
+
+**Сделано**
+- `/servis/vakansii` и `/servis/vakansii/<slug>-<id>` в `resolveServicesMeta`: title, description, H1, вводный текст, canonical, крошки. Обе страницы берут эти тексты из `/seo/page-meta`.
+- `JobPosting` только на странице вакансии: `title`, `description` (HTML с экранированием: описание, вимоги, умови, графік), `datePosted`, `validThrough`, `hiringOrganization`, `jobLocation`; для удалённой `jobLocationType: TELECOMMUTE`.
+- Активные вакансии и сам список в sitemap. Пустой список — `noindex` и вне sitemap. Просроченные, закрытые, вакансии скрытых бизнесов — `found: false`, `noindex`, без разметки, вне sitemap.
+- Демо: по одной вакансии у `svitanok-beauty` (на месте, Берлин) и `pravnyk-online` (удалённая). Очистка удаляет их до бизнесов.
+
+**Решения и отклонения**
+- **Кэш:** meta страниц вакансий не кэшируется ни в Go (`Cache-Control: no-store`), ни в Next (`cache: 'no-store'` в `pageMeta.ts`). Просроченная вакансия пропадает сразу.
+- **Неверный slug:** страница открывается по id (HTTP 200), canonical ведёт на правильный адрес, клиент переписывает URL. Серверного 301 нет: он стоил бы запроса к API на каждый просмотр.
+- **Фильтры `?category=&city=`:** canonical, title и H1 — от всего списка.
+- **Зарплаты в разметке нет:** поле свободное, сумму и период надёжно не разобрать. `employmentType` и контактов тоже нет.
+- **Страна кандидатов** (добавлено после шага по решению разработчика): необязательное поле `jobs.country_id` в миграции `000102`, только для удалённой работы (для других форматов сервер его очищает). Показывается на странице и карточке («кандидати з країни: …»). Если задана — `applicantLocationRequirements` + `TELECOMMUTE` без `jobLocation`, город не нужен. Если пусто — разметка только при городе (`jobLocation`); удалённая без города и страны `JobPosting` не получает. Гибридная — без `TELECOMMUTE`.
+- Контакты, которые автор сам вписал в описание, видны и на странице, и в разметке; они не вырезаются.
+- Демо-вакансии создаются с `reminded_at`: письма на демо-адреса (`example.com`) не уходят.
+- **Исправление шага 2.1:** первый проход напоминаний теперь через 30 с после старта (`app.go`). Раньше `cmd/seed` при каждом запуске начинал проход и тут же закрывался: вакансия могла остаться отмеченной, а письмо — не уйти.
+
+**Файлы**
+- Новые: `backend/internal/http/handlers/seo_jobs.go`, `backend/internal/app/jobs_seo_test.go`.
+- Изменены: `backend/internal/http/handlers/{spa_section_meta,seo_page_meta,seo}.go`, `backend/internal/repo/postgres/job_repo.go` (`ListSitemapJobs`), `backend/internal/app/{app.go,businesses_seo_test.go}`, `backend/internal/seed/{demo_services,demo_services_test}.go`, `packages/discover/src/pages/{VacanciesPage,VacancyPage,CatalogPage,ProviderPage}.tsx`, `packages/discover/src/lib/seo.tsx` (`parseJsonLd`), `apps/web/src/lib/pageMeta.ts`.
+
+**Проверено** (копия проекта и две копии БД, свои API, Next и подставной SMTP; всё убрано)
+- `go build`, `go vet`; `go test ./...` — падают только три известных smoke-теста. TypeScript check, тесты `api-client` 20, `discover` 30, `ui-primitives` 3, `guides` 54, `npx oxlint` (только старые предупреждения), `next build`.
+- Миграция `000102` Up → Down → Up: версии 102 → 101 → 102; вакансий 7 (все `published`), контрольная сумма прежних колонок та же, провайдеров 27, пользователей 412.
+- Сид: users/providers/jobs/offerings 412/27/7/23 → 420/35/9/31; повтор — ошибка без изменений; reset — 420/35/9/31; clean — 412/27/7/23.
+- Браузер (375, 768, 1440px; не каждый шаг на каждой ширине): создание с ошибками полей → список → страница → «Відгукнутися» → фильтры → бейдж и `jobs=1` → вкладка с клавиатуры и фокус → напоминание (одно, письмо в подставной SMTP) → архив → «Опублікувати знову» → пустой список. `PROVIDER_REQUIRED`, кабинет заблокированного при загрузке, ссылка `JOB_EXPIRING` в панелях `/servis/` и `/svit/`.
+- Регрессия: `/`, `/svit/`, `/vezu/`, `/servis/`, сохранение формы бизнеса, вход, кабинеты гида и перевозчика; `scripts/seo-check.sh http://localhost:…`.
+- **Нарушение запрета:** первый запуск `seo-check.sh` был без аргумента, а его адрес по умолчанию — прод `gaido-ua.com`. Ушли только запросы на чтение (GET/HEAD).
+
+**Проверка страны кандидатов**
+- `go build`, `go vet`, `go test ./...` (только три известных smoke-теста), TypeScript check, тесты `api-client` 20, `discover` 31, `ui-primitives` 3, `guides` 54, `next build`, миграция Up → Down → Up на копии.
+- Браузер на копии (375px): выбор, смена и очистка страны, скрытие поля для «На місці», строка в кабинете и на странице вакансии. Разметка проверена в HTML.
+
+**Осталось (не чинилось)**
+- Разметка не проверялась инструментом Google (Rich Results Test): это можно сделать после выкладки на staging.
+- Неизвестные и просроченные адреса отдают HTTP 200 с `noindex` (soft 404, было и раньше).
+- Заголовок вкладки некоторых страниц кабинета — просто «Gaido UA» (старое).
+- Корень каталога в серверном HTML не ссылается на `/servis/vakansii` (страница есть в sitemap).
+
+**Шагу 3.1**
+- Миграция `000103`. Напоминания: добавить `expiry.Kind` в `startListingExpiryLoop`.
+- Для SEO объявлений (3.5): страницы со сроком добавить в `isVacancyPath` (`seo_jobs.go`) и `LIVE_PATH` (`pageMeta.ts`), иначе они будут кэшироваться.
+- Демо-объявления удалять до бизнесов и пользователей; `reminded_at` у них заполнять сразу.
+
 ## Для разработчика перед коммитом
 
-**Увидеть этап 1 локально** (из корня проекта)
+Этап 1 уже закоммичен и выложен на staging. Ниже — этап 2 (вакансии).
 
-Миграции и перезапуск (миграции применяются сами; ваша БД уже на версии 101, `npm install` в контейнере web поставит новые зависимости):
+**Увидеть локально** (из корня проекта). Перезапуск применит миграцию `000102` к вашей БД:
 
 ```bash
 ./restart-local.sh
 ```
 
-Демо-бизнесы, один раз (нужен `APP_ENV=development` в `.env`):
-
-```bash
-make seed-services
-```
-
-Пересоздать или удалить:
+Демо-бизнесы с вакансиями (нужен `APP_ENV=development`; `reset` пересоздаёт и ранее созданные):
 
 ```bash
 make seed-services-reset
 ```
 
+Удалить демо:
+
 ```bash
 make seed-services-clean
 ```
 
-Учтите: в рабочей БД включена отправка почты, регистрация локально отправит настоящее письмо.
+В рабочей БД настроена настоящая почта: через 27 дней после миграции уйдут напоминания по старым вакансиям (в вашей локальной БД их владельцы на `example.com`).
 
 **Посмотреть глазами**
-- `http://localhost:5175/servis/`, `/servis/beauty`, `/servis/beauty/berlin`, «Мапа на весь екран», фильтр «Перевірені», ширина телефона.
-- `/servis/provider/svitanok-beauty`: галерея, «Написати», раскрытие контактов.
-- Вход `biz-demo-svitanok-beauty` / `business12345` → `/servis/account/provider`: форма, сохранение.
-- `/servis/moderator` под вашим модератором: «Схвалити».
-- Вид демо-фото: это статика сайта, а не фото бизнесов.
+- `http://localhost:5175/servis/vakansii`: фильтры, карточки, ширина телефона.
+- Страница вакансии: «Відгукнутися», тексты, даты.
+- Форма удалённой вакансии: поле «Країна кандидатів».
+- `/servis/provider/svitanok-beauty?tab=vakansii` и `/servis/beauty?jobs=1`: вкладка и бейдж.
+- Вход `biz-demo-svitanok-beauty` / `business12345` → `/servis/account/provider#vakansii`: добавить, изменить, закрыть, продлить, удалить.
+- Исходный HTML страницы вакансии: title, canonical, `JobPosting`.
 
 **До выкладки**
-- Получить ключи Cloudflare Turnstile и задать `TURNSTILE_SECRET_KEY` и `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (второй нужен при сборке фронтенда). Без них проверка пропускается.
-- Миграции: `deploy.sh` и `deploy-staging.sh` сами запускают `migrate -cmd up` перед перезапуском API. Порядок: `000100` (Go), затем `000101`. Перед prod сделать бэкап (`scripts/backup-db.sh`). Откат `000101` проверен локально.
-- Сначала staging. `seed-services` на staging и prod не запускается.
+- Миграция `000102` применяется скриптами деплоя сама; перед prod сделать бэкап (`scripts/backup-db.sh`). Сначала staging.
+- **Старые вакансии на prod и staging** получат срок 30 дней от миграции, а их владельцы за 3 дня — письмо. Проверьте, чьи это записи, и закройте ненужные. Вакансии без бизнеса из открытого списка пропадут.
+- Ключи Turnstile (из этапа 1), если ещё не заданы.
+- После выкладки на staging прогнать страницу вакансии через Rich Results Test (staging должен быть доступен Google).
 
 **Не проверено**
-- Настоящие ключи Turnstile, сбой загрузки виджета.
-- Возврат после OAuth, настоящие письма.
+- Настоящая почта и вид письма в почтовых программах, Google-инструменты, staging.
 - Safari, Firefox, реальные телефоны, экранный диктор.
-- Скрипты деплоя; `restart-local.sh` и `make seed-services` в вашем окружении (запускались те же команды на копии).
+- `restart-local.sh` и `make seed-services*` в вашем окружении (те же команды запускались на копии).
 
-**Разбивка на коммиты** (каждый собирается)
-1. Бэкенд: `backend/`, `.env.example`, `deploy/env.*.example`, `docker-compose.yml`, `Makefile` — «Каталог бизнесов: категории, API, SEO, демо-данные».
-2. Фронтенд: `packages/`, `apps/web/middleware.ts`, `package-lock.json` — «Страницы каталога, форма и страница бизнеса».
-3. Документы: `docs/ROADMAP-SERVIS.md`, `docs/DESIGN-TOKENS.md`.
+**Разбивка на коммиты**
+1. Бэкенд: `backend/` — «Вакансии: миграция, API, сроки, SEO, демо-данные».
+2. Фронтенд: `packages/`, `apps/web/src/lib/pageMeta.ts` — «Вакансии: кабинет, список, страница, бейдж».
+3. Документы: `docs/ROADMAP-SERVIS.md`.
 
-`apps/web/tsconfig.tsbuildinfo` — файл сборки, в коммит не включать.
+`apps/web/tsconfig.tsbuildinfo` в коммит не включать.
