@@ -277,6 +277,11 @@ func (h *Handlers) resolveServicesMeta(ctx context.Context, path, base string) *
 			return nil
 		}
 		return h.servicesCatalogMeta(ctx, base, defaultImage)
+	case "vidhuky":
+		if len(parts) != 1 {
+			return nil
+		}
+		return h.servicesReviewsMeta(ctx, base, defaultImage)
 	case "provider":
 		if len(parts) != 2 {
 			return nil
@@ -335,6 +340,30 @@ func (h *Handlers) serviceBusinessLinks(ctx context.Context, base string, params
 		entries = append(entries, [2]string{b.Name, href})
 	}
 	return links, entries, total, err
+}
+
+// servicesReviewsMeta — усі відгуки /servis/vidhuky; без опублікованих відгуків сторінка noindex.
+func (h *Handlers) servicesReviewsMeta(ctx context.Context, base, defaultImage string) *SpaPageMeta {
+	if h.ServiceReviews == nil {
+		return nil
+	}
+	_, total, err := h.ServiceReviews.ListPublished(ctx, 0, 1, 0)
+	if err != nil {
+		h.Log.Error("service reviews meta failed", "error", err)
+	}
+	pageURL := absURL(base, "/vidhuky")
+	body := newCrawlBody(seoServicesReviewsHeading, seoServicesReviewsDescription).
+		withSection("", nil, []CrawlLink{crawlLink(seoServicesHomeHeading, absURL(base, "/"))})
+	return (&SpaPageMeta{
+		Title:       pageTitleSuffix(seoServicesReviewsTitle),
+		Description: seoServicesReviewsDescription,
+		Canonical:   pageURL,
+		OgImage:     defaultImage,
+		NoIndex:     err == nil && total == 0,
+		JsonLd: appendJsonLd(nil,
+			buildBreadcrumbJSON(base, serviceCrumbs(base, [2]string{seoServicesHomeHeading, absURL(base, "/")}, [2]string{seoServicesReviewsHeading, pageURL})),
+		),
+	}).withBody(body)
 }
 
 // servicesCatalogMeta — повний каталог /servis/katalog.

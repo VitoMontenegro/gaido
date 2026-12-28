@@ -77,6 +77,10 @@ const (
 
 	seoServicesCatalogHeading     = "Каталог послуг та бізнесів"
 	seoServicesCatalogDescription = "Усі українські бізнеси та фахівці за кордоном в одному каталозі: пошук за назвою, категорією, містом і країною."
+
+	seoServicesReviewsTitle       = "Відгуки про сервіси"
+	seoServicesReviewsHeading     = "Відгуки спільноти"
+	seoServicesReviewsDescription = "Відгуки спільноти про українські бізнеси та послуги за кордоном."
 )
 
 func seoCountryExcursionsHeading(name string) string {

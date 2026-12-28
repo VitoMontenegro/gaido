@@ -7,12 +7,14 @@ import AddBusinessCta from '../components/catalog/AddBusinessCta'
 import CatalogFaq from '../components/catalog/CatalogFaq'
 import ServiceSearch, { type ServiceSearchValue } from '../components/catalog/ServiceSearch'
 import CategoryGroupGrid from '../components/home/CategoryGroupGrid'
+import CommunityReviews from '../components/home/CommunityReviews'
 import HomeActionCards from '../components/home/HomeActionCards'
 import PopularServices, { usePopularServices } from '../components/home/PopularServices'
 import HomeHero from '../components/HomeHero'
 import { useLocation as useSavedLocation } from '../contexts/LocationContext'
 import { useCategoryGroups } from '../hooks/useCatalogOptions'
 import { useScrollMemory } from '../hooks/useScrollMemory'
+import { useHomeReviews } from '../hooks/useServiceReviews'
 import { catalogHref } from '../lib/catalogUrl'
 import { parseJsonLd, Seo } from '../lib/seo'
 
@@ -30,6 +32,7 @@ export default function HomePage() {
   const saved = useSavedLocation()
   const groups = useCategoryGroups()
   const popular = usePopularServices()
+  const reviews = useHomeReviews()
 
   const metaPath = servicesUrl('/').replace(/\/$/, '')
   const { data: meta } = useQuery({
@@ -39,7 +42,7 @@ export default function HomePage() {
   })
   const paragraphs = meta?.crawl_body?.paragraphs ?? []
 
-  useScrollMemory({ ready: !groups.isPending && !popular.isPending })
+  useScrollMemory({ ready: !groups.isPending && !popular.isPending && !reviews.isPending })
 
   const search = ({ picked, ...value }: ServiceSearchValue) => {
     if (picked) saved.setCity(picked)
@@ -75,7 +78,7 @@ export default function HomePage() {
           failed={popular.isError}
           onRetry={() => void popular.refetch()}
         />
-        {/* Крок 7: «Відгуки спільноти». */}
+        <CommunityReviews items={reviews.data?.items ?? []} />
         {/* Крок 8: новий CTA замість AddBusinessCta. */}
         <AddBusinessCta />
         {paragraphs.length > 0 && (

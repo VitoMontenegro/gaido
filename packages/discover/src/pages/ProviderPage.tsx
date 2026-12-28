@@ -17,6 +17,7 @@ import JobCard from '../components/jobs/JobCard'
 import BusinessContacts from '../components/provider/BusinessContacts'
 import BusinessGallery from '../components/provider/BusinessGallery'
 import BusinessTabs from '../components/provider/BusinessTabs'
+import BusinessReviews from '../components/reviews/BusinessReviews'
 import { CATALOG_PATH, catalogPath } from '../lib/catalogUrl'
 import { plural } from '../lib/plural'
 import { parseJsonLd, Seo } from '../lib/seo'
@@ -265,6 +266,11 @@ export default function ProviderPage() {
           </div>
           <div className="min-w-0 lg:col-start-1">
             <BusinessBody key={data.id} businessId={data.id} about={about} />
+            {!data.preview && (
+              <div className="mt-8">
+                <BusinessReviews key={data.id} businessId={data.id} />
+              </div>
+            )}
           </div>
         </div>
       </article>

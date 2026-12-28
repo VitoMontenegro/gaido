@@ -7,13 +7,16 @@ import ResetPasswordForm from '@gaido/ui-primitives/ResetPasswordForm'
 import { LoginForm, RegisterForm } from '@gaido/ui-primitives/AuthForms'
 import { pageTitle } from '@gaido/site-urls/brand'
 import { servicesPostLoginUrl } from '@gaido/site-urls/site'
-import { BUSINESS_FORM_PATH, pendingReturn } from '../lib/returnTo'
+import { BUSINESS_FORM_PATH, pendingReturn, REVIEW_PARAM } from '../lib/returnTo'
 import { MY_CLASSIFIEDS_PATH } from '../lib/classifieds'
 
 function returnHint(path: string | null): string {
   if (!path) return ''
   if (path === BUSINESS_FORM_PATH) {
     return 'Увійдіть або зареєструйтесь, щоб додати бізнес у каталог. Після цього повернемо вас до форми.'
+  }
+  if (path.startsWith('/provider/') && path.includes(`${REVIEW_PARAM}=`)) {
+    return 'Увійдіть або зареєструйтесь, щоб залишити відгук. Після цього повернемо вас до форми.'
   }
   if (path.startsWith(MY_CLASSIFIEDS_PATH)) {
     return 'Увійдіть або зареєструйтесь, щоб керувати оголошеннями. Після цього повернемо вас на потрібну сторінку.'

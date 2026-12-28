@@ -494,9 +494,27 @@ func defaultTransportFooter() domain.FooterContent {
 
 func defaultServicesFooter() domain.FooterContent {
 	return domain.FooterContent{
-		Description: "Для українців — від українців",
+		Description: "Каталог україномовних спеціалістів, бізнесів та послуг за кордоном.",
+		Email:       "helpgaido@gmail.com",
+		Telegram:    "gaido_ua_bot",
 		Copyright:   "Gaido UA",
-		Columns:     []domain.FooterColumn{},
+		Columns: []domain.FooterColumn{
+			{Title: "Сервіси", Links: []domain.FooterLink{
+				{Label: "Каталог сервісів", URL: "/katalog"},
+				{Label: "Вакансії", URL: "/vakansii"},
+				{Label: "Форум", URL: "/forum"},
+			}},
+			{Title: "Фахівцям", Links: []domain.FooterLink{
+				{Label: "Додати сервіс", URL: "/account/provider"},
+				{Label: "Мої оголошення", URL: "/account/ogoloshennia"},
+				{Label: "Правила форуму", URL: "/forum/pravyla"},
+			}},
+			{Title: "Правова інформація", Links: []domain.FooterLink{
+				{Label: "Конфіденційність", URL: "/legal/privacy"},
+				{Label: "Правила сайту", URL: "/legal/site-rules"},
+				{Label: "Правила розміщення", URL: "/legal/placement-rules"},
+			}},
+		},
 	}
 }
 func defaultLegalContent() domain.LegalContent {

@@ -60,7 +60,7 @@ func CategoryGroupPath(slug string, categories []CategoryWithCount) string {
 // Slug категорій і груп не можуть із ними збігатися. Виняток — категорія legal:
 // вона співіснує з адресами документів /legal/<документ>.
 var ReservedServiceSlugs = []string{
-	"provider", "vakansii", "forum", "katalog", "account", "admin", "moderator",
+	"provider", "vakansii", "forum", "katalog", "vidhuky", "account", "admin", "moderator",
 	"login", "register", "forgot-password", "reset-password", "legal", "discover",
 	"guides", "guide", "search", "map", "journal", "excursion", "downloads", "deploy",
 }

@@ -3,6 +3,8 @@
  * Лист підтвердження та OAuth ведуть на головну розділу, тому намір живе в localStorage.
  */
 export const BUSINESS_FORM_PATH = '/account/provider'
+/** Позначка в адресі бізнесу: після входу прокрутити до форми відгуку. */
+export const REVIEW_PARAM = 'vidhuk'
 
 const KEY = 'gaido.servis.return-to'
 const TTL_MS = 60 * 60 * 1000

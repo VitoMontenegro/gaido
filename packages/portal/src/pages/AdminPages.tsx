@@ -10,6 +10,7 @@ import { useHasRole, useMe } from '@gaido/api-client/hooks/useAuth'
 import { SiteContentEditor } from '../components/SiteContentEditor'
 import { AdminExcursionsList, AdminGuidesList, AdminReviewsList, AdminUsersList, AdminCarriersList, AdminTransportRidesList, AdminProvidersList, AdminOfferingsList, AdminComplaintsList, ComplaintTarget } from '../components/AdminEntityLists'
 import AdminClassifieds from '../components/AdminClassifieds'
+import AdminServiceReviews from '../components/AdminServiceReviews'
 import AdminTransportReviews from '../components/AdminTransportReviews'
 import AdminTransportRides from '../components/AdminTransportRides'
 import AdminInquiriesPanel from '../components/AdminInquiriesPanel'
@@ -22,7 +23,7 @@ import { getSiteMode, type SiteMode } from '@gaido/site-urls/site'
 import { BODY_FONT_STACK } from '@gaido/ui-primitives/bodyFont'
 import { useDocumentTitle } from '@gaido/ui-primitives/useDocumentTitle'
 
-type AdminTab = 'analytics' | 'users' | 'guides' | 'excursions' | 'tours' | 'reviews' | 'carriers' | 'vezu' | 'transport-reviews' | 'providers' | 'offerings' | 'forum' | 'complaints' | 'inquiries' | 'settings' | 'content' | 'journal' | 'places' | 'audit' | 'cookies'
+type AdminTab = 'analytics' | 'users' | 'guides' | 'excursions' | 'tours' | 'reviews' | 'carriers' | 'vezu' | 'transport-reviews' | 'service-reviews' | 'providers' | 'offerings' | 'forum' | 'complaints' | 'inquiries' | 'settings' | 'content' | 'journal' | 'places' | 'audit' | 'cookies'
 
 const ALL_SITES: SiteMode[] = ['portal', 'guides', 'transport', 'services']
 
@@ -37,6 +38,7 @@ const TABS: { id: AdminTab; label: string; siteModes: SiteMode[] }[] = [
   { id: 'transport-reviews', label: 'Відгуки про перевезення', siteModes: ['portal', 'transport'] },
   { id: 'providers', label: 'Автори оголошень', siteModes: ['portal', 'services'] },
   { id: 'offerings', label: 'Оголошення', siteModes: ['portal', 'services'] },
+  { id: 'service-reviews', label: 'Відгуки про сервіси', siteModes: ['portal', 'services'] },
   { id: 'forum', label: 'Форум', siteModes: ['portal', 'services'] },
   { id: 'complaints', label: 'Скарги', siteModes: ['portal', 'services'] },
   { id: 'inquiries', label: 'Заявки', siteModes: ['portal', 'guides'] },
@@ -226,6 +228,7 @@ export default function AdminPage() {
           </div>
         )}
         {tab === 'transport-reviews' && <AdminTransportReviews />}
+        {tab === 'service-reviews' && <AdminServiceReviews />}
         {tab === 'providers' && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">
@@ -876,7 +879,7 @@ function statusClass(status: string) {
   return 'bg-sand-100 text-stone-600'
 }
 
-type ModSection = 'excursions' | 'reviews' | 'documents' | 'geo' | 'journal' | 'transport' | 'transport-reviews' | 'carriers' | 'providers' | 'offerings' | 'forum' | 'complaints'
+type ModSection = 'excursions' | 'reviews' | 'documents' | 'geo' | 'journal' | 'transport' | 'transport-reviews' | 'service-reviews' | 'carriers' | 'providers' | 'offerings' | 'forum' | 'complaints'
 
 const MOD_SECTIONS: { id: ModSection; label: string; siteModes: SiteMode[] }[] = [
   { id: 'excursions', label: 'Екскурсії', siteModes: ['portal', 'guides'] },
@@ -888,6 +891,7 @@ const MOD_SECTIONS: { id: ModSection; label: string; siteModes: SiteMode[] }[] =
   { id: 'carriers', label: 'Перевізники', siteModes: ['portal', 'transport'] },
   { id: 'providers', label: 'Автори оголошень', siteModes: ['portal', 'services'] },
   { id: 'offerings', label: 'Оголошення', siteModes: ['portal', 'services'] },
+  { id: 'service-reviews', label: 'Відгуки про сервіси', siteModes: ['portal', 'services'] },
   { id: 'forum', label: 'Форум', siteModes: ['portal', 'services'] },
   { id: 'complaints', label: 'Скарги', siteModes: ['portal', 'services'] },
   { id: 'journal', label: 'Журнал', siteModes: ['portal', 'guides'] },
@@ -993,6 +997,8 @@ export function ModeratorPage() {
         {section === 'forum' && <AdminClassifieds focusId={forumId} onFocus={setForumId} />}
 
         {section === 'transport-reviews' && <AdminTransportReviews />}
+
+        {section === 'service-reviews' && <AdminServiceReviews />}
 
         {section === 'transport' && <AdminTransportRides />}
 

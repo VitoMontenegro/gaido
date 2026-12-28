@@ -1,11 +1,22 @@
-import type { ReactNode } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { catalogApi } from '@gaido/api-client/api/client'
+import { catalogApi, type FooterContent } from '@gaido/api-client/api/client'
+import { cn } from '@gaido/ui-primitives/cn'
 import FooterSocial from '@gaido/ui-primitives/FooterSocial'
 import BrandLogo from './BrandLogo'
+import ServiceIcon from './home/ServiceIcon'
 import { SITE_NAME, SITE_TAGLINE } from '@gaido/site-urls/brand'
 import { guidesUrl, portalUrl, transportUrl } from '@gaido/site-urls/site'
+
+// Підтримка видима завжди, навіть якщо в налаштуваннях поля порожні (як у /vezu/).
+const SUPPORT_EMAIL = 'helpgaido@gmail.com'
+const SUPPORT_TELEGRAM = 'gaido_ua_bot'
+
+const supportLink = 'vezu-focus inline-flex min-h-11 items-center rounded-md text-sm text-teal-deep hover:underline'
+const columnLink = 'vezu-focus flex min-h-11 items-center rounded-md text-sm text-[#39464a] hover:underline'
+const bottomLink = 'vezu-focus inline-flex min-h-11 min-w-11 items-center rounded-md hover:underline'
+const columnTitle = 'font-display text-[13px] font-medium uppercase leading-tight text-ink min-[1181px]:text-sm'
 
 export default function DiscoverFooter() {
   const { data } = useQuery({
@@ -14,57 +25,43 @@ export default function DiscoverFooter() {
     staleTime: 60_000,
   })
   const footer = data?.footer_services
-  const telegram = footer?.telegram?.replace(/^@/, '')
-  const columns = footer?.columns ?? []
+  const telegram = footer?.telegram?.replace(/^@/, '') || SUPPORT_TELEGRAM
+  const email = footer?.email || SUPPORT_EMAIL
 
   return (
     <footer className="pb-5 pt-8">
       <div className="container-site">
-        <div className="rounded-[28px] bg-surface p-7 md:p-9">
-          <div className="flex flex-wrap items-start gap-8 md:gap-16">
-            <div className="w-full shrink-0 md:w-[312px]">
-              <BrandLogo className="mb-3" showTagline />
-              {footer?.phone && (
-                <a href={`tel:${footer.phone.replace(/\s/g, '')}`} className="link-accent mb-3 block font-display text-lg uppercase">
-                  {footer.phone}
-                </a>
-              )}
-              {footer?.email && (
-                <a href={`mailto:${footer.email}`} className="mb-3 block text-base text-ink-soft underline transition hover:text-muted">
-                  {footer.email}
-                </a>
-              )}
-              {telegram && (
-                <a href={`https://t.me/${telegram}`} target="_blank" rel="noreferrer" className="mb-3 block text-base text-ink-soft underline transition hover:text-muted">
-                  Telegram
-                </a>
-              )}
-              <p className="text-sm text-muted">{footer?.description || SITE_TAGLINE}</p>
+        <div className="grid gap-x-7 gap-y-4 rounded-[26px] bg-surface px-4.5 pb-3 pt-5 min-[651px]:grid-cols-2 min-[651px]:px-7.5 min-[651px]:pt-6 min-[961px]:grid-cols-[1.45fr_1fr_1fr_1fr]">
+          <div className="min-w-0">
+            <BrandLogo showTagline className="vezu-focus rounded-md" />
+            {/* Типовий опис повторює гасло під логотипом. */}
+            {footer?.description && footer.description !== SITE_TAGLINE && (
+              <p className="mt-2.5 max-w-xs text-sm leading-snug text-muted">{footer.description}</p>
+            )}
+            <p className="mt-4 text-sm font-medium text-ink">Технічна підтримка Gaido UA</p>
+            <div className="flex flex-wrap gap-x-4">
+              <a href={`mailto:${email}`} className={supportLink}>{email}</a>
+              <a href={`https://t.me/${telegram}`} target="_blank" rel="noopener noreferrer" className={supportLink}>
+                Telegram
+              </a>
             </div>
-
-            {columns.length > 0 && (
-              <div className="flex min-w-0 flex-1 flex-col gap-6 md:flex-row">
-                {columns.map((col) => (
-                  <div key={col.title} className="min-w-0 flex-1">
-                    <p className="mb-3 font-display text-lg font-medium uppercase text-ink">{col.title}</p>
-                    <ul className="space-y-2">
-                      {col.links.map((link) => (
-                        <li key={`${col.title}-${link.label}`}>
-                          <FooterLink url={link.url}>{link.label}</FooterLink>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
+            {footer?.phone && (
+              <a href={`tel:${footer.phone.replace(/\s/g, '')}`} className={supportLink}>{footer.phone}</a>
             )}
           </div>
-          <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-divider pt-6 text-sm text-muted">
-            <a href={guidesUrl('/')} className="hover:underline">Екскурсії</a>
-            <a href={transportUrl('/')} className="hover:underline">Перевезення</a>
-            <a href={portalUrl('/')} className="hover:underline">gaido-ua.com</a>
-            <FooterSocial />
-            <p className="ml-auto text-xs text-muted-light">© {new Date().getFullYear()} {footer?.copyright || SITE_NAME}</p>
+
+          {(footer?.columns ?? []).map((column) => (
+            <FooterColumn key={column.title} column={column} />
+          ))}
+
+          <div className="col-span-full flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-divider pt-3 text-sm text-muted">
+            <a href={portalUrl('/')} className={bottomLink}>Головна</a>
+            <a href={guidesUrl('/')} className={bottomLink}>Екскурсії</a>
+            <a href={transportUrl('/')} className={bottomLink}>Перевезення</a>
+            <FooterSocial className="[&_a]:h-11 [&_a]:w-11" />
+            <p className="w-full text-xs text-muted min-[651px]:ml-auto min-[651px]:w-auto">
+              © {new Date().getFullYear()} {footer?.copyright || SITE_NAME}
+            </p>
           </div>
         </div>
       </div>
@@ -72,13 +69,37 @@ export default function DiscoverFooter() {
   )
 }
 
-function FooterLink({ url, children }: { url: string; children: ReactNode }) {
-  if (url.startsWith('http')) {
-    return (
-      <a href={url} className="text-base text-[#4b4b4b] transition hover:underline" target="_blank" rel="noreferrer">
-        {children}
-      </a>
-    )
-  }
-  return <Link to={url} className="text-base text-[#4b4b4b] transition hover:underline">{children}</Link>
+/** До 650 px група згортається, на ширших екранах посилання видно завжди. */
+function FooterColumn({ column }: { column: FooterContent['columns'][number] }) {
+  const [open, setOpen] = useState(false)
+  const listId = useId()
+
+  return (
+    <div className="min-w-0 border-t border-divider min-[651px]:border-0">
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((v) => !v)}
+          className={cn(columnTitle, 'vezu-focus flex min-h-11 w-full items-center justify-between gap-3 rounded-md text-left min-[651px]:hidden')}
+        >
+          {column.title}
+          <ServiceIcon name="chevron" className={cn('h-4.5 w-4.5 text-teal-deep', open ? '-rotate-90' : 'rotate-90')} />
+        </button>
+        <span className={cn(columnTitle, 'hidden min-h-11 items-center min-[651px]:flex')}>{column.title}</span>
+      </h2>
+      <ul id={listId} className={cn('min-[651px]:block', !open && 'hidden')}>
+        {column.links.map((link) => (
+          <li key={link.label}>
+            {link.url.startsWith('http') ? (
+              <a href={link.url} target="_blank" rel="noopener noreferrer" className={columnLink}>{link.label}</a>
+            ) : (
+              <Link to={link.url} className={columnLink}>{link.label}</Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }

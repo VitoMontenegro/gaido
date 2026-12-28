@@ -40,6 +40,7 @@ const HomePage = lazyImport(() => import('@gaido/discover/pages/HomePage'))
 const CatalogPage = lazyImport(() => import('@gaido/discover/pages/CatalogPage'))
 const NotFoundPage = lazyImport(() => import('@gaido/discover/pages/NotFoundPage'))
 const ProviderPage = lazyImport(() => import('@gaido/discover/pages/ProviderPage'))
+const ReviewsPage = lazyImport(() => import('@gaido/discover/pages/ReviewsPage'))
 const VacanciesPage = lazyImport(() => import('@gaido/discover/pages/VacanciesPage'))
 const VacancyPage = lazyImport(() => import('@gaido/discover/pages/VacancyPage'))
 const ForumPage = lazyImport(() => import('@gaido/discover/pages/ForumPage'))
@@ -67,6 +68,7 @@ export function discoverPublicRoutes() {
       <Route path="katalog" element={<Lazy><CatalogPage /></Lazy>} />
       <Route path="discover" element={<DiscoverRedirect />} />
       <Route path="provider/:slug" element={<Lazy><ProviderPage /></Lazy>} />
+      <Route path="vidhuky" element={<Lazy><ReviewsPage /></Lazy>} />
       <Route path="vakansii" element={<Lazy><VacanciesPage /></Lazy>} />
       <Route path="vakansii/:ref" element={<Lazy><VacancyPage /></Lazy>} />
       <Route path="forum" element={<Lazy><ForumPage /></Lazy>} />

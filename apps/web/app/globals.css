@@ -1466,3 +1466,12 @@ button {
   height: 1.6875rem;
   border-radius: 3px;
 }
+
+/* Таблиці з Word у правових текстах: на телефоні прокручуються всередині блоку, а не разом зі сторінкою. */
+@media (max-width: 639px) {
+  .prose table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}

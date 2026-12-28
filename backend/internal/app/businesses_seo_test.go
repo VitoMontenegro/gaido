@@ -230,6 +230,11 @@ func TestServicesSEO_catalogAndGroups(t *testing.T) {
 		t.Errorf("catalog repeats the home page: %+v", catalog)
 	}
 
+	// noindex залежить від того, чи є в базі опубліковані відгуки, тому тут не перевіряється.
+	if reviews, raw := e.page("/servis/vidhuky"); !reviews.Found || reviews.Canonical != seoBase+"/vidhuky" {
+		t.Errorf("reviews: %s", raw)
+	}
+
 	group, raw := e.page("/servis/transport")
 	if !group.Found || group.NoIndex || group.Canonical != seoBase+"/transport" || !strings.Contains(group.CrawlBody.H1, "Транспорт") {
 		t.Fatalf("group: %s", raw)
