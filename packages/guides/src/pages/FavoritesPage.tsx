@@ -5,7 +5,9 @@ import GuideAvatar from '../components/GuideAvatar'
 import ApiErrorBanner from '../components/ApiErrorBanner'
 import { Seo } from '../lib/seo'
 import { pageTitle } from '@gaido/site-urls/brand'
-import { useFavoriteItems } from '../hooks/useFavorites'
+import { servicesUrl } from '@gaido/site-urls/site'
+import FavoriteBusinessCard from '@gaido/ui-primitives/FavoriteBusinessCard'
+import { useFavoriteItems } from '@gaido/api-client/hooks/useFavorites'
 import type { FavoriteItem } from '@gaido/api-client/api/types/catalog'
 import { getAccessToken } from '@gaido/api-client/api/http'
 
@@ -19,7 +21,7 @@ export default function FavoritesPage() {
       <div className="container-site space-y-6 py-8">
         <div>
           <h1 className="font-display text-2xl font-bold">Обране</h1>
-          <p className="mt-1 text-sm text-stone-600">Екскурсії та гіди, які ви зберегли для майбутніх подорожей</p>
+          <p className="mt-1 text-sm text-stone-600">Екскурсії, гіди та сервіси, які ви зберегли</p>
         </div>
 
         {isError && <ApiErrorBanner error={error} />}
@@ -29,7 +31,7 @@ export default function FavoritesPage() {
           <div className="card space-y-4 text-center">
             <HeartIcon className="mx-auto h-10 w-10 text-stone-300" aria-hidden />
             <p className="text-stone-600">Поки нічого не збережено.</p>
-            <p className="text-sm text-muted">Натисніть сердечко на екскурсії — вона зʼявиться тут.</p>
+            <p className="text-sm text-muted">Натисніть сердечко на екскурсії чи сервісі — вони зʼявляться тут.</p>
             {guest && (
               <p className="text-sm text-muted">
                 <Link to="/login" state={{ from: '/favorites' }} className="font-medium text-teal hover:underline">
@@ -87,6 +89,10 @@ function FavoriteCard({ item }: { item: FavoriteItem }) {
         </div>
       </Link>
     )
+  }
+  if (item.target_type === 'PROVIDER' && item.slug && item.title) {
+    // Сторінка бізнесу живе в іншому розділі, тому повне посилання.
+    return <FavoriteBusinessCard item={item} href={servicesUrl(`/provider/${encodeURIComponent(item.slug)}`)} />
   }
   return (
     <div className="card text-sm text-stone-500">

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { pageTitle } from '@gaido/site-urls/brand'
 import { cn } from '@gaido/ui-primitives/cn'
 import { FOCUS_RING } from '../components/catalog/focusRing'
+import { CATALOG_PATH } from '../lib/catalogUrl'
 import { Seo } from '../lib/seo'
 
 export default function NotFoundPage() {
@@ -13,7 +14,7 @@ export default function NotFoundPage() {
         <p className="mx-auto mt-3 max-w-md text-muted">
           Можливо, посилання застаріло або в адресі є помилка. Перегляньте каталог — там усі категорії та міста.
         </p>
-        <Link to="/" className={cn('btn-primary mt-8 px-5', FOCUS_RING)}>
+        <Link to={CATALOG_PATH} className={cn('btn-primary mt-8 px-5', FOCUS_RING)}>
           До каталогу
         </Link>
       </div>

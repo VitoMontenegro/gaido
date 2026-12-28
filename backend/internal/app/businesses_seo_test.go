@@ -216,3 +216,42 @@ func TestServicesSEO_canceledRequestKeepsPage(t *testing.T) {
 		t.Fatalf("page is missing after a canceled request: %s", raw)
 	}
 }
+
+func TestServicesSEO_catalogAndGroups(t *testing.T) {
+	e := newSEOEnv(t)
+	e.add(bizSpec{"Авто", "moderation", "auto", e.cityA, false})
+
+	home, _ := e.page("/servis")
+	catalog, raw := e.page("/servis/katalog")
+	if !catalog.Found || catalog.NoIndex || catalog.Canonical != seoBase+"/katalog" || jsonLD(t, catalog)["ItemList"] == nil {
+		t.Fatalf("catalog: %s", raw)
+	}
+	if catalog.Title == home.Title || catalog.Description == home.Description || catalog.CrawlBody.H1 == home.CrawlBody.H1 {
+		t.Errorf("catalog repeats the home page: %+v", catalog)
+	}
+
+	group, raw := e.page("/servis/transport")
+	if !group.Found || group.NoIndex || group.Canonical != seoBase+"/transport" || !strings.Contains(group.CrawlBody.H1, "Транспорт") {
+		t.Fatalf("group: %s", raw)
+	}
+	var categories []string
+	for _, s := range group.CrawlBody.Sections {
+		if s.Title == "Категорії" {
+			for _, l := range s.Links {
+				categories = append(categories, l.Href)
+			}
+		}
+	}
+	if len(categories) != 2 {
+		t.Errorf("group categories: %v", categories)
+	}
+	if city, _ := e.page("/servis/transport/" + e.slugA); !city.Found || !city.NoIndex {
+		t.Errorf("group with a city: %+v", city)
+	}
+	// Група з однієї категорії живе на сторінці категорії.
+	for _, path := range []string{"/servis/orenda-zhytla", "/servis/katalog/" + e.slugA, "/servis/transport/nope"} {
+		if p, _ := e.page(path); p.Found {
+			t.Errorf("%s must be unknown: %+v", path, p)
+		}
+	}
+}

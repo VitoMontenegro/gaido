@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { CheckIcon, MapIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { BusinessSort } from '@gaido/api-client/api/types/businesses'
-import type { ServiceCategory } from '@gaido/api-client/api/types/discover'
+import type { ServiceCategory, ServiceCategoryGroup } from '@gaido/api-client/api/types/discover'
 import { cn } from '@gaido/ui-primitives/cn'
 import type { CatalogState } from '../../lib/catalogUrl'
 import { FOCUS_RING } from './focusRing'
@@ -12,10 +12,13 @@ const SORTS: Array<[BusinessSort, string]> = [
   ['nearest', 'Поруч зі мною'],
 ]
 
+const withCount = (name: string, count?: number) => (count === undefined ? name : `${name} (${count})`)
+
 type Props = {
   state: CatalogState
   categories: ServiceCategory[]
-  cityName: string
+  groups: ServiceCategoryGroup[]
+  placeName: string
   onChange: (patch: Partial<CatalogState>) => void
   onSort: (sort: BusinessSort) => void
   onOpenMap: () => void
@@ -53,8 +56,12 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
   )
 }
 
-export default function CatalogFilters({ state, categories, cityName, onChange, onSort, onOpenMap }: Props) {
-  const known = categories.some((c) => c.slug === state.category)
+export default function CatalogFilters({ state, categories, groups, placeName, onChange, onSort, onOpenMap }: Props) {
+  // Групи з кількох категорій — окремий пункт над своїми категоріями.
+  const sections = groups.filter((g) => g.path === `/${g.slug}`)
+  const grouped = new Set(sections.flatMap((g) => g.categories.map((c) => c.slug)))
+  const rest = categories.filter((c) => !grouped.has(c.slug))
+  const known = categories.some((c) => c.slug === state.category) || sections.some((g) => g.slug === state.category)
   return (
     <div className="space-y-3">
       <div className="grid gap-3 md:grid-cols-2 xl:flex xl:items-end">
@@ -62,11 +69,16 @@ export default function CatalogFilters({ state, categories, cityName, onChange, 
           <span className="block text-sm font-medium text-ink">Категорія</span>
           <select className="input" value={known ? state.category : ''} onChange={(e) => onChange({ category: e.target.value })}>
             <option value="">Усі категорії</option>
-            {categories.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {c.name}
-                {c.count === undefined ? '' : ` (${c.count})`}
-              </option>
+            {rest.map((c) => (
+              <option key={c.slug} value={c.slug}>{withCount(c.name, c.count)}</option>
+            ))}
+            {sections.map((g) => (
+              <optgroup key={g.slug} label={g.name}>
+                <option value={g.slug}>{withCount(`${g.name}: усі`, g.count)}</option>
+                {g.categories.map((c) => (
+                  <option key={c.slug} value={c.slug}>{withCount(c.name, c.count)}</option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>
@@ -88,9 +100,9 @@ export default function CatalogFilters({ state, categories, cityName, onChange, 
           </button>
         </div>
       </div>
-      {(state.city || state.q) && (
+      {(state.city || state.country || state.q) && (
         <div className="flex flex-wrap gap-2">
-          {state.city && <Chip label={cityName} onRemove={() => onChange({ city: '' })} />}
+          {(state.city || state.country) && <Chip label={placeName} onRemove={() => onChange({ city: '', country: '' })} />}
           {state.q && <Chip label={`«${state.q}»`} onRemove={() => onChange({ q: '' })} />}
         </div>
       )}

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Link, NavLink, Outlet, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useBootstrapAuth, useHasRole, useMe } from '@gaido/api-client/hooks/useAuth'
 import { useLogout } from '@gaido/api-client/hooks/useLogout'
+import { useSyncGuestFavorites } from '@gaido/api-client/hooks/useFavorites'
 import ErrorBoundary from '@gaido/ui-primitives/ErrorBoundary'
 import DiscoverHeader from '../components/DiscoverHeader'
 import DiscoverFooter from '../components/DiscoverFooter'
@@ -43,6 +44,7 @@ function AccountNavLink({ to, children, end }: { to: string; children: React.Rea
 export function DiscoverPublicLayout() {
   useTelegramBotURL()
   useReturnAfterLogin()
+  useSyncGuestFavorites()
   return (
     <LocationProvider>
       <div className="flex min-h-screen flex-col">
@@ -68,6 +70,7 @@ export function DiscoverAccountLayout() {
   // Шлях без basename розділу (/servis): саме такий розуміє перенаправлення після входу.
   const { pathname, search } = useLocation()
   useReturnAfterLogin()
+  useSyncGuestFavorites()
 
   if (authLoading || isLoading) {
     return (

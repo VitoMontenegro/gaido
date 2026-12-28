@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { CATALOG_PATH, legacyHomeHref } from '@gaido/discover/lib/catalogUrl'
 
 const SECTION_ROOTS = new Set(['/svit', '/servis', '/vezu'])
 const SECTION_ROOT_SLASH = new Set(['/svit/', '/servis/', '/vezu/'])
@@ -49,40 +50,16 @@ const PROFILE_PAGES: Array<{ re: RegExp; space: string; path: (slug: string, pre
   { re: /^(\/(?:vezu\/)?)carriers\/([^/]+)\/?$/, space: 'carrier', path: (slug, prefix) => `${prefix}carriers/${slug}` },
 ]
 
-const CATEGORY_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const SERVIS_HOME_OR_DISCOVER = /^\/servis(?:\/discover)?\/?$/
 
-/** Адреси розділу /servis, які не є категоріями («legal» — категорія, тому її тут немає). */
-const RESERVED_SERVIS_SEGMENTS = new Set([
-  'account',
-  'admin',
-  'moderator',
-  'login',
-  'register',
-  'forgot-password',
-  'reset-password',
-  'provider',
-  'vakansii',
-  'forum',
-  'discover',
-  'guides',
-  'guide',
-  'search',
-  'map',
-  'journal',
-  'excursion',
-  'downloads',
-  'deploy',
-])
-
-/** Старе посилання /servis/?category=<slug> → /servis/<slug>; решта параметрів зберігається. */
-function legacyCategoryTarget(pathname: string, search: string): { pathname: string; search: string } | null {
-  if (pathname !== '/servis' && pathname !== '/servis/') return null
-  const params = new URLSearchParams(search)
-  const category = (params.get('category') || '').trim()
-  if (!CATEGORY_SLUG.test(category) || RESERVED_SERVIS_SEGMENTS.has(category)) return null
-  params.delete('category')
-  const rest = params.toString()
-  return { pathname: `/servis/${category}`, search: rest ? `?${rest}` : '' }
+/**
+ * Старі посилання на каталог: /servis/?q=… і /servis/discover?… → /servis/katalog?…,
+ * /servis/?category=<slug> → /servis/<slug>. Решта параметрів зберігається.
+ */
+function legacyServisTarget(pathname: string, search: string): string | null {
+  if (!SERVIS_HOME_OR_DISCOVER.test(pathname)) return null
+  const href = legacyHomeHref(new URLSearchParams(search)) ?? (pathname.includes('/discover') ? CATALOG_PATH + search : null)
+  return href && `/servis${href}`
 }
 
 function apiOrigin(): string {
@@ -104,7 +81,9 @@ function publicURL(request: NextRequest, pathname: string, search: string): stri
     .split(',')[0]
     .trim()
   if (forwardedHost) {
-    let publicHost = forwardedHost.split(',')[0].trim().replace(/:\d+$/, '').toLowerCase()
+    let publicHost = forwardedHost.split(',')[0].trim().toLowerCase()
+    // За проксі порт внутрішній, а локально без нього перенаправлення веде в нікуди.
+    if (!publicHost.startsWith('localhost:')) publicHost = publicHost.replace(/:\d+$/, '')
     if (publicHost === 'www.gaido-ua.com') publicHost = 'gaido-ua.com'
     return `${proto}://${publicHost}${pathname}${search}`
   }
@@ -208,9 +187,9 @@ export async function middleware(request: NextRequest) {
   const host = (request.headers.get('host') || '').replace(/:\d+$/, '').toLowerCase()
   const { pathname, search } = request.nextUrl
 
-  const category = legacyCategoryTarget(pathname, search)
-  if (category) {
-    return NextResponse.redirect(publicURL(request, category.pathname, category.search), 301)
+  const catalog = legacyServisTarget(pathname, search)
+  if (catalog) {
+    return NextResponse.redirect(publicURL(request, catalog, ''), 301)
   }
 
   const tail = pathname.match(CITY_TAIL)

@@ -10,7 +10,7 @@ import UserAvatar from './UserAvatar'
 import { cn } from '@gaido/ui-primitives/cn'
 import { SectionTopNav } from '@gaido/ui-primitives/SectionTopNav'
 import { BellIcon as BellOutline } from '@heroicons/react/24/outline'
-import { useFavorites, useSyncGuestFavorites } from '../hooks/useFavorites'
+import { useFavorites, useSyncGuestFavorites } from '@gaido/api-client/hooks/useFavorites'
 import NotificationBell from './NotificationBell'
 import AccountExitButton from './AccountExitButton'
 

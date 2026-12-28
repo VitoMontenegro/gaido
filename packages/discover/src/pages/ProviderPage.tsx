@@ -10,13 +10,14 @@ import { FORMAT_LABELS, LANG_LABELS, RESPONSE_LABELS, type PublicProvider } from
 import { pageTitle } from '@gaido/site-urls/brand'
 import { servicesUrl } from '@gaido/site-urls/site'
 import { cn } from '@gaido/ui-primitives/cn'
+import FavoriteButton from '@gaido/ui-primitives/FavoriteButton'
 import Breadcrumbs, { type BreadcrumbItem } from '../components/Breadcrumbs'
 import { FOCUS_RING } from '../components/catalog/focusRing'
 import JobCard from '../components/jobs/JobCard'
 import BusinessContacts from '../components/provider/BusinessContacts'
 import BusinessGallery from '../components/provider/BusinessGallery'
 import BusinessTabs from '../components/provider/BusinessTabs'
-import { catalogPath } from '../lib/catalogUrl'
+import { CATALOG_PATH, catalogPath } from '../lib/catalogUrl'
 import { plural } from '../lib/plural'
 import { parseJsonLd, Seo } from '../lib/seo'
 
@@ -119,7 +120,7 @@ export default function ProviderPage() {
               Спробувати ще раз
             </button>
           )}
-          <Link to="/" className={cn('btn-secondary px-5', FOCUS_RING)}>До каталогу</Link>
+          <Link to={CATALOG_PATH} className={cn('btn-secondary px-5', FOCUS_RING)}>До каталогу</Link>
         </div>
       </div>
     )
@@ -218,7 +219,17 @@ export default function ProviderPage() {
               )}
             </ul>
           )}
-          <h1 className="section-title wrap-anywhere">{data.display_name}</h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="section-title min-w-0 wrap-anywhere">{data.display_name}</h1>
+            {!data.preview && (
+              <FavoriteButton
+                targetType="PROVIDER"
+                targetId={data.id}
+                name={data.display_name}
+                className="vezu-focus h-11 w-11 shrink-0 border border-divider sm:h-11 sm:w-11 [&>svg]:h-5 [&>svg]:w-5"
+              />
+            )}
+          </div>
           {data.profession && <p className="text-ink">{data.profession}</p>}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
             {data.category && <span>{data.category.name}</span>}

@@ -97,6 +97,9 @@ export type FavoriteItem = {
   slug?: string
   cover_image_url?: string
   city_name?: string
+  /** Лише для PROVIDER. */
+  category_name?: string
+  country_name?: string
   price_from?: number
   currency?: string
   description?: string

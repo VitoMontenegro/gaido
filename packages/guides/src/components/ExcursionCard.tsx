@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { resolveMediaUrl } from '@gaido/api-client/api/http'
 import ExcursionCover from './ExcursionCover'
-import FavoriteButton from './FavoriteButton'
+import FavoriteButton from '@gaido/ui-primitives/FavoriteButton'
 import type { ExcursionItem } from './excursionUi'
 import {
   excursionCoverMetaLine,

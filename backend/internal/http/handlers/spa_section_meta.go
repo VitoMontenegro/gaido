@@ -272,6 +272,11 @@ func (h *Handlers) resolveServicesMeta(ctx context.Context, path, base string) *
 		return nil
 	case "forum":
 		return h.forumMeta(ctx, base, defaultImage, parts[1:])
+	case "katalog":
+		if len(parts) != 1 {
+			return nil
+		}
+		return h.servicesCatalogMeta(ctx, base, defaultImage)
 	case "provider":
 		if len(parts) != 2 {
 			return nil
@@ -296,21 +301,68 @@ func (h *Handlers) resolveServicesMeta(ctx context.Context, path, base string) *
 	return nil
 }
 
-func (h *Handlers) servicesHomeMeta(ctx context.Context, base, defaultImage string) *SpaPageMeta {
-	var links []CrawlLink
-	var entries [][2]string
-	if h.Providers != nil {
-		if cats, err := h.Providers.ListCategories(ctx); err == nil {
-			for _, cat := range cats {
-				if cat.Name == "" {
-					continue
-				}
-				href := absURL(base, "/"+cat.Slug)
-				links = append(links, crawlLink(cat.Name, href))
-				entries = append(entries, [2]string{cat.Name, href})
-			}
-		}
+// serviceCategoryLinks — усі активні категорії: посилання для тексту сторінки та записи ItemList.
+func (h *Handlers) serviceCategoryLinks(ctx context.Context, base string) (links []CrawlLink, entries [][2]string) {
+	if h.Providers == nil {
+		return nil, nil
 	}
+	cats, err := h.Providers.ListCategories(ctx)
+	if err != nil {
+		return nil, nil
+	}
+	for _, cat := range cats {
+		if cat.Name == "" {
+			continue
+		}
+		href := absURL(base, "/"+cat.Slug)
+		links = append(links, crawlLink(cat.Name, href))
+		entries = append(entries, [2]string{cat.Name, href})
+	}
+	return links, entries
+}
+
+// serviceBusinessLinks — перша сторінка каталогу за фільтром і загальна кількість бізнесів.
+func (h *Handlers) serviceBusinessLinks(ctx context.Context, base string, params postgres.BusinessParams) (links []CrawlLink, entries [][2]string, total int, err error) {
+	items, total, err := h.Businesses.ListBusinesses(ctx, params)
+	if err != nil {
+		h.Log.Error("services meta: list businesses", "error", err)
+	}
+	links = make([]CrawlLink, 0, len(items))
+	entries = make([][2]string, 0, len(items))
+	for _, b := range items {
+		href := absURL(base, "/provider/"+b.Slug)
+		links = append(links, crawlLink(b.Name, href))
+		entries = append(entries, [2]string{b.Name, href})
+	}
+	return links, entries, total, err
+}
+
+// servicesCatalogMeta — повний каталог /servis/katalog.
+func (h *Handlers) servicesCatalogMeta(ctx context.Context, base, defaultImage string) *SpaPageMeta {
+	if h.Businesses == nil {
+		return nil
+	}
+	pageURL := absURL(base, "/katalog")
+	categories, _ := h.serviceCategoryLinks(ctx, base)
+	links, entries, _, _ := h.serviceBusinessLinks(ctx, base, postgres.BusinessParams{})
+	body := newCrawlBody(seoServicesCatalogHeading, seoServicesCatalogDescription).
+		withSection("", nil, []CrawlLink{crawlLink(seoServicesHomeHeading, absURL(base, "/"))}).
+		withSection("Категорії", nil, categories).
+		withSection("Бізнеси", nil, links)
+	return (&SpaPageMeta{
+		Title:       pageTitleSuffix(seoServicesCatalogHeading),
+		Description: seoServicesCatalogDescription,
+		Canonical:   pageURL,
+		OgImage:     defaultImage,
+		JsonLd: appendJsonLd(nil,
+			buildBreadcrumbJSON(base, serviceCrumbs(base, [2]string{seoServicesHomeHeading, absURL(base, "/")}, [2]string{seoServicesCatalogHeading, pageURL})),
+			buildLinkItemListJSON(seoServicesCatalogHeading, entries),
+		),
+	}).withBody(body)
+}
+
+func (h *Handlers) servicesHomeMeta(ctx context.Context, base, defaultImage string) *SpaPageMeta {
+	links, entries := h.serviceCategoryLinks(ctx, base)
 	paidContacts := false
 	if h.Settings != nil {
 		paidContacts, _ = h.Settings.GetBool(ctx, "guide_placement_payments_enabled", false)
@@ -353,7 +405,7 @@ func (h *Handlers) serviceCategoryMeta(ctx context.Context, base, defaultImage, 
 	}
 	i := slices.IndexFunc(cats, func(c domain.ServiceCategory) bool { return c.Slug == categorySlug })
 	if i < 0 {
-		return nil
+		return h.serviceGroupMeta(ctx, base, defaultImage, categorySlug, citySlug)
 	}
 	cat := cats[i]
 	cityName := ""
@@ -379,17 +431,7 @@ func (h *Handlers) serviceCategoryMeta(ctx context.Context, base, defaultImage, 
 		navigation = append(navigation, crawlLink(cat.Name, catURL))
 	}
 
-	items, total, err := h.Businesses.ListBusinesses(ctx, postgres.BusinessParams{CategorySlug: cat.Slug, CitySlug: citySlug})
-	if err != nil {
-		h.Log.Error("services meta: list businesses", "error", err)
-	}
-	links := make([]CrawlLink, 0, len(items))
-	entries := make([][2]string, 0, len(items))
-	for _, b := range items {
-		href := absURL(base, "/provider/"+b.Slug)
-		links = append(links, crawlLink(b.Name, href))
-		entries = append(entries, [2]string{b.Name, href})
-	}
+	links, entries, total, err := h.serviceBusinessLinks(ctx, base, postgres.BusinessParams{CategorySlug: cat.Slug, CitySlug: citySlug})
 	if err == nil && total == 0 {
 		paragraphs = append(paragraphs, seoServicesEmptyText)
 	}
@@ -413,6 +455,67 @@ func (h *Handlers) serviceCategoryMeta(ctx context.Context, base, defaultImage, 
 		Canonical:   pageURL,
 		OgImage:     defaultImage,
 		NoIndex:     citySlug != "" && err == nil && total == 0,
+		JsonLd: appendJsonLd(nil,
+			buildBreadcrumbJSON(base, crumbs),
+			buildLinkItemListJSON(heading, entries),
+		),
+	}).withBody(body)
+}
+
+// serviceGroupMeta — сторінка групи з кількох категорій, за потреби з містом.
+// Група з однієї категорії живе на сторінці категорії, тому тут її немає. Порожні групи
+// та пари з містом (їхній вміст уже є на сторінках категорій) не індексуються.
+func (h *Handlers) serviceGroupMeta(ctx context.Context, base, defaultImage, groupSlug, citySlug string) *SpaPageMeta {
+	groups, err := h.Businesses.ListCategoryGroups(ctx)
+	if err != nil {
+		return nil
+	}
+	i := slices.IndexFunc(groups, func(g domain.CategoryGroup) bool { return g.Slug == groupSlug && g.Path == "/"+groupSlug })
+	if i < 0 {
+		return nil
+	}
+	group := groups[i]
+	cityName := ""
+	if citySlug != "" {
+		if h.Geo == nil {
+			return nil
+		}
+		city, err := h.Geo.GetCityBySlug(ctx, citySlug)
+		if err != nil || city == nil {
+			return nil
+		}
+		cityName = city.Name
+	}
+
+	heading, desc, paragraphs := serviceCategoryPageCopy(group.Slug, group.Name, cityName)
+	groupURL := absURL(base, "/"+group.Slug)
+	pageURL := groupURL
+	crumbs := serviceCrumbs(base, [2]string{seoServicesHomeHeading, absURL(base, "/")}, [2]string{group.Name, groupURL})
+	navigation := []CrawlLink{crawlLink(seoServicesHomeHeading, absURL(base, "/"))}
+	if citySlug != "" {
+		pageURL = groupURL + "/" + citySlug
+		crumbs = append(crumbs, [2]string{cityName, pageURL})
+		navigation = append(navigation, crawlLink(group.Name, groupURL))
+	}
+	categories := make([]CrawlLink, 0, len(group.Categories))
+	for _, c := range group.Categories {
+		categories = append(categories, crawlLink(c.Name, absURL(base, "/"+c.Slug)))
+	}
+	links, entries, total, err := h.serviceBusinessLinks(ctx, base, postgres.BusinessParams{GroupSlug: group.Slug, CitySlug: citySlug})
+	if err == nil && total == 0 {
+		paragraphs = append(paragraphs, seoServicesEmptyText)
+	}
+
+	body := newCrawlBody(heading, paragraphs...).
+		withSection("", nil, navigation).
+		withSection("Категорії", nil, categories).
+		withSection("Бізнеси", nil, links)
+	return (&SpaPageMeta{
+		Title:       pageTitleSuffix(heading),
+		Description: truncateDesc(desc, seoMetaDescriptionMax),
+		Canonical:   pageURL,
+		OgImage:     defaultImage,
+		NoIndex:     citySlug != "" || (err == nil && total == 0),
 		JsonLd: appendJsonLd(nil,
 			buildBreadcrumbJSON(base, crumbs),
 			buildLinkItemListJSON(heading, entries),

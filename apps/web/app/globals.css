@@ -623,7 +623,8 @@
 
   @media (min-width: 850.02px) {
     .vezu-hero {
-      min-height: clamp(390px, 34vw, 720px);
+      /* Не вище за банер /svit/ (502px). */
+      min-height: clamp(390px, 34vw, 502px);
     }
 
     /* До 1170px кадр стискається по ширині, щоб транспорт не заходив під текст. */
@@ -642,6 +643,111 @@
   @media (min-width: 1171px) {
     .vezu-hero__img {
       object-fit: cover;
+    }
+  }
+
+  /*
+   * Головна /servis/: банер під прозорою шапкою, як на /vezu і /svit.
+   * На телефоні вертикальний кадр лежить під меню, текст — нижче обличчя.
+   */
+  .servis-hero {
+    @apply relative isolate z-10 text-white;
+    background: #0b252e;
+  }
+
+  .servis-hero__img {
+    position: absolute;
+    z-index: -20;
+    top: 88px;
+    left: 0;
+    width: 100%;
+    height: auto;
+    max-height: calc(100% - 88px);
+    object-fit: cover;
+    object-position: top;
+  }
+
+  .servis-hero__shade {
+    position: absolute;
+    inset: 0;
+    z-index: -10;
+    background: linear-gradient(#0b252e 88px, transparent 150px, transparent calc(60px + 36vw), #0b252e calc(88px + 56vw));
+  }
+
+  .servis-hero__content {
+    padding-top: calc(88px + 46vw);
+    padding-bottom: calc(24px + 4vw);
+  }
+
+  .servis-hero__title {
+    @apply mt-2.5 text-[clamp(20px,5.65vw,34px)] leading-[1.13] tracking-[-0.035em] text-white;
+  }
+
+  .servis-hero__search {
+    @apply mt-5 text-ink;
+  }
+
+  .servis-search {
+    @apply grid gap-2.5 rounded-[18px] bg-white/95 p-3 shadow-[0_6px_24px_rgba(19,58,73,0.1)];
+  }
+
+  .servis-search__actions {
+    @apply flex flex-col gap-2.5 min-[480px]:flex-row;
+  }
+
+  .servis-search__btn {
+    @apply min-h-13 grow;
+  }
+
+  @media (min-width: 651px) {
+    .servis-search {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto;
+    }
+  }
+
+  @media (min-width: 850.02px) {
+    .servis-hero {
+      /* Висота банера /svit/. */
+      min-height: 502px;
+    }
+
+    /* Жінка праворуч у кадрі, тому обрізається лівий, розмитий край. */
+    .servis-hero__img {
+      top: 0;
+      height: 100%;
+      max-height: none;
+      object-position: right center;
+    }
+
+    .servis-hero__shade {
+      background:
+        linear-gradient(rgb(9 25 35 / 66%), transparent 32%),
+        linear-gradient(90deg, rgb(6 27 35 / 88%), rgb(6 27 35 / 70%) 38%, transparent 66%);
+    }
+
+    .servis-hero__content {
+      padding-top: 112px;
+      /* 3vw — на стільки картки під банером заходять на нього. */
+      padding-bottom: calc(20px + 3vw);
+    }
+
+    .servis-hero__title {
+      @apply mt-2;
+      /* Три рядки: довший рядок заходить на білий рукав. */
+      max-width: 17.5em;
+      font-size: clamp(24px, 2.65vw, 36px);
+    }
+
+    .servis-hero__search {
+      @apply mt-4.5;
+      width: min(100%, clamp(640px, 56vw, 760px));
+    }
+  }
+
+  /* Тут фото вже досить далеко праворуч, щоб заголовок став у два рядки. */
+  @media (min-width: 1380px) {
+    .servis-hero__title {
+      max-width: 23.5em;
     }
   }
 

@@ -123,12 +123,43 @@ func (r *FavoriteRepo) Enrich(ctx context.Context, items []domain.FavoriteRef, p
 			if err != nil {
 				return nil, err
 			}
+		case domain.FavoriteProvider:
+			// Приховані бізнеси не показуються навіть власнику обраного, тому publicOnly тут не враховується.
+			err := r.business(ctx, &item)
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
 		default:
 			continue
 		}
 		out = append(out, item)
 	}
 	return out, nil
+}
+
+// business заповнює картку бізнесу, видимого в каталозі. Контакти не вибираються.
+func (r *FavoriteRepo) business(ctx context.Context, item *domain.FavoriteEnriched) error {
+	q := buildBusinessQuery(BusinessParams{})
+	id := q.arg(item.TargetID)
+	err := r.db.Pool.QueryRow(ctx, `
+		SELECT pr.display_name, pr.website_slug, COALESCE(cover.url, ''), main.category_name,
+			COALESCE(ci.name, ''), COALESCE(cn.name, ''),
+			COALESCE(NULLIF(pr.about, ''), main.description, ''), pr.rating_avg, pr.rating_count`+
+		q.from+`
+		CROSS JOIN LATERAL (SELECT COALESCE(
+			(SELECT ph.storage_key FROM provider_photos ph WHERE ph.provider_id = pr.id ORDER BY ph.sort_order, ph.id LIMIT 1),
+			pr.avatar_url) AS url) cover`+
+		q.where+" AND pr.id = "+id, q.args...).
+		Scan(&item.Title, &item.Slug, &item.CoverImageURL, &item.CategoryName,
+			&item.CityName, &item.CountryName, &item.Description, &item.RatingAvg, &item.RatingCount)
+	if err != nil {
+		return err
+	}
+	item.Description = favoritePreview(item.Description)
+	return nil
 }
 
 var favoriteHTMLTags = regexp.MustCompile(`<[^>]*>`)
@@ -141,6 +172,11 @@ func favoriteExcursionPreview(item domain.FavoriteEnriched) string {
 	if strings.TrimSpace(value) == "" {
 		value = item.Description
 	}
+	return favoritePreview(value)
+}
+
+// favoritePreview — короткий текст без розмітки для картки.
+func favoritePreview(value string) string {
 	text := strings.Join(strings.Fields(sanitize.Text(favoriteHTMLTags.ReplaceAllString(value, " "))), " ")
 	chars := []rune(text)
 	if len(chars) <= 160 {

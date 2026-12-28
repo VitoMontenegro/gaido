@@ -10,7 +10,9 @@ import GuideAvatar from '../components/GuideAvatar'
 import ApiErrorBanner from '../components/ApiErrorBanner'
 import { useHasRole, useMe } from '@gaido/api-client/hooks/useAuth'
 import { guidesUrl } from '@gaido/site-urls/site'
+import { CATALOG_PATH } from '../lib/catalogUrl'
 import NotificationsPanel from '../components/NotificationsPanel'
+import FavoriteBusinessCard from '@gaido/ui-primitives/FavoriteBusinessCard'
 
 export default function AccountPage() {
   const { data: me } = useMe()
@@ -60,7 +62,7 @@ export default function AccountPage() {
               <div>
                 <h2 className="font-display text-lg font-bold">Обране</h2>
                 <p className="mt-1 text-sm text-stone-500">
-                  {favCount > 0 ? `${favCount} збережено` : 'Поки порожньо — додавайте з карток екскурсій і гідів'}
+                  {favCount > 0 ? `${favCount} збережено` : 'Поки порожньо — додавайте з карток сервісів, екскурсій і гідів'}
                 </p>
               </div>
               <Link to="/account/favorites" className="text-sm text-teal hover:underline">
@@ -86,6 +88,16 @@ async function fetchFavorites() {
 }
 
 function FavoritePreview({ item }: { item: FavoriteItem }) {
+  if (item.target_type === 'PROVIDER' && item.slug) {
+    return (
+      <Link to={`/provider/${encodeURIComponent(item.slug)}`} className="flex items-center gap-3 rounded-xl bg-sand-50 p-3 transition hover:bg-sand-100">
+        <div className="min-w-0">
+          <p className="text-xs text-stone-500">{item.category_name ?? 'Сервіс'}</p>
+          <p className="font-medium wrap-anywhere">{item.title}</p>
+        </div>
+      </Link>
+    )
+  }
   if (item.target_type === 'EXCURSION' && item.slug) {
     return (
       <ExcursionCard
@@ -129,7 +141,7 @@ export function FavoritesPage() {
     <div className="space-y-4">
       <div>
         <h1 className="font-display text-2xl font-bold">Обране</h1>
-        <p className="mt-1 text-sm text-stone-600">Екскурсії та гіди, які ви зберегли для майбутніх подорожей</p>
+        <p className="mt-1 text-sm text-stone-600">Сервіси, екскурсії та гіди, які ви зберегли</p>
       </div>
 
       {isError && <ApiErrorBanner error={error} />}
@@ -139,7 +151,8 @@ export function FavoritesPage() {
         <div className="card space-y-3 text-center">
           <p className="text-stone-600">Поки нічого не збережено.</p>
           <div className="flex flex-wrap justify-center gap-3">
-            <Link to="/search" className="btn-primary">Переглянути екскурсії</Link>
+            <Link to={CATALOG_PATH} className="btn-primary">Переглянути сервіси</Link>
+            <Link to="/search" className="btn-secondary">Переглянути екскурсії</Link>
             <Link to="/guides" className="btn-secondary">Знайти гіда</Link>
           </div>
         </div>
@@ -183,6 +196,9 @@ function FavoriteCard({ item }: { item: FavoriteItem }) {
         </div>
       </Link>
     )
+  }
+  if (item.target_type === 'PROVIDER' && item.slug && item.title) {
+    return <FavoriteBusinessCard item={item} to={`/provider/${encodeURIComponent(item.slug)}`} />
   }
   return (
     <div className="card text-sm text-stone-500">

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { favoritesApi, type FavoriteRef } from '@gaido/api-client/api/reviews'
-import { getAccessToken } from '@gaido/api-client/api/http'
-import { queryKeys } from '@gaido/api-client/api/queryKeys'
-import { useMe } from '@gaido/api-client/hooks/useAuth'
-import type { FavoriteItem } from '@gaido/api-client/api/types/catalog'
+import { favoritesApi, type FavoriteRef } from '../api/reviews'
+import { getAccessToken } from '../api/http'
+import { queryKeys } from '../api/queryKeys'
+import { useMe } from './useAuth'
+import type { FavoriteItem } from '../api/types/catalog'
 import {
   clearGuestFavorites,
   favoriteKey,
@@ -44,7 +44,8 @@ export function useSyncGuestFavorites() {
     const refs = readGuestFavorites()
     if (refs.length === 0) return
     let cancelled = false
-    void favoritesApi.importGuest(refs).then((data) => {
+    void favoritesApi.importGuest(refs).then(async (data) => {
+      await qc.cancelQueries({ queryKey: queryKeys.favorites, exact: true })
       if (cancelled) return
       clearGuestFavorites()
       qc.setQueryData(queryKeys.favorites, data)

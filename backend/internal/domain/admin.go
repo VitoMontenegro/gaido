@@ -80,6 +80,8 @@ type FavoriteEnriched struct {
 	Slug            string
 	CoverImageURL   string
 	CityName        string
+	CategoryName    string
+	CountryName     string
 	PriceFrom       float64
 	Currency        string
 	Description     string

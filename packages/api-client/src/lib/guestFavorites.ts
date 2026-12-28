@@ -1,4 +1,4 @@
-import type { FavoriteRef } from '@gaido/api-client/api/reviews'
+import type { FavoriteRef } from '../api/reviews'
 
 export const GUEST_FAVORITES_KEY = 'gaido_favorites'
 export const GUEST_FAVORITES_EVENT = 'favorites-updated'

@@ -13,11 +13,9 @@ import RecommendButton from './RecommendButton'
 type Props = {
   item: Classified
   heading?: 'h2' | 'h3'
-  /** Коротка картка без дій — для блоку на каталозі. */
-  compact?: boolean
 }
 
-export default function ClassifiedCard({ item, heading: Heading = 'h3', compact = false }: Props) {
+export default function ClassifiedCard({ item, heading: Heading = 'h3' }: Props) {
   const path = classifiedPath(item)
   const price = priceLabel(item)
   const photo = item.photos[0]
@@ -53,22 +51,20 @@ export default function ClassifiedCard({ item, heading: Heading = 'h3', compact 
         <p className="text-sm text-muted">
           {[item.author.name, item.published_at && classifiedDate(item.published_at)].filter(Boolean).join(' · ')}
         </p>
-        {!compact && (
-          <div className="mt-auto space-y-2 pt-2">
-            <ClassifiedContacts item={item} />
-            <RecommendButton item={item} />
-            {item.is_own ? (
-              <p className="text-sm text-muted">
-                Ваше оголошення ·{' '}
-                <Link to={MY_CLASSIFIEDS_PATH} className={cn('link-accent rounded text-sm', FOCUS_RING)}>Керувати</Link>
-              </p>
-            ) : (
-              <div className="text-center">
-                <ComplaintButton item={item} />
-              </div>
-            )}
-          </div>
-        )}
+        <div className="mt-auto space-y-2 pt-2">
+          <ClassifiedContacts item={item} />
+          <RecommendButton item={item} />
+          {item.is_own ? (
+            <p className="text-sm text-muted">
+              Ваше оголошення ·{' '}
+              <Link to={MY_CLASSIFIEDS_PATH} className={cn('link-accent rounded text-sm', FOCUS_RING)}>Керувати</Link>
+            </p>
+          ) : (
+            <div className="text-center">
+              <ComplaintButton item={item} />
+            </div>
+          )}
+        </div>
       </div>
     </article>
   )

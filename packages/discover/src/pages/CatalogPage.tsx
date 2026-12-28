@@ -3,10 +3,8 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { businessesApi } from '@gaido/api-client/api/businesses'
 import { catalogApi } from '@gaido/api-client/api/catalog'
-import { discoverApi } from '@gaido/api-client/api/discover'
 import { seoApi, type SeoCrawlLink } from '@gaido/api-client/api/seo'
 import type { BusinessListItem, BusinessSort } from '@gaido/api-client/api/types/businesses'
-import type { City } from '@gaido/api-client/api/types/catalog'
 import { servicesUrl } from '@gaido/site-urls/site'
 import { cn } from '@gaido/ui-primitives/cn'
 import AddBusinessCta from '../components/catalog/AddBusinessCta'
@@ -14,16 +12,17 @@ import BusinessCard from '../components/catalog/BusinessCard'
 import CatalogFaq from '../components/catalog/CatalogFaq'
 import CatalogFilters from '../components/catalog/CatalogFilters'
 import CatalogMapDialog from '../components/catalog/CatalogMapDialog'
-import CatalogSearch from '../components/catalog/CatalogSearch'
 import CategoryGrid from '../components/catalog/CategoryGrid'
 import EmptyState from '../components/catalog/EmptyState'
+import ServiceSearch, { type ServiceSearchValue } from '../components/catalog/ServiceSearch'
 import { FOCUS_RING } from '../components/catalog/focusRing'
-import ForumTeaser from '../components/forum/ForumTeaser'
 import Breadcrumbs from '../components/Breadcrumbs'
-import HomeHero from '../components/HomeHero'
 import { useLocation as useSavedLocation } from '../contexts/LocationContext'
+import { findPlace, useCategories, useCategoryGroups, usePlaceOptions } from '../hooks/useCatalogOptions'
 import { useGeoPoint } from '../hooks/useGeoPoint'
+import { useScrollMemory } from '../hooks/useScrollMemory'
 import {
+  CATALOG_PATH,
   businessQuery,
   catalogHref,
   catalogPath,
@@ -35,8 +34,6 @@ import {
 import { plural } from '../lib/plural'
 import { parseJsonLd, Seo } from '../lib/seo'
 import NotFoundPage from './NotFoundPage'
-
-const HERO_SUBTITLE = 'Знайдіть україномовних спеціалістів і сервіси поруч з вами'
 
 /** Go додає цей абзац до порожніх сторінок; у каталозі його показує EmptyState. */
 const EMPTY_PARAGRAPH = 'Поки що тут немає закладів'
@@ -64,7 +61,7 @@ function Catalog({ state }: { state: CatalogState }) {
   const saved = useSavedLocation()
   const geo = useGeoPoint()
   const resultsRef = useRef<HTMLElement>(null)
-  const isHome = !state.category
+  const isRoot = !state.category
 
   const pagePath = catalogPath(state.category, state.city)
   const metaPath = servicesUrl(pagePath).replace(/\/$/, '')
@@ -75,9 +72,13 @@ function Catalog({ state }: { state: CatalogState }) {
   })
   const meta = metaQuery.data
 
-  const categoriesQuery = useQuery({ queryKey: ['categories'], queryFn: () => discoverApi.categories(), staleTime: 60_000 })
+  const categoriesQuery = useCategories()
   const categories = useMemo(() => categoriesQuery.data?.items ?? [], [categoriesQuery.data])
-  const category = categories.find((c) => c.slug === state.category)
+  const groupsQuery = useCategoryGroups()
+  const groups = groupsQuery.data?.items ?? []
+  // Група з однієї категорії живе на сторінці категорії, тому звіряємо адресу, а не лише slug.
+  const group = groups.find((g) => g.slug === state.category && g.path === `/${state.category}`)
+  const sectionName = group?.name ?? categories.find((c) => c.slug === state.category)?.name
   const icons = useMemo(() => new Map(categories.map((c) => [c.slug, c.icon])), [categories])
 
   const cityQuery = useQuery({
@@ -87,19 +88,26 @@ function Catalog({ state }: { state: CatalogState }) {
     retry: false,
     staleTime: Infinity,
   })
-  const cityName = cityQuery.data?.name ?? (cityQuery.isError ? 'Невідоме місто' : '…')
+  const places = usePlaceOptions()
+  const place = findPlace(places.options, state.city, state.country)
+  const cityName = place?.label ?? cityQuery.data?.name ?? (cityQuery.isError ? 'Невідоме місто' : '…')
+  const placeName = state.city ? cityName : (place?.label ?? (places.loading ? '…' : state.country))
 
-  const query = businessQuery(state, geo.point)
+  const query = businessQuery(state, geo.point, Boolean(group))
   const list = useInfiniteQuery({
     queryKey: ['businesses', query],
     queryFn: ({ pageParam, signal }) => businessesApi.list(query, { offset: pageParam }, signal),
     initialPageParam: 0,
+    // Поки не знаємо, група це чи категорія, запит був би помилковим.
+    enabled: isRoot || !groupsQuery.isPending,
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((n, page) => n + page.items.length, 0)
       return last.items.length > 0 && loaded < last.total ? loaded : undefined
     },
     placeholderData: keepPreviousData,
     staleTime: 60_000,
+    // Повернення з картки показує вже завантажені сторінки.
+    gcTime: 30 * 60_000,
   })
   // Між сторінками каталог міг змінитися — той самий бізнес не показуємо двічі.
   const items = useMemo(() => {
@@ -109,19 +117,26 @@ function Catalog({ state }: { state: CatalogState }) {
   }, [list.data])
   const total = list.data?.pages.at(-1)?.total ?? 0
 
-  if (meta?.found === false) return <NotFoundPage />
-
   // Поки невідомо, чи існує категорія, не показуємо «порожньо».
-  const loading = list.isPending || (!isHome && metaQuery.isPending)
+  const loading = list.isPending || (!isRoot && metaQuery.isPending)
   const refreshing = list.isPlaceholderData
 
+  useScrollMemory({
+    ready: !loading && !refreshing,
+    pages: list.data?.pages.length,
+    loadMore: list.hasNextPage && !list.isFetchNextPageError ? () => void list.fetchNextPage({ cancelRefetch: false }) : undefined,
+  })
+
+  if (meta?.found === false) return <NotFoundPage />
+
   const update = (patch: Partial<CatalogState>) => navigate(catalogHref({ ...state, ...patch }))
-  const reset = () => navigate('/')
+  const reset = () => navigate(CATALOG_PATH)
   const showResults = () => resultsRef.current?.scrollIntoView({ block: 'start' })
 
-  const pickCity = (city: City | null) => {
-    if (city) saved.setCity(city)
-    update({ city: city?.slug ?? '' })
+  const runSearch = ({ picked, category, ...value }: ServiceSearchValue) => {
+    if (picked) saved.setCity(picked)
+    update({ ...value, ...(category && { category }) })
+    showResults()
   }
 
   const sortNearest = async () => {
@@ -139,26 +154,39 @@ function Catalog({ state }: { state: CatalogState }) {
   }
 
   const search = (
-    <CatalogSearch
-      q={state.q}
-      city={state.city}
-      suggestedCity={saved.citySlug && saved.cityName ? { slug: saved.citySlug, name: saved.cityName } : undefined}
-      locating={geo.status === 'pending'}
-      onSearch={(q) => {
-        update({ q })
-        showResults()
-      }}
-      onCity={pickCity}
-      onSuggestedCity={(city) => update({ city })}
-      onNearMe={() => void sortNearest().then((ok) => ok && showResults())}
-    />
+    <>
+      <ServiceSearch
+        q={state.q}
+        city={state.city}
+        country={state.country}
+        onSearch={runSearch}
+        actions={
+          <button
+            type="button"
+            className="vezu-btn vezu-btn--outline servis-search__btn whitespace-nowrap"
+            disabled={geo.status === 'pending'}
+            onClick={() => void sortNearest().then((ok) => ok && showResults())}
+          >
+            {geo.status === 'pending' ? 'Визначаємо…' : 'Поруч зі мною'}
+          </button>
+        }
+      />
+      {saved.citySlug && saved.cityName && !state.city && !state.country && (
+        <p className="mt-3 text-sm text-muted">
+          Раніше ви обирали:{' '}
+          <button type="button" className={cn('link-accent rounded text-sm', FOCUS_RING)} onClick={() => update({ city: saved.citySlug })}>
+            {saved.cityName}
+          </button>
+        </p>
+      )}
+    </>
   )
 
   const paragraphs = (meta?.crawl_body?.paragraphs ?? []).filter((p) => !p.startsWith(EMPTY_PARAGRAPH))
   const cityLinks = meta?.crawl_body?.sections?.find((s) => s.title === 'Міста')?.links ?? []
   // Якщо тексти не завантажилися, сторінка все одно має заголовок.
   const heading =
-    meta?.crawl_body?.h1 ?? (metaQuery.isError ? [category?.name ?? 'Каталог послуг', state.city && cityName].filter(Boolean).join(' · ') : '')
+    meta?.crawl_body?.h1 ?? (metaQuery.isError ? [sectionName ?? 'Каталог послуг', !isRoot && state.city && cityName].filter(Boolean).join(' · ') : '')
   const filtered = hasExtraFilters(state)
   const changed = filtered || Boolean(state.category || state.city) || state.sort !== 'recommended'
 
@@ -175,36 +203,33 @@ function Catalog({ state }: { state: CatalogState }) {
         />
       )}
 
-      {isHome ? (
-        <HomeHero title={heading || '\u00a0'} subtitle={HERO_SUBTITLE}>
-          {search}
-        </HomeHero>
-      ) : (
-        <>
-          <Breadcrumbs
-            schema={false}
-            items={
-              state.city
-                ? [{ label: category?.name ?? state.category, to: catalogPath(state.category, '') }, { label: cityName }]
-                : [{ label: category?.name ?? state.category }]
-            }
-          />
-          <div className="container-site space-y-5 pt-8">
-            <header className="max-w-3xl">
-              {heading ? (
-                <h1 className="section-title">{heading}</h1>
-              ) : (
-                <div className="h-9 w-72 max-w-full animate-pulse rounded bg-sand-100" role="status" aria-label="Завантаження" />
-              )}
-              {paragraphs[0] && <p className="mt-3 text-base text-muted">{paragraphs[0]}</p>}
-            </header>
-            <div className="rounded-[28px] border border-divider bg-surface p-4 shadow-[0_2px_10px_rgba(0,0,0,0.04)] md:p-5">{search}</div>
-          </div>
-        </>
-      )}
+      <Breadcrumbs
+        schema={false}
+        items={
+          isRoot
+            ? [{ label: 'Каталог' }]
+            : [
+                { label: 'Каталог', to: CATALOG_PATH },
+                { label: sectionName ?? state.category, to: state.city ? catalogPath(state.category, '') : undefined },
+                ...(state.city ? [{ label: cityName }] : []),
+              ]
+        }
+      />
+      <div className="container-site space-y-5 pt-8">
+        <header className="max-w-3xl">
+          {heading ? (
+            <h1 className="section-title">{heading}</h1>
+          ) : (
+            <div className="h-9 w-72 max-w-full animate-pulse rounded bg-sand-100" role="status" aria-label="Завантаження" />
+          )}
+          {paragraphs[0] && <p className="mt-3 text-base text-muted">{paragraphs[0]}</p>}
+        </header>
+        <div>{search}</div>
+      </div>
 
       <div className="container-site space-y-10 py-8 md:space-y-12 md:py-10">
-        {isHome && (
+        {/* Після пошуку одразу показуємо результати, а не сітку над ними. */}
+        {isRoot && !changed && (
           <CategoryGrid
             categories={categories}
             loading={categoriesQuery.isPending}
@@ -216,7 +241,8 @@ function Catalog({ state }: { state: CatalogState }) {
           <CatalogFilters
             state={state}
             categories={categories}
-            cityName={cityName}
+            groups={groups}
+            placeName={placeName}
             onChange={update}
             onSort={pickSort}
             onOpenMap={openMap}
@@ -298,8 +324,6 @@ function Catalog({ state }: { state: CatalogState }) {
           )}
         </section>
 
-        {isHome && <ForumTeaser />}
-
         <AddBusinessCta />
 
         {cityLinks.length > 0 && (
@@ -320,9 +344,9 @@ function Catalog({ state }: { state: CatalogState }) {
           </nav>
         )}
 
-        {(isHome ? paragraphs : paragraphs.slice(1)).length > 0 && (
+        {paragraphs.slice(1).length > 0 && (
           <section className="max-w-3xl space-y-3 text-base text-muted">
-            {(isHome ? paragraphs : paragraphs.slice(1)).map((p) => (
+            {paragraphs.slice(1).map((p) => (
               <p key={p}>{p}</p>
             ))}
           </section>

@@ -46,6 +46,12 @@ func encodeFavoriteItems(items []domain.FavoriteEnriched) []map[string]any {
 		if f.CityName != "" {
 			item["city_name"] = f.CityName
 		}
+		if f.CategoryName != "" {
+			item["category_name"] = f.CategoryName
+		}
+		if f.CountryName != "" {
+			item["country_name"] = f.CountryName
+		}
 		if f.PriceFrom > 0 || f.Currency != "" {
 			item["price_from"] = f.PriceFrom
 			item["currency"] = f.Currency

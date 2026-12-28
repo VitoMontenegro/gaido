@@ -1,9 +1,10 @@
 import { Suspense, type ReactNode } from 'react'
-import { Navigate, Route, useLocation } from 'react-router-dom'
+import { Navigate, Route, useLocation, useSearchParams } from 'react-router-dom'
 import ExternalRedirect from '@gaido/ui-primitives/ExternalRedirect'
 import { lazyImport } from '@gaido/ui-primitives/lazyImport'
 import { RoleGate } from '@gaido/ui-primitives/RoleGate'
 import { redirectToGuides } from '@gaido/site-urls/site'
+import { CATALOG_PATH, legacyHomeHref } from './lib/catalogUrl'
 
 export function PageFallback() {
   return (
@@ -17,10 +18,17 @@ export function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageFallback />}>{children}</Suspense>
 }
 
-/** Стара адреса /discover?…: параметри далі розбирає CatalogPage. */
+/** Стара адреса /discover?…; повне завантаження перехоплює ще middleware. */
 function DiscoverRedirect() {
-  const { search } = useLocation()
-  return <Navigate to={{ pathname: '/', search }} replace />
+  const [params] = useSearchParams()
+  return <Navigate to={legacyHomeHref(params) ?? CATALOG_PATH} replace />
+}
+
+/** До появи /katalog головна сама була каталогом: старі адреси з фільтрами ведемо туди. */
+function Home() {
+  const [params] = useSearchParams()
+  const legacy = legacyHomeHref(params)
+  return legacy ? <Navigate to={legacy} replace /> : <Lazy><HomePage /></Lazy>
 }
 
 function GuidesCanonicalRedirect() {
@@ -28,6 +36,7 @@ function GuidesCanonicalRedirect() {
   return <ExternalRedirect to={redirectToGuides(location.pathname, location.search, location.hash)} />
 }
 
+const HomePage = lazyImport(() => import('@gaido/discover/pages/HomePage'))
 const CatalogPage = lazyImport(() => import('@gaido/discover/pages/CatalogPage'))
 const NotFoundPage = lazyImport(() => import('@gaido/discover/pages/NotFoundPage'))
 const ProviderPage = lazyImport(() => import('@gaido/discover/pages/ProviderPage'))
@@ -54,7 +63,8 @@ const DeployPage = lazyImport(() => import('@gaido/portal-shell/pages/DeployPage
 export function discoverPublicRoutes() {
   return (
     <>
-      <Route index element={<Lazy><CatalogPage /></Lazy>} />
+      <Route index element={<Home />} />
+      <Route path="katalog" element={<Lazy><CatalogPage /></Lazy>} />
       <Route path="discover" element={<DiscoverRedirect />} />
       <Route path="provider/:slug" element={<Lazy><ProviderPage /></Lazy>} />
       <Route path="vakansii" element={<Lazy><VacanciesPage /></Lazy>} />

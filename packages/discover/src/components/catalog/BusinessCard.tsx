@@ -5,13 +5,14 @@ import type { BusinessListItem } from '@gaido/api-client/api/types/businesses'
 import { resolveMediaUrl } from '@gaido/api-client/api/http'
 import { useRevealContacts } from '@gaido/api-client/hooks/useRevealContacts'
 import { cn } from '@gaido/ui-primitives/cn'
+import FavoriteButton from '@gaido/ui-primitives/FavoriteButton'
 import { CONTACT_LABELS } from '../../lib/contactLinks'
 import { plural } from '../../lib/plural'
 import ContactIcon from '../ContactIcon'
 import ContactList from '../ContactList'
 import { FOCUS_RING } from './focusRing'
 
-function Cover({ item, icon }: { item: BusinessListItem; icon?: string }) {
+export function Cover({ item, icon }: { item: BusinessListItem; icon?: string }) {
   const [failed, setFailed] = useState(false)
   const src = resolveMediaUrl(item.cover_url)
   if (!src || failed) {
@@ -57,10 +58,16 @@ export default function BusinessCard({ item, icon }: { item: BusinessListItem; i
 
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-[28px] border border-divider bg-surface shadow-[0_2px_10px_rgba(0,0,0,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)]">
-      <div className="relative aspect-16/10 bg-sand-100">
+      <div className="relative aspect-16/10 overflow-hidden bg-sand-100">
         <Cover key={item.cover_url} item={item} icon={icon} />
+        <FavoriteButton
+          targetType="PROVIDER"
+          targetId={item.id}
+          name={item.name}
+          className="vezu-focus absolute right-3 top-3 h-11 w-11 sm:h-11 sm:w-11 [&>svg]:h-5 [&>svg]:w-5"
+        />
         {(item.is_verified || item.is_online || item.jobs_count > 0) && (
-          <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+          <div className="absolute left-3 right-16 top-3 flex flex-wrap gap-1.5">
             {item.is_verified && (
               <Badge>
                 <CheckBadgeIcon className="h-4 w-4 text-teal" aria-hidden />
