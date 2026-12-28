@@ -33,15 +33,59 @@ func newTestApp(t *testing.T) *app.App {
 	return newTestAppWithConfig(t, testConfig())
 }
 
-func newSeededTestApp(t *testing.T) *app.App {
+// smokeExec виконує запит у тестовій БД.
+func smokeExec(t *testing.T, q string, args ...any) {
 	t.Helper()
-	a := newTestAppWithConfig(t, testConfig())
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := a.RunDemoSeed(ctx); err != nil {
-		t.Fatalf("demo seed: %v", err)
+	conn, err := pgx.Connect(ctx, testConfig().DatabaseURL)
+	if err != nil {
+		t.Fatalf("smoke exec connect: %v", err)
 	}
-	return a
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, q, args...); err != nil {
+		t.Fatalf("%s: %v", q, err)
+	}
+}
+
+// smokeCity створює країну, регіон і місто: на базі лише з міграціями їх немає.
+func smokeCity(t *testing.T, countrySlug string) string {
+	t.Helper()
+	slug := "smoke-" + countrySlug
+	smokeExec(t, `INSERT INTO countries (slug, name) VALUES ($1, 'Тестова країна') ON CONFLICT DO NOTHING`, countrySlug)
+	smokeExec(t, `INSERT INTO regions (country_id, slug, name) SELECT id, $2, 'Тест' FROM countries WHERE slug = $1 ON CONFLICT DO NOTHING`, countrySlug, slug)
+	smokeExec(t, `INSERT INTO cities (country_id, region_id, slug, name, latitude, longitude)
+		SELECT country_id, id, slug, 'Тестове місто', 50, 20 FROM regions WHERE slug = $1 ON CONFLICT DO NOTHING`, slug)
+	return slug
+}
+
+func registerAdmin(t *testing.T, a *app.App) string {
+	t.Helper()
+	login := uniqueLogin("adm_")
+	token, _ := registerUser(t, a, login, false)
+	grantRole(t, login, domain.RoleAdmin)
+	return token
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// stubNominatim відповідає замість Nominatim: знаходить лише перелічені міста (запит → назва).
+func stubNominatim(t *testing.T, cities map[string]string) {
+	t.Helper()
+	real := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = real })
+	http.DefaultTransport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host != "nominatim.openstreetmap.org" {
+			return real.RoundTrip(r)
+		}
+		body := "[]"
+		if name, ok := cities[strings.ToLower(r.URL.Query().Get("q"))]; ok {
+			body = `[{"lat":"42.82","lon":"19.52","name":"` + name + `"}]`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	})
 }
 
 func newTestAppWithConfig(t *testing.T, cfg config.Config) *app.App {
@@ -333,16 +377,23 @@ func TestSmoke_authRefreshGuest(t *testing.T) {
 }
 
 func TestSmoke_contactPaywall(t *testing.T) {
-	a := newSeededTestApp(t)
-	adminToken, _ := loginUser(t, a, "admin", "admin12345")
+	a := newTestApp(t)
+	adminToken := registerAdmin(t, a)
+	smokeExec(t, `INSERT INTO subscription_plans (code, name, price, currency, duration_days, plan_type)
+		VALUES ('basic', 'Базове розміщення', 990, 'UAH', 30, $1) ON CONFLICT DO NOTHING`, domain.PlanTypeGuidePlacement)
 
-	// Growth mode: monetization off — contacts visible for ACTIVE guides without paid sub.
-	settingsRes := smokeRequest(t, a, http.MethodPut, "/api/v1/admin/settings", map[string]any{
-		"guide_placement_payments_enabled": false,
-	}, adminToken, nil)
-	if settingsRes.code != http.StatusOK {
-		t.Fatalf("admin settings: %d %s", settingsRes.code, settingsRes.body)
+	setPayments := func(enabled bool) {
+		t.Helper()
+		res := smokeRequest(t, a, http.MethodPut, "/api/v1/admin/settings", map[string]any{
+			"guide_placement_payments_enabled": enabled,
+		}, adminToken, nil)
+		if res.code != http.StatusOK {
+			t.Fatalf("admin settings: %d %s", res.code, res.body)
+		}
 	}
+	// Платне розміщення: новий гід чекає на оплату. Без нього профіль публікується одразу.
+	setPayments(true)
+	t.Cleanup(func() { setPayments(false) })
 
 	login := uniqueLogin("paywall_")
 	guideToken, _ := registerUser(t, a, login, true)
@@ -399,6 +450,9 @@ func TestSmoke_contactPaywall(t *testing.T) {
 		t.Fatalf("admin bypass: %d %s", bypassRes.code, bypassRes.body)
 	}
 
+	// Growth mode: monetization off — contacts visible for ACTIVE guides without paid sub.
+	setPayments(false)
+
 	publicAfter := smokeRequest(t, a, http.MethodGet, "/api/v1/guides/"+profile.WebsiteSlug, nil, "", nil)
 	if publicAfter.code != http.StatusOK {
 		t.Fatalf("public guide after bypass: %d %s", publicAfter.code, publicAfter.body)
@@ -426,12 +480,7 @@ func TestSmoke_contactPaywall(t *testing.T) {
 	}
 
 	// Monetization on: contacts require active subscription.
-	paidOn := smokeRequest(t, a, http.MethodPut, "/api/v1/admin/settings", map[string]any{
-		"guide_placement_payments_enabled": true,
-	}, adminToken, nil)
-	if paidOn.code != http.StatusOK {
-		t.Fatalf("enable payments: %d %s", paidOn.code, paidOn.body)
-	}
+	setPayments(true)
 	withPaywall := smokeRequest(t, a, http.MethodGet, "/api/v1/guides/"+profile.WebsiteSlug, nil, "", nil)
 	if withPaywall.code != http.StatusOK {
 		t.Fatalf("public guide with paywall: %d %s", withPaywall.code, withPaywall.body)
@@ -444,11 +493,6 @@ func TestSmoke_contactPaywall(t *testing.T) {
 	if !paywalled.Contacts.Visible {
 		t.Fatal("expected contacts visible with active subscription when payments enabled")
 	}
-
-	// restore growth mode for other tests
-	_ = smokeRequest(t, a, http.MethodPut, "/api/v1/admin/settings", map[string]any{
-		"guide_placement_payments_enabled": false,
-	}, adminToken, nil)
 }
 
 func TestSmoke_touristCannotAccessGuideAPI(t *testing.T) {
@@ -494,7 +538,9 @@ func TestSmoke_userCanAttachGuideProfile(t *testing.T) {
 }
 
 func TestSmoke_guideCreateGeoCity(t *testing.T) {
-	a := newSeededTestApp(t)
+	stubNominatim(t, map[string]string{"колашин": "Колашин"})
+	smokeCity(t, "me")
+	a := newTestApp(t)
 	guideToken, _ := registerUser(t, a, uniqueLogin("geo_"), true)
 
 	badRes := smokeRequest(t, a, http.MethodPost, "/api/v1/account/guide/geo/cities", map[string]any{
@@ -538,7 +584,9 @@ func TestSmoke_guideCreateGeoCity(t *testing.T) {
 }
 
 func TestSmoke_carrierCreateGeoCity(t *testing.T) {
-	a := newSeededTestApp(t)
+	stubNominatim(t, map[string]string{"люблін": "Люблін"})
+	smokeCity(t, "pl")
+	a := newTestApp(t)
 	token, _ := registerUser(t, a, uniqueLogin("cgeo_"), false)
 	save := smokeRequest(t, a, http.MethodPut, "/api/v1/account/carrier/profile", map[string]any{
 		"display_name": "Carrier Geo",
@@ -557,8 +605,15 @@ func TestSmoke_carrierCreateGeoCity(t *testing.T) {
 }
 
 func TestSmoke_reviewCreate(t *testing.T) {
-	a := newSeededTestApp(t)
-	excRes := smokeRequest(t, a, http.MethodGet, "/api/v1/excursions/moscow-red-square", nil, "", nil)
+	a := newTestApp(t)
+	guideLogin := uniqueLogin("rev_g_")
+	registerUser(t, a, guideLogin, true)
+	slug := "smoke-review-" + strings.ReplaceAll(guideLogin, "_", "-")
+	smokeExec(t, `INSERT INTO excursions (guide_id, city_id, title, slug, status)
+		SELECT g.id, c.id, 'Smoke review', $2, $3 FROM guide_profiles g JOIN users u ON u.id = g.user_id, cities c
+		WHERE u.email = $1 || '@test.local' AND c.slug = $4`, guideLogin, slug, domain.ExcursionPublished, smokeCity(t, "me"))
+	smokeExec(t, `UPDATE guide_profiles SET status = 'ACTIVE' WHERE user_id = (SELECT id FROM users WHERE email = $1 || '@test.local')`, guideLogin)
+	excRes := smokeRequest(t, a, http.MethodGet, "/api/v1/excursions/"+slug, nil, "", nil)
 	if excRes.code != http.StatusOK {
 		t.Fatalf("get excursion: %d %s", excRes.code, excRes.body)
 	}
@@ -573,15 +628,7 @@ func TestSmoke_reviewCreate(t *testing.T) {
 		"text":         "Great smoke test review",
 	}, touristToken, nil)
 	if reviewRes.code != http.StatusCreated && reviewRes.code != http.StatusOK {
-		var errBody struct {
-			Error struct {
-				Code string `json:"code"`
-			} `json:"error"`
-		}
-		_ = json.Unmarshal(reviewRes.body, &errBody)
-		if errBody.Error.Code != "REVIEW_ALREADY_EXISTS" {
-			t.Fatalf("create review: %d %s", reviewRes.code, reviewRes.body)
-		}
+		t.Fatalf("create review: %d %s", reviewRes.code, reviewRes.body)
 	}
 }
 
@@ -624,18 +671,21 @@ func TestSmoke_favoritesGuestAndImport(t *testing.T) {
 }
 
 func TestSmoke_excursionCRUD(t *testing.T) {
-	a := newSeededTestApp(t)
-	adminToken, _ := loginUser(t, a, "admin", "admin12345")
+	a := newTestApp(t)
+	adminToken := registerAdmin(t, a)
 	settingsRes := smokeRequest(t, a, http.MethodPut, "/api/v1/admin/settings", map[string]any{
 		"moderation_enabled": false,
 	}, adminToken, nil)
 	if settingsRes.code != http.StatusOK {
 		t.Fatalf("disable moderation: %d %s", settingsRes.code, settingsRes.body)
 	}
+	t.Cleanup(func() { // інакше рейси в наступних тестах публікуються без модерації
+		smokeRequest(t, a, http.MethodPut, "/api/v1/admin/settings", map[string]any{"moderation_enabled": true}, adminToken, nil)
+	})
 
 	guideToken, _ := registerUser(t, a, uniqueLogin("exc_"), true)
 
-	cityRes := smokeRequest(t, a, http.MethodGet, "/api/v1/geo/cities/moscow", nil, "", nil)
+	cityRes := smokeRequest(t, a, http.MethodGet, "/api/v1/geo/cities/"+smokeCity(t, "me"), nil, "", nil)
 	if cityRes.code != http.StatusOK {
 		t.Fatalf("get city: %d %s", cityRes.code, cityRes.body)
 	}
@@ -815,6 +865,15 @@ func TestSmoke_adminImpersonateGuide(t *testing.T) {
 		t.Fatalf("missing guide id: %s", put.body)
 	}
 
+	// Логін призначає сайт, а не форма реєстрації.
+	own := smokeRequest(t, a, http.MethodGet, "/api/v1/account/me", nil, guideToken, nil)
+	if own.code != http.StatusOK {
+		t.Fatalf("guide me: %d %s", own.code, own.body)
+	}
+	guide := decodeJSON[struct {
+		Login string `json:"login"`
+	}](t, own.body)
+
 	start := smokeRequest(t, a, http.MethodPost, "/api/v1/admin/guides/"+strconv.FormatInt(profile.ID, 10)+"/impersonate", map[string]any{}, adminToken, nil)
 	if start.code != http.StatusOK {
 		t.Fatalf("impersonate start: %d %s", start.code, start.body)
@@ -842,7 +901,7 @@ func TestSmoke_adminImpersonateGuide(t *testing.T) {
 			break
 		}
 	}
-	if meBody.Login != guideLogin || !meBody.Impersonation.Active || meBody.Impersonation.GuideID != profile.ID || !hasGuide {
+	if guide.Login == "" || meBody.Login != guide.Login || !meBody.Impersonation.Active || meBody.Impersonation.GuideID != profile.ID || !hasGuide {
 		t.Fatalf("expected impersonated guide user, got %+v body=%s", meBody, me.body)
 	}
 

@@ -8,10 +8,6 @@ export type CityHub = {
   rideCount: number
 }
 
-function sortedStops(ride: TransportListing) {
-  return [...(ride.stops ?? [])].sort((a, b) => a.sort_order - b.sort_order)
-}
-
 export function aggregateCitiesFromRides(rides: TransportListing[]): CityHub[] {
   const map = new Map<number, CityHub>()
   for (const ride of rides) {
@@ -32,17 +28,6 @@ export function aggregateCitiesFromRides(rides: TransportListing[]): CityHub[] {
     }
   }
   return [...map.values()].sort((a, b) => b.rideCount - a.rideCount || a.name.localeCompare(b.name, 'uk'))
-}
-
-export function ridesDepartingFrom(rides: TransportListing[], cityId: number) {
-  return rides.filter((ride) => sortedStops(ride)[0]?.city_id === cityId)
-}
-
-export function ridesArrivingTo(rides: TransportListing[], cityId: number) {
-  return rides.filter((ride) => {
-    const stops = sortedStops(ride)
-    return stops[stops.length - 1]?.city_id === cityId
-  })
 }
 
 export function ridesPassingThrough(rides: TransportListing[], cityId: number) {

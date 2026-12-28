@@ -87,6 +87,14 @@ func (h *Handlers) SitemapXML(w http.ResponseWriter, r *http.Request) {
 		writeURL(base+path, today)
 	}
 	writeURL(strings.TrimRight(h.publicBaseURL(), "/")+"/news", today)
+	if h.Carriers != nil {
+		// Порожня сторінка відгуків має noindex, тому без відгуків її тут немає.
+		if _, total, err := h.Carriers.ListTransportReviews(ctx, 0, 1, 0); err != nil {
+			h.Log.Error("sitemap: transport reviews", "error", err)
+		} else if total > 0 {
+			writeURL(strings.TrimRight(h.publicBaseURL(), "/")+"/vezu/reviews", today)
+		}
+	}
 
 	if rows, err := h.DB.Pool.Query(ctx, `
 		SELECT co.slug, COALESCE(MAX(e.updated_at), NOW())::date

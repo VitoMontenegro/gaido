@@ -71,13 +71,31 @@ restore_web_if_stopped() {
   fi
 }
 
-on_error() {
+WEB_NEXT="$WEB_ROOT.next"
+WEB_PREV="$WEB_ROOT.prev"
+SWAPPING=0
+PUBLISHED=0
+
+# EXIT, а не ERR: явный "exit 1" не вызывает ERR, и сайт оставался бы остановленным.
+on_exit() {
   local code=$?
+  [ "$code" -eq 0 ] && return 0
+  set +e
+  if [ "$PUBLISHED" = 0 ]; then
+    # Сбой посреди публикации: API ещё старый, возвращаем и прежний сайт.
+    if [ "$SWAPPING" = 1 ] && [ -d "$WEB_PREV" ]; then
+      rm -rf "${WEB_ROOT:?}"
+      mv "$WEB_PREV" "$WEB_ROOT"
+    fi
+  else
+    echo "→ новая версия уже опубликована: перезапускаем API вместе с сайтом"
+    sudo -n /bin/systemctl restart "$UNIT_API"
+  fi
   restore_web_if_stopped
   write_status "failed" "$code" "1"
   echo "=== STAGING DEPLOY FAILED $(date -Is) exit=$code ==="
 }
-trap on_error ERR
+trap on_exit EXIT
 
 mkdir -p "$(dirname "$LOG")"
 exec >>"$LOG" 2>&1
@@ -165,34 +183,34 @@ if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet "$UNIT_WE
 fi
 npm run build -w @gaido/web
 
-echo "→ publish Next standalone to $WEB_ROOT"
-mkdir -p "$WEB_ROOT"
+echo "→ prepare Next standalone in $WEB_NEXT (рабочий сайт пока не меняется)"
+rm -rf "${WEB_NEXT:?}"
+mkdir -p "$WEB_NEXT"
 STATIC_KEEP="$(dirname "$WEB_ROOT")/.next-static-keep"
 STATIC_KEEP_DAYS="${STATIC_KEEP_DAYS:-30}"
 if [ -d "$WEB_ROOT/apps/web/.next/static" ]; then
   mkdir -p "$STATIC_KEEP"
   cp -an "$WEB_ROOT/apps/web/.next/static"/. "$STATIC_KEEP/" 2>/dev/null || true
 fi
-rm -rf "${WEB_ROOT:?}/"*
 STANDALONE="$REPO/apps/web/.next/standalone"
 STATIC_SRC="$REPO/apps/web/.next/static"
 PUBLIC_SRC="$REPO/apps/web/public"
 if [ ! -d "$STANDALONE" ]; then
   fail "missing $STANDALONE — next build failed?"
 fi
-cp -a "$STANDALONE"/. "$WEB_ROOT/"
-mkdir -p "$WEB_ROOT/apps/web/.next"
-cp -a "$STATIC_SRC" "$WEB_ROOT/apps/web/.next/static"
+cp -a "$STANDALONE"/. "$WEB_NEXT/"
+mkdir -p "$WEB_NEXT/apps/web/.next"
+cp -a "$STATIC_SRC" "$WEB_NEXT/apps/web/.next/static"
 if [ -d "$STATIC_KEEP" ]; then
   find "$STATIC_KEEP" -type f -mtime +"$STATIC_KEEP_DAYS" -delete 2>/dev/null || true
   find "$STATIC_KEEP" -type d -empty -delete 2>/dev/null || true
-  [ -d "$STATIC_KEEP" ] && cp -an "$STATIC_KEEP"/. "$WEB_ROOT/apps/web/.next/static/" 2>/dev/null || true
+  [ -d "$STATIC_KEEP" ] && cp -an "$STATIC_KEEP"/. "$WEB_NEXT/apps/web/.next/static/" 2>/dev/null || true
 fi
-mkdir -p "$WEB_ROOT/apps/web/public"
-rsync -aL --delete "$PUBLIC_SRC"/ "$WEB_ROOT/apps/web/public/" 2>/dev/null \
-  || cp -aL "$PUBLIC_SRC"/. "$WEB_ROOT/apps/web/public/"
-if [ ! -f "$WEB_ROOT/apps/web/server.js" ] && [ ! -f "$WEB_ROOT/server.js" ]; then
-  fail "server.js not found under $WEB_ROOT"
+mkdir -p "$WEB_NEXT/apps/web/public"
+rsync -aL --delete "$PUBLIC_SRC"/ "$WEB_NEXT/apps/web/public/" 2>/dev/null \
+  || cp -aL "$PUBLIC_SRC"/. "$WEB_NEXT/apps/web/public/"
+if [ ! -f "$WEB_NEXT/apps/web/server.js" ] && [ ! -f "$WEB_NEXT/server.js" ]; then
+  fail "server.js not found under $WEB_NEXT"
 fi
 
 echo "→ backend build"
@@ -211,11 +229,23 @@ echo "→ migrations (tourister_staging only)"
 cd "$REPO/backend"
 "$APP_ROOT/bin/tourister-migrate" -cmd up
 
+echo "→ publish (прежняя версия: $WEB_PREV, bin/*.prev)"
+rm -rf "${WEB_PREV:?}"
+for b in tourister-api; do
+  if [ -f "$APP_ROOT/bin/$b" ]; then
+    cp -p "$APP_ROOT/bin/$b" "$APP_ROOT/bin/$b.prev"
+  fi
+done
+SWAPPING=1
+if [ -d "$WEB_ROOT" ]; then
+  mv "$WEB_ROOT" "$WEB_PREV"
+fi
+mv "$WEB_NEXT" "$WEB_ROOT"
 mv -f "$APP_ROOT/bin/tourister-api.next" "$APP_ROOT/bin/tourister-api"
+PUBLISHED=1
 
 write_status "success" 0 "1"
 echo "→ restart staging units (not prod api/news)"
-WEB_STOPPED=0
 if command -v systemd-run >/dev/null 2>&1; then
   sudo systemd-run --quiet --collect --on-active=2s /bin/systemctl restart "$UNIT_API"
   sudo systemd-run --quiet --collect --on-active=3s /bin/systemctl restart "$UNIT_WEB"
@@ -229,7 +259,7 @@ else
   disown || true
   PROD_WEB_STOPPED=0
 fi
+WEB_STOPPED=0
 
 echo "=== STAGING DEPLOY OK $(date -Is) ==="
-trap - ERR
 exit 0

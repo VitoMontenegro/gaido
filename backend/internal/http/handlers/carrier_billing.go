@@ -72,7 +72,7 @@ func (h *Handlers) CarrierBillingCheckout(w http.ResponseWriter, r *http.Request
 		return
 	}
 	response.JSON(w, r, 200, map[string]any{
-		"payment_id": pid,
+		"payment_id":  pid,
 		"confirm_url": "/api/v1/account/carrier/billing/confirm/" + strconv.FormatInt(pid, 10) + "?plan_id=" + strconv.FormatInt(req.PlanID, 10),
 	})
 }

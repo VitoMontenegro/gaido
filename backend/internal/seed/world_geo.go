@@ -4,8 +4,8 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
-	"strings"
 
+	"github.com/vitomonte/experts-tourister/internal/domain"
 	guidesvc "github.com/vitomonte/experts-tourister/internal/service/guide"
 )
 
@@ -16,10 +16,10 @@ var mledozeCountriesJSON []byte
 var countriesUKJSON []byte
 
 type mledozeCountry struct {
-	CCA2         string   `json:"cca2"`
-	Capital      []string `json:"capital"`
-	LatLng       []float64 `json:"latlng"`
-	Name         struct {
+	CCA2    string    `json:"cca2"`
+	Capital []string  `json:"capital"`
+	LatLng  []float64 `json:"latlng"`
+	Name    struct {
 		Common string `json:"common"`
 	} `json:"name"`
 	Translations struct {
@@ -36,26 +36,8 @@ var excludedCountryCodes = map[string]bool{
 	"RU": true,
 }
 
-var countrySlugOverrides = map[string]string{
-	"RU": "russia",
-	"TR": "turkey",
-	"IT": "italy",
-	"GE": "georgia",
-	"ES": "spain",
-	"ME": "me",
-	"GB": "united-kingdom",
-	"US": "united-states",
-	"AE": "uae",
-	"KR": "south-korea",
-	"KP": "north-korea",
-	"CZ": "czechia",
-}
-
 func countrySlug(cca2 string) string {
-	if s, ok := countrySlugOverrides[cca2]; ok {
-		return s
-	}
-	return strings.ToLower(cca2)
+	return domain.CountrySlugFromCode(cca2)
 }
 
 func (s *Seeder) ensureWorldGeo(ctx context.Context) error {

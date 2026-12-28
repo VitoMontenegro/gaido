@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -115,14 +117,20 @@ func (h *Handlers) AdminServeGuideDocument(w http.ResponseWriter, r *http.Reques
 		response.Error(w, r, apperrors.ErrNotFound)
 		return
 	}
-	path := h.Media.PrivatePath(doc.StorageKey)
-	if path == "" {
+	f, mime, err := h.Media.OpenGuideDocument(doc.StorageKey)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			h.Log.Error("guide document file unavailable", "document_id", doc.ID, "error", err)
+		}
 		response.Error(w, r, apperrors.ErrNotFound)
 		return
 	}
-	w.Header().Set("Content-Type", doc.MimeType)
+	defer f.Close()
+	w.Header().Set("Content-Type", mime)
 	w.Header().Set("Content-Disposition", `inline; filename="`+strings.ReplaceAll(documentFilename(doc.StorageKey), `"`, "")+`"`)
-	http.ServeFile(w, r, path)
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeContent(w, r, "", time.Time{}, f)
 }
 func (h *Handlers) AdminUpdateGuide(w http.ResponseWriter, r *http.Request) {
 	gid, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)

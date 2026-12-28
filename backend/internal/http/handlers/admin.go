@@ -75,6 +75,7 @@ func (h *Handlers) AdminDeleteUser(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
+	h.purgeCarrierDocumentFiles(r.Context())
 	_ = h.Audit.Log(r.Context(), &actor, "USER_DELETE", "user", &id, u.Login, "", r.RemoteAddr, r.UserAgent())
 	response.JSON(w, r, 200, map[string]string{"status": "deleted"})
 }

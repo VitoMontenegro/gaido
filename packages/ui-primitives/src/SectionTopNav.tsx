@@ -15,10 +15,10 @@ export function sectionLinksExcept(current: SectionId) {
 }
 
 /** Cross-section links shown above the logo only while the header is over the hero. */
-export function SectionTopNav({ current }: { current: SectionId }) {
+export function SectionTopNav({ current, className, linkClassName }: { current: SectionId; className?: string; linkClassName?: string }) {
   const items = sectionLinksExcept(current)
   return (
-    <nav aria-label="Розділи" className="flex h-8 w-full min-w-0 items-center justify-end gap-3 overflow-x-auto">
+    <nav aria-label="Розділи" className={cn('flex h-8 w-full min-w-0 items-center justify-end gap-3 overflow-x-auto', className)}>
       {items.map((item) => (
         <a
           key={item.id}
@@ -26,6 +26,7 @@ export function SectionTopNav({ current }: { current: SectionId }) {
           className={cn(
             'text-xs font-medium text-white transition hover:text-white',
             '[text-shadow:0_1px_2px_rgba(15,26,40,0.75),0_2px_10px_rgba(15,26,40,0.45)]',
+            linkClassName,
           )}
         >
           {item.label}

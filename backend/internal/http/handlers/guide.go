@@ -199,21 +199,23 @@ func (h *Handlers) UploadDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 	mime := hdr.Header.Get("Content-Type")
-	priv, pub, size, err := h.Media.SaveUpload(file, mime, h.Cfg.MediaMaxUploadBytes)
+	key, detected, size, err := h.Media.SaveGuideDocument(file, h.Cfg.MediaMaxUploadBytes)
 	if err != nil {
 		h.Log.Warn("media upload rejected", "err", err, "declared_mime", mime, "request_id", middleware.GetRequestID(r.Context()))
 		response.Error(w, r, mediaUploadError(err))
 		return
 	}
-	_ = pub
-	if err := h.Guides.DeleteDocumentByType(r.Context(), g.ID, guidesvc.OppositeDocumentType(docType)); err != nil {
+	// Без скасування: обрив зʼєднання не має перервати заміну між записом у БД і стиранням файлів.
+	old, err := h.Guides.ReplaceLicenseDocument(context.WithoutCancel(r.Context()), domain.GuideDocument{
+		GuideID: g.ID, Type: docType, StorageKey: key, MimeType: detected, Size: size,
+	})
+	if err != nil {
+		h.Log.Error("guide document save failed", "guide_id", g.ID, "error", err)
+		h.removeGuideDocumentFiles(g.ID, key)
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
-	if err := h.Guides.AddDocument(r.Context(), g.ID, docType, priv, mime, size, ""); err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
-		return
-	}
+	h.removeGuideDocumentFiles(g.ID, old...)
 	g.GuideType = guidesvc.GuideTypeForDocument(docType)
 	if err := h.Guides.UpdateProfile(r.Context(), g); err != nil {
 		response.Error(w, r, apperrors.ErrInternal)
@@ -221,6 +223,15 @@ func (h *Handlers) UploadDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	response.JSON(w, r, 201, h.GuideAccountProfile(r.Context(), g))
 }
+
+func (h *Handlers) removeGuideDocumentFiles(guideID int64, keys ...string) {
+	for _, key := range keys {
+		if err := h.Media.RemoveGuideDocument(key); err != nil {
+			h.Log.Warn("guide document file removal failed", "guide_id", guideID, "error", err)
+		}
+	}
+}
+
 func (h *Handlers) ListDocuments(w http.ResponseWriter, r *http.Request) {
 	g, _ := h.Guides.GetByUserID(r.Context(), middleware.UserIDFromContext(r.Context()))
 	if g == nil {

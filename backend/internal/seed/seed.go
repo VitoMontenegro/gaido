@@ -1,9 +1,9 @@
 package seed
 
 import (
-	"github.com/vitomonte/experts-tourister/internal/service/identity"
 	"context"
 	"fmt"
+	"github.com/vitomonte/experts-tourister/internal/service/identity"
 	"time"
 
 	"github.com/vitomonte/experts-tourister/internal/auth/password"

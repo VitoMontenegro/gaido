@@ -162,6 +162,8 @@ func (s *Seeder) ensureTransportDemo(ctx context.Context) error {
 				BusinessStatus:  cs.business,
 				DocumentsStatus: cs.documents,
 				ContactPerson:   cs.contactPerson,
+				Phone:           cs.phone,
+				Telegram:        cs.telegram,
 				Status:          domain.CarrierStatusPublished,
 			}); err != nil {
 				return err

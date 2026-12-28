@@ -3,7 +3,7 @@ package seed
 // europeExtraCities — популярні туристичні міста Європи та сусідніх країн.
 var europeExtraCities = []struct {
 	countrySlug, regionSlug, slug, name string
-	lat, lng                             float64
+	lat, lng                            float64
 }{
 	// Україна
 	{"ua", "main", "kyiv", "Київ", 50.4501, 30.5234},

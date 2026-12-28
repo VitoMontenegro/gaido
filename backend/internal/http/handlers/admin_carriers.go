@@ -159,5 +159,6 @@ func carrierProfileAdminDTO(r *http.Request, prof domain.CarrierProfile, h *Hand
 	dto["whatsapp"] = prof.Whatsapp
 	dto["viber"] = prof.Viber
 	dto["contacts_unlocked"] = true
+	dto["documents_status"] = prof.DocumentsStatus
 	return dto
 }

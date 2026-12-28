@@ -16,8 +16,270 @@ tags:
   - name: billing
   - name: moderator
   - name: admin
+  - name: transport
 components:
   schemas:
+    TransportStop:
+      type: object
+      description: >-
+        Times are local to the stop. When any field after sort_order is sent, all of them are replaced;
+        when none is sent for any stop, saved details are kept and depart_time / arrive_time_approx
+        of the ride describe the first and the last stop.
+      required: [city_id, sort_order]
+      properties:
+        id: { type: integer, format: int64, description: Keep it to preserve fares of the stop; without it the stop is matched by city }
+        city_id: { type: integer, format: int64 }
+        sort_order: { type: integer }
+        place: { type: string, maxLength: 255 }
+        place_details: { type: string, maxLength: 500 }
+        timezone: { type: string, readOnly: true, example: Europe/Kyiv }
+        arrive_day: { type: integer, nullable: true, minimum: 0, maximum: 30, description: Calendar days from the start date }
+        arrive_time: { type: string, example: '17:00' }
+        depart_day: { type: integer, nullable: true, minimum: 0, maximum: 30 }
+        depart_time: { type: string, example: '07:00' }
+        time_approx: { type: boolean }
+        boarding: { type: boolean, description: Always true at the first stop and false at the last one }
+        alighting: { type: boolean, description: Always false at the first stop and true at the last one }
+        is_transfer: { type: boolean }
+        transfer_note: { type: string, maxLength: 500 }
+    TransportFare:
+      type: object
+      required: [from_order, to_order, amount]
+      properties:
+        from_order: { type: integer, description: sort_order of the boarding stop }
+        to_order: { type: integer, description: sort_order of the alighting stop }
+        from_stop_id: { type: integer, format: int64, readOnly: true }
+        to_stop_id: { type: integer, format: int64, readOnly: true }
+        amount: { type: number, nullable: true, description: null means the price is on request }
+        currency: { type: string, default: EUR }
+        unit: { type: string, enum: [seat, vehicle], default: seat }
+    TransportRideSchedule:
+      type: object
+      description: >-
+        New fields of a carrier's own ride, in addition to the existing ones. Omitted terms and fares stay unchanged;
+        without fares price_amount becomes the fare from the first to the last stop.
+        Changes apply to today's and future departures except cancelled and individually changed ones.
+        On update other omitted fields also stay unchanged, except stops and departures.
+      properties:
+        status:
+          type: string
+          enum: [draft, pending, needs_changes, published, cancelled]
+          description: >-
+            In a request draft saves an incomplete ride and any other value submits it. A submitted ride becomes pending,
+            or published when moderation is off. A published ride stays published unless its cities or texts change.
+        reject_reason: { type: string, readOnly: true, description: Why the moderator returned the ride }
+        revision: { type: integer, readOnly: true, description: Grows with every save }
+        upcoming_dates:
+          type: array
+          readOnly: true
+          description: Today's and future departures; a published ride without them is completed
+          items: { type: string, format: date }
+        trip_type: { type: string, nullable: true, enum: [regular, occasional, null] }
+        takes_parcels: { type: boolean, nullable: true }
+        extra_info: { type: string, nullable: true, maxLength: 5000 }
+        drivers_count: { type: integer, nullable: true, minimum: 1, maximum: 10 }
+        vehicle_id: { type: integer, format: int64, nullable: true }
+        stops:
+          type: array
+          items: { $ref: '#/components/schemas/TransportStop' }
+        fares:
+          type: array
+          items: { $ref: '#/components/schemas/TransportFare' }
+    TransportTripInfo:
+      type: object
+      description: Never contains contacts or the number of free seats.
+      required: [ride_id, departure_id, depart_on, carrier, vehicle, drivers_count, trip_type, takes_parcels, extra_info]
+      properties:
+        ride_id: { type: integer, format: int64 }
+        departure_id: { type: integer, format: int64 }
+        depart_on: { type: string, format: date, description: Departure date from the first stop }
+        carrier:
+          type: object
+          required: [provider_id, name, slug, carrier_type, experience_years, experience_months]
+          properties:
+            provider_id: { type: integer, format: int64 }
+            name: { type: string }
+            slug: { type: string }
+            carrier_type: { type: string }
+            experience_years: { type: integer }
+            experience_months: { type: integer, minimum: 0, maximum: 11 }
+        vehicle:
+          type: object
+          required: [type, brand, model, year, seats, photos]
+          properties:
+            type: { type: string, description: Empty when the ride has no assigned vehicle }
+            brand: { type: string }
+            model: { type: string }
+            year: { type: integer, nullable: true }
+            seats: { type: integer, description: Total capacity }
+            photos: { type: array, items: { type: string } }
+        drivers_count: { type: integer, nullable: true }
+        trip_type: { type: string, nullable: true, enum: [regular, occasional, null] }
+        takes_parcels: { type: boolean, nullable: true }
+        extra_info: { type: string }
+    TransportTripStop:
+      type: object
+      required: [id, city_id, city_name, city_slug, country_name, place, place_details, timezone, arrive_local, depart_local, time_approx, boarding, alighting, is_transfer, transfer_note]
+      properties:
+        id: { type: integer, format: int64, description: Stop of this departure }
+        city_id: { type: integer, format: int64 }
+        city_name: { type: string }
+        city_slug: { type: string }
+        country_name: { type: string }
+        place: { type: string }
+        place_details: { type: string }
+        timezone: { type: string, example: Europe/Kyiv }
+        arrive_local: { type: string, description: Local time, empty when unknown, example: '2027-01-16T17:00' }
+        depart_local: { type: string, description: Local time, empty when unknown, example: '2027-01-16T07:00' }
+        time_approx: { type: boolean }
+        boarding: { type: boolean }
+        alighting: { type: boolean }
+        is_transfer: { type: boolean }
+        transfer_note: { type: string }
+    TransportSegment:
+      type: object
+      required: [from_stop_id, to_stop_id, board_on, board_time_unknown, duration_minutes, transfers, fare]
+      properties:
+        from_stop_id: { type: integer, format: int64 }
+        to_stop_id: { type: integer, format: int64 }
+        board_on: { type: string, format: date, description: Local boarding date; the ride departure date when the time is unknown }
+        board_time_unknown: { type: boolean }
+        duration_minutes: { type: integer, nullable: true, description: Null when boarding or arrival time is unknown }
+        transfers: { type: integer, description: Vehicle changes strictly inside the segment }
+        fare:
+          type: object
+          nullable: true
+          description: Null means the price must be asked from the carrier
+          required: [amount, currency, unit]
+          properties:
+            amount: { type: number }
+            currency: { type: string, example: UAH }
+            unit: { type: string, enum: [seat, vehicle] }
+    TransportSearchItem:
+      allOf:
+        - $ref: '#/components/schemas/TransportTripInfo'
+        - type: object
+          required: [segment, from, to, full_route]
+          properties:
+            segment: { $ref: '#/components/schemas/TransportSegment' }
+            from: { $ref: '#/components/schemas/TransportTripStop' }
+            to: { $ref: '#/components/schemas/TransportTripStop' }
+            full_route:
+              type: object
+              nullable: true
+              description: End cities of the ride; null when the segment is the whole route
+              properties:
+                from: { type: object, properties: { name: { type: string }, slug: { type: string } } }
+                to: { type: object, properties: { name: { type: string }, slug: { type: string } } }
+    TransportTrip:
+      allOf:
+        - $ref: '#/components/schemas/TransportTripInfo'
+        - type: object
+          required: [stops, segment, full_fare]
+          properties:
+            stops: { type: array, items: { $ref: '#/components/schemas/TransportTripStop' } }
+            full_fare:
+              type: object
+              nullable: true
+              description: Fare from the first to the last stop of the departure
+              properties:
+                amount: { type: number }
+                currency: { type: string }
+                unit: { type: string, enum: [seat, vehicle] }
+            segment:
+              nullable: true
+              description: Null when no segment was requested
+              allOf: [{ $ref: '#/components/schemas/TransportSegment' }]
+    TransportPopularRoute:
+      type: object
+      required: [from, to, prices]
+      properties:
+        from:
+          type: object
+          required: [name, slug]
+          properties:
+            name: { type: string, example: 'Варшава' }
+            slug: { type: string, example: warsaw }
+            country_code: { type: string, description: ISO 3166-1 alpha-2, example: PL }
+        to:
+          type: object
+          required: [name, slug]
+          properties:
+            name: { type: string, example: 'Львів' }
+            slug: { type: string, example: lviv }
+        prices:
+          type: array
+          items:
+            type: object
+            required: [amount, currency, unit]
+            properties:
+              amount: { type: number, example: 950 }
+              currency: { type: string, example: UAH }
+              unit: { type: string, enum: [seat, vehicle] }
+    TransportReview:
+      type: object
+      required: [id, author_name, initials, route, body, rating, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        author_name: { type: string, description: Given name and surname initial only, example: 'Олег П.' }
+        initials: { type: string, example: 'ОП' }
+        route:
+          type: object
+          nullable: true
+          required: [from, to]
+          properties:
+            from:
+              type: object
+              required: [name, slug]
+              properties:
+                name: { type: string, example: 'Варшава' }
+                slug: { type: string, example: warsaw }
+            to:
+              type: object
+              required: [name, slug]
+              properties:
+                name: { type: string, example: 'Львів' }
+                slug: { type: string, example: lviv }
+        body: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5, nullable: true }
+        created_at: { type: string, format: date-time }
+    TransportBookingReview:
+      type: object
+      required: [id, rating, body, status]
+      properties:
+        id: { type: integer, format: int64 }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        body: { type: string }
+        status: { type: string, enum: [PENDING, PUBLISHED, REJECTED] }
+        reject_reason: { type: string }
+    ModeratedTransportReview:
+      type: object
+      required: [id, status, rating, body, reject_reason, revision, author_name, author_login, carrier_name, carrier_slug, route, booking, created_at, updated_at]
+      properties:
+        id: { type: integer, format: int64 }
+        status: { type: string, enum: [PENDING, PUBLISHED, REJECTED] }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        body: { type: string }
+        reject_reason: { type: string }
+        revision: { type: integer }
+        author_name: { type: string, description: Full name; for moderators only }
+        author_login: { type: string }
+        carrier_name: { type: string }
+        carrier_slug: { type: string }
+        route:
+          type: object
+          nullable: true
+          description: Same shape as TransportReview.route
+        booking:
+          type: object
+          nullable: true
+          description: Null when the review is not backed by a booking
+          properties:
+            id: { type: integer, format: int64 }
+            status: { type: string }
+            depart_on: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     ErrorResponse:
       type: object
       properties:
@@ -289,6 +551,167 @@ paths:
       responses:
         '200':
           description: Slug updated
+  /api/v1/account/carrier:
+    get:
+      tags: [transport]
+      summary: Carrier cabinet (profile, vehicles, missing contact channels)
+      responses:
+        '200': { description: 'profile, vehicles (with photos and future_dates), missing' }
+  /api/v1/account/carrier/profile:
+    put:
+      tags: [transport]
+      summary: Save the carrier profile; absent fields stay unchanged
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                carrier_type: { type: string, enum: [private, fop, company, individual] }
+                display_name: { type: string }
+                experience_years: { type: integer, minimum: 0, maximum: 80 }
+                experience_months: { type: integer, minimum: 0, maximum: 11 }
+                about: { type: string }
+                base_city_id: { type: integer }
+                phone: { type: string, description: E.164 }
+                email: { type: string }
+                telegram: { type: string, description: 'username or t.me link' }
+                whatsapp: { type: string, description: E.164 }
+                viber: { type: string, description: E.164 }
+      responses:
+        '200': { description: 'status, website_slug, missing' }
+        '400': { description: 'VALIDATION with details.field' }
+  /api/v1/account/carrier/vehicles:
+    post:
+      tags: [transport]
+      summary: Add a vehicle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: &carrierVehicle
+              type: object
+              required: [brand, model, year, seats, vehicle_type]
+              properties:
+                brand: { type: string }
+                model: { type: string }
+                year: { type: integer }
+                seats: { type: integer, minimum: 1, maximum: 100 }
+                vehicle_type: { type: string, enum: [bus, minibus, minivan, car] }
+                description: { type: string }
+                is_primary: { type: boolean }
+                photos: { type: array, maxItems: 10, items: { type: string }, description: Media keys in display order; absent keeps the gallery }
+                cover: { type: string }
+      responses:
+        '201': { description: id }
+  /api/v1/account/carrier/vehicles/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: integer } }
+    put:
+      tags: [transport]
+      summary: Update a vehicle and the rides that use it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: *carrierVehicle
+      responses:
+        '200': { description: Saved }
+        '409': { description: 'VEHICLE_CAPACITY with details.dates' }
+    delete:
+      tags: [transport]
+      summary: Archive a vehicle without replacement
+      responses:
+        '200': { description: Archived }
+        '409': { description: 'VEHICLE_IN_USE with details.dates' }
+  /api/v1/account/carrier/vehicles/{id}/archive:
+    post:
+      tags: [transport]
+      summary: Archive a vehicle, moving future departures to another one
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                replacement_id: { type: integer, description: 0 means no replacement }
+      responses:
+        '200': { description: Archived }
+        '409': { description: 'VEHICLE_IN_USE or VEHICLE_CAPACITY with details.dates' }
+  /api/v1/account/carrier/documents:
+    get:
+      tags: [transport]
+      summary: Own documents state; files and their names are never returned to the owner
+      responses:
+        '200': { description: 'carrier_type, complete, max_bytes, items[type, required, uploaded, mime_type, size_bytes, uploaded_at]' }
+        '403': { description: CARRIER_PROFILE_REQUIRED }
+  /api/v1/account/carrier/documents/{type}:
+    parameters:
+      - in: path
+        name: type
+        required: true
+        schema: { type: string, enum: [passport, vehicle_registration, fop_registration, company_registration, transport_license] }
+    put:
+      tags: [transport]
+      summary: Upload or replace a document required for the current carrier type (PDF, JPG, PNG, WebP)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { description: Same body as the list }
+        '400': { description: 'DOCUMENT_INVALID, DOCUMENT_TOO_LARGE or DOCUMENT_NOT_REQUIRED' }
+        '429': { description: More than 20 uploads per minute }
+    delete:
+      tags: [transport]
+      summary: Delete a document and its file
+      responses:
+        '200': { description: Same body as the list }
+        '404': { description: Not uploaded }
+  /api/v1/admin/carriers/{id}/documents:
+    get:
+      tags: [admin]
+      summary: Carrier documents with ids (ROLE_ADMIN only)
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer }, description: provider_id }
+      responses:
+        '200': { description: Same body as the owner list plus items.id }
+        '403': { description: Not an administrator }
+  /api/v1/admin/carriers/documents/{id}/file:
+    get:
+      tags: [admin]
+      summary: Document file (ROLE_ADMIN only); every request is audited
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer }, description: document id }
+      responses:
+        '200': { description: 'File, Cache-Control: private, no-store' }
+        '403': { description: Not an administrator }
+  /api/v1/contacts/reveal:
+    post:
+      tags: [transport]
+      summary: Reveal contacts of one profile; carriers and rides require authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, id]
+              properties:
+                type: { type: string, enum: [guide, tour, carrier, ride, provider, job, classified] }
+                id: { type: integer }
+      responses:
+        '200': { description: Contact channels and values }
+        '401': { description: Guest asking for carrier contacts }
   /api/v1/geo/countries:
     get:
       tags: [geo]
@@ -1251,3 +1674,778 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/carriers:
+    get:
+      tags: [transport]
+      summary: Published carriers catalog
+      description: >-
+        Each carrier may have `trips`: conditions of published rides with boarding still ahead, nearest first.
+        Departures of one ride with the same end cities and conditions are merged into the nearest one.
+        Sold-out departures are included; remaining seats are never returned. Contacts are masked.
+      parameters:
+        - { name: carrier_type, in: query, schema: { type: string } }
+        - { name: base_city_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: verified_ukrainian, in: query, schema: { type: string, enum: ['1', 'true'] } }
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200':
+          description: Carriers
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  total: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        provider_id: { type: integer, format: int64 }
+                        documents_complete: { type: boolean }
+                        trips:
+                          type: array
+                          items:
+                            type: object
+                            required: [ride_id, departure_id, depart_on, from, to, trip_type, takes_parcels, extra_info]
+                            properties:
+                              ride_id: { type: integer, format: int64 }
+                              departure_id: { type: integer, format: int64 }
+                              depart_on: { type: string, format: date }
+                              from: { type: object, properties: { name: { type: string }, slug: { type: string } } }
+                              to: { type: object, properties: { name: { type: string }, slug: { type: string } } }
+                              trip_type: { type: string, enum: [regular, occasional], nullable: true }
+                              takes_parcels: { type: boolean, nullable: true }
+                              extra_info: { type: string }
+  /api/v1/transport/search:
+    get:
+      tags: [transport]
+      summary: Search segments A to B inside one departure
+      description: >-
+        Compares the date with the local boarding date. A stop without a known time is matched by the
+        ride departure date (`board_time_unknown`). Free seats are checked on every leg of the segment
+        and are never returned. With `sort=price` amounts are compared only inside one currency and
+        unit: the largest such group goes first, segments without a price go last.
+        Validation errors carry `details.field`.
+      parameters:
+        - { name: from_city_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: to_city_id, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { name: passengers, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 1 } }
+        - { name: depart_from, in: query, description: 'Local boarding time, HH:MM', schema: { type: string } }
+        - { name: depart_to, in: query, description: 'Local boarding time, HH:MM', schema: { type: string } }
+        - { name: transfers, in: query, schema: { type: string, enum: [direct, transfer] } }
+        - { name: provider_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: sort, in: query, schema: { type: string, enum: [departure, duration, price], default: departure } }
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200':
+          description: Segments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, carriers]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/TransportSearchItem' } }
+                  total: { type: integer }
+                  carriers:
+                    type: array
+                    description: All carriers for the date before filters
+                    items:
+                      type: object
+                      required: [provider_id, name]
+                      properties:
+                        provider_id: { type: integer, format: int64 }
+                        name: { type: string }
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/transport/rides:
+    get:
+      tags: [transport]
+      summary: Published rides for city, route and home pages
+      description: >-
+        Price, depart and arrive time, `trip_type` and `takes_parcels` come from the nearest departure
+        (`next_departure_id`), not from the ride template. The price is for the whole route; with both cities it is
+        the price of the segment. `rides` in GET /api/v1/carriers/{slug} follow the same rules.
+      parameters:
+        - { name: from_city_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: to_city_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: date_from, in: query, schema: { type: string, format: date } }
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200':
+          description: Rides
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  total: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer, format: int64 }
+                        price_amount: { type: number, description: 0 - ask the carrier }
+                        price_currency: { type: string }
+                        price_unit: { type: string, enum: [seat, vehicle] }
+                        next_departure_id: { type: integer, format: int64 }
+                        trip_type: { type: string, nullable: true, enum: [regular, occasional, null] }
+                        takes_parcels: { type: boolean, nullable: true }
+  /api/v1/transport/rides/{id}:
+    get:
+      tags: [transport]
+      summary: Published ride with the full route of a departure
+      description: >-
+        `trip` is the nearest available departure, the one from `departure_id`, or the one the chosen
+        stops belong to; null when nothing is available. Other fields of the response are kept for the old page.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: fromStop, in: query, description: Boarding stop, only together with toStop, schema: { type: integer, format: int64 } }
+        - { name: toStop, in: query, schema: { type: integer, format: int64 } }
+        - { name: departure_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: passengers, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 1 } }
+      responses:
+        '200':
+          description: Ride
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trip:
+                    nullable: true
+                    allOf: [{ $ref: '#/components/schemas/TransportTrip' }]
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ride not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: SEGMENT_UNAVAILABLE, the segment or departure has changed or is not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/transport/reviews:
+    get:
+      tags: [transport]
+      summary: Published passenger reviews of carriers
+      description: >-
+        Newest first, only reviews approved by a moderator. Reviews of suspended carriers are omitted. Surnames are never returned in full.
+      parameters:
+        - { name: provider_id, in: query, description: Only reviews of this carrier, schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200':
+          description: Reviews
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TransportReview'
+                  total: { type: integer }
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/account/transport/rides:
+    get:
+      tags: [transport]
+      summary: Own rides with stop details, terms and segment fares
+      responses:
+        '200':
+          description: Rides
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TransportRideSchedule'
+    post:
+      tags: [transport]
+      summary: Create a ride
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransportRideSchedule'
+      responses:
+        '201':
+          description: Created
+        '400':
+          description: >-
+            Validation error. RIDE_INCOMPLETE lists what a submitted ride lacks in details.fields
+            (vehicle_id, stops.2.time, departures, contacts...); stop times out of order point to the stop
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/account/transport/rides/{id}:
+    put:
+      tags: [transport]
+      summary: Update own ride; past departures are never changed
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransportRideSchedule'
+      responses:
+        '200':
+          description: Saved; the body contains the resulting status
+        '400':
+          description: >-
+            Validation error. RIDE_INCOMPLETE lists what a submitted ride lacks in details.fields
+            (vehicle_id, stops.2.time, departures, contacts...); stop times out of order point to the stop
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ride not found or belongs to another carrier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: >-
+            RIDE_BOOKINGS_CONFIRM - the change cancels or alters booked trips (details.cancelled and details.changed list
+            departure dates with booking counts), repeat with confirm_bookings=true and the passengers will be notified;
+            RIDE_HAS_BOOKINGS - the change removes a booked stop; VEHICLE_CAPACITY - more seats are booked than the
+            vehicle has; RIDE_STATUS - a published ride cannot be saved as a draft
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [transport]
+      summary: Delete own ride without active future bookings
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Deleted
+        '409':
+          description: RIDE_HAS_BOOKINGS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/account/transport/rides/{id}/unpublish:
+    post:
+      tags: [transport]
+      summary: Take own published or pending ride back to draft; bookings stay valid
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: The resulting status
+        '404':
+          description: Ride not found or belongs to another carrier
+        '409':
+          description: RIDE_STATUS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/account/transport/rides/{id}/cancel:
+    post:
+      tags: [transport]
+      summary: Cancel own ride with its active future bookings and notify the passengers
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm_bookings: { type: boolean }
+      responses:
+        '200':
+          description: The resulting status
+        '404':
+          description: Ride not found or belongs to another carrier
+        '409':
+          description: RIDE_BOOKINGS_CONFIRM or RIDE_STATUS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/account/transport/rides/{id}/departures:
+    get:
+      tags: [transport]
+      summary: Current and future departures of own ride (cancelled included) with their own schedule, terms, fares and booking count
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200':
+          description: Departures
+        '404':
+          description: Ride not found or belongs to another carrier
+    post:
+      tags: [transport]
+      summary: Add departures from the ride template; existing dates are skipped, cancelled ones are restored
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dates]
+              properties:
+                dates: { type: array, items: { type: string, format: date } }
+      responses:
+        '200':
+          description: Number of added departures
+        '400':
+          description: Invalid date or a date more than a year ahead
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: RIDE_STATUS - the ride is cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/account/transport/rides/{id}/departures/{departureID}:
+    put:
+      tags: [transport]
+      summary: Change terms, stop places and times, and fares of one departure or of it and all following ones
+      description: >-
+        Stops must be the departure's own stops in the same order. scope=following also changes the ride template,
+        so later added dates get the new values; earlier departures keep the previous ones.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: departureID, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stops, fares]
+              properties:
+                scope: { type: string, enum: [this, following], default: this }
+                confirm_bookings: { type: boolean, description: Booked passengers will be notified }
+                trip_type: { type: string, enum: [regular, occasional] }
+                takes_parcels: { type: boolean }
+                extra_info: { type: string }
+                drivers_count: { type: integer }
+                vehicle_id: { type: integer, format: int64 }
+                stops: { type: array, items: { type: object } }
+                fares: { type: array, items: { type: object } }
+      responses:
+        '200':
+          description: The resulting status of the ride
+        '400':
+          description: Validation error, RIDE_INCOMPLETE with details.fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: RIDE_BOOKINGS_CONFIRM, RIDE_HAS_BOOKINGS, VEHICLE_CAPACITY, DEPARTURE_CLOSED or DEPARTURE_ROUTE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/account/transport/rides/{id}/departures/{departureID}/cancel:
+    post:
+      tags: [transport]
+      summary: Cancel one departure or it and all following ones, with their bookings
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: departureID, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scope: { type: string, enum: [this, following], default: this }
+                confirm_bookings: { type: boolean, description: Booked passengers will be notified }
+      responses:
+        '200':
+          description: Cancelled dates
+        '409':
+          description: RIDE_BOOKINGS_CONFIRM or DEPARTURE_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/account/transport/notification-settings:
+    get:
+      tags: [transport]
+      summary: Which carrier emails are on
+      responses:
+        '200':
+          description: moderation_email and cancellation_email
+    put:
+      tags: [transport]
+      summary: Turn carrier emails on or off; both fields are required
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [moderation_email, cancellation_email]
+              properties:
+                moderation_email: { type: boolean }
+                cancellation_email: { type: boolean }
+      responses:
+        '200':
+          description: Saved settings
+  /api/v1/account/transport/bookings:
+    post:
+      tags: [transport]
+      summary: Book seats on a segment of a departure
+      description: Without stops the whole route is booked. The segment, local dates and the fare are stored in the booking.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [listing_id, departure_id, passenger_name, passenger_phone]
+              properties:
+                listing_id: { type: integer, format: int64 }
+                departure_id: { type: integer, format: int64 }
+                from_stop_id: { type: integer, format: int64, description: Only together with to_stop_id }
+                to_stop_id: { type: integer, format: int64 }
+                seats: { type: integer, minimum: 1, maximum: 20, default: 1 }
+                passenger_name: { type: string }
+                passenger_phone: { type: string }
+                passenger_email: { type: string }
+                comment: { type: string }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: integer, format: int64 }
+                  status: { type: string, example: pending }
+        '400':
+          description: Validation error, boarding has passed or not enough free seats
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Ride not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: SEGMENT_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/account/transport/bookings/{id}/review:
+    put:
+      tags: [transport]
+      summary: Create or edit own review of the carrier for a finished trip
+      description: >-
+        Allowed for the author of a confirmed or completed booking from the arrival date (Kyiv time) on.
+        One review per carrier. Every saved version goes to moderation; a published review cannot be edited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating, body]
+              properties:
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                body: { type: string, minLength: 10, maxLength: 2000 }
+      responses:
+        '200':
+          description: Saved, waiting for moderation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransportBookingReview'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Author owns the carrier, or the account is blocked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Booking not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: TRIP_NOT_FINISHED or TRANSPORT_REVIEW_EXISTS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/moderator/transport/rides:
+    get:
+      tags: [moderator]
+      summary: Rides for moderation with stops, terms and fares
+      parameters:
+        - { name: status, in: query, schema: { type: string, default: pending } }
+      responses:
+        '200':
+          description: Rides
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TransportRideSchedule'
+  /api/v1/moderator/transport/rides/{id}/approve:
+    post:
+      tags: [moderator]
+      summary: Publish the version of the pending ride the moderator has seen
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties:
+                revision: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Published
+        '409':
+          description: RIDE_CHANGED or RIDE_STATUS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/moderator/transport/rides/{id}/reject:
+    post:
+      tags: [moderator]
+      summary: Return a pending or published ride to the carrier with a reason
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Returned
+        '409':
+          description: RIDE_STATUS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/moderator/transport/reviews:
+    get:
+      tags: [moderator]
+      summary: Passenger reviews of carriers for moderation
+      description: Pending reviews are sorted from the oldest, other lists from the newest.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [PENDING, PUBLISHED, REJECTED] } }
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        '200':
+          description: Reviews
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ModeratedTransportReview'
+                  total: { type: integer }
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/moderator/transport/reviews/{id}/publish:
+    post:
+      tags: [moderator]
+      summary: Publish the version of the review the moderator has seen
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties:
+                revision: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Published
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModeratedTransportReview'
+        '404':
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: REVISION_CONFLICT or REVIEW_STATUS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/moderator/transport/reviews/{id}/reject:
+    post:
+      tags: [moderator]
+      summary: Reject a pending review or take down a published one
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModeratedTransportReview'
+        '404':
+          description: Review not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: REVIEW_STATUS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/platform-reviews:
+    post:
+      tags: [transport]
+      summary: Create a review of a service provider or a service offering
+      description: Reviews of carriers are created only for a booking, see /api/v1/account/transport/bookings/{id}/review.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_type, target_id, rating]
+              properties:
+                target_type: { type: string, enum: [provider, offering] }
+                target_id: { type: integer, format: int64 }
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                body: { type: string }
+      responses:
+        '201':
+          description: Created
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/transport/popular-routes:
+    get:
+      tags: [transport]
+      summary: Popular routes with minimum prices of available rides
+      description: >-
+        Up to five city pairs in a fixed order. Pairs without available rides are omitted.
+        Only segments inside one departure count: boarding and alighting are allowed, boarding is
+        still ahead and there are free seats on the segment. Prices are fares of that segment.
+        Minimums are separate for every currency and tariff unit; `prices` is empty when no
+        available ride has a public price.
+      responses:
+        '200':
+          description: Popular routes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 5
+                    items:
+                      $ref: '#/components/schemas/TransportPopularRoute'

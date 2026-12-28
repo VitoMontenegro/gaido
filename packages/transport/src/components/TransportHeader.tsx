@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useMe, useHasRole } from '@gaido/api-client/hooks/useAuth'
 import { cn } from '@gaido/ui-primitives/cn'
@@ -9,6 +9,7 @@ const VEZU_NAV = [
   { to: '/search', label: 'Пошук' },
   { to: '/cities', label: 'Напрямки' },
   { to: '/carriers', label: 'Перевізники' },
+  { to: '/reviews', label: 'Відгуки' },
 ] as const
 
 function accountHref(roles: string[]): string {
@@ -54,6 +55,7 @@ export default function TransportHeader() {
   const ride = addRideTarget(me)
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
   const homeOverlay = location.pathname === '/'
   const solidHeader = !homeOverlay || scrolled
 
@@ -68,6 +70,17 @@ export default function TransportHeader() {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [homeOverlay])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setMenuOpen(false)
+      menuButtonRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [menuOpen])
 
   useEffect(() => {
     document.body.style.overflow = menuOpen ? 'hidden' : ''
@@ -87,16 +100,19 @@ export default function TransportHeader() {
         )}
       >
         <div className="container-site">
-          {!solidHeader && <SectionTopNav current="transport" />}
-          <div className="flex h-14 items-center gap-3 md:h-18 md:gap-6">
-            <BrandLogo compactOnMobile homeTo="/" variant={solidHeader ? 'default' : 'inverse'} />
-            <nav className="ml-auto hidden items-center gap-1 md:flex" aria-label="Головна навігація">
+          {!solidHeader && (
+            // Від'ємний відступ: посилання мають 44px для натискання, а рядок меню лишається на місці.
+            <SectionTopNav current="transport" className="relative z-10 -mb-1.5 h-11 md:-mb-3" linkClassName="inline-flex min-h-11 min-w-11 items-center justify-center" />
+          )}
+          <div className="flex h-14 items-center gap-3 md:h-18 min-[961px]:gap-6">
+            <BrandLogo compactOnMobile className="min-h-11" homeTo="/" variant={solidHeader ? 'default' : 'inverse'} />
+            <nav className="ml-auto hidden items-center min-[851px]:flex min-[961px]:gap-1" aria-label="Головна навігація">
               {VEZU_NAV.map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
                   className={cn(
-                    'rounded-xl px-3 py-2 text-sm transition',
+                    'inline-flex min-h-11 items-center whitespace-nowrap rounded-xl px-2 py-2 text-sm transition min-[961px]:px-3',
                     navActive(location.pathname, item.to)
                       ? solidHeader
                         ? 'bg-teal text-white'
@@ -110,13 +126,13 @@ export default function TransportHeader() {
                 </Link>
               ))}
             </nav>
-            <div className="ml-auto flex h-9 items-center justify-end gap-1.5 md:ml-0 md:gap-2">
+            <div className="ml-auto flex h-11 items-center justify-end gap-1.5 whitespace-nowrap md:gap-2 min-[851px]:ml-0">
               {!isStaff && (
                 <Link
                   to={ride.to}
                   state={ride.state}
                   className={cn(
-                    'hidden px-3 py-2 text-sm sm:inline-flex',
+                    'hidden min-h-11 px-3 py-2 text-sm sm:inline-flex',
                     solidHeader ? 'btn-secondary' : 'btn-ghost text-white hover:bg-white/10',
                   )}
                 >
@@ -126,7 +142,7 @@ export default function TransportHeader() {
               {me ? (
                 <Link
                   to={accountHref(me.roles)}
-                  className={cn('hidden py-2 sm:inline-flex', solidHeader ? 'btn-secondary' : 'btn-ghost text-white hover:bg-white/10')}
+                  className={cn('hidden min-h-11 py-2 sm:inline-flex', solidHeader ? 'btn-secondary' : 'btn-ghost text-white hover:bg-white/10')}
                 >
                   {isStaff ? 'Адмін' : 'Кабінет'}
                 </Link>
@@ -134,7 +150,7 @@ export default function TransportHeader() {
                 <Link
                   to="/login"
                   className={cn(
-                    'px-2.5 py-1.5 text-sm md:py-2',
+                    'min-h-11 px-2.5 py-1.5 text-sm md:py-2',
                     solidHeader ? 'btn-ghost' : 'btn-ghost text-white hover:bg-white/10',
                   )}
                 >
@@ -142,9 +158,10 @@ export default function TransportHeader() {
                 </Link>
               )}
               <button
+                ref={menuButtonRef}
                 type="button"
                 className={cn(
-                  'inline-flex h-9 w-9 items-center justify-center rounded-xl border transition md:hidden',
+                  'inline-flex h-11 w-11 items-center justify-center rounded-xl border transition min-[851px]:hidden',
                   solidHeader
                     ? 'border-border bg-surface text-ink hover:bg-sand-100'
                     : 'border-white/25 bg-white/10 text-white hover:bg-white/20',
@@ -162,9 +179,9 @@ export default function TransportHeader() {
       </header>
       {!homeOverlay && <div className="site-header-spacer h-14 shrink-0 md:h-18" aria-hidden />}
       {menuOpen && (
-        <div className="fixed inset-0 z-40 md:hidden" role="presentation">
+        <div className="fixed inset-0 z-40 min-[851px]:hidden" role="presentation">
           <button type="button" className="absolute inset-0 bg-ink/25 backdrop-blur-[2px]" aria-label="Закрити меню" onClick={() => setMenuOpen(false)} />
-          <nav id="mobile-nav" className={cn('absolute inset-x-0 overflow-y-auto border-b border-divider bg-page px-5 py-4 shadow-[0_16px_40px_rgba(0,0,0,0.08)]', solidHeader ? 'top-14 max-h-[calc(100dvh-3.5rem)]' : 'top-[5.5rem] max-h-[calc(100dvh-5.5rem)]')} aria-label="Мобільна навігація">
+          <nav id="mobile-nav" className={cn('absolute inset-x-0 overflow-y-auto border-b border-divider bg-page px-5 py-4 shadow-[0_16px_40px_rgba(0,0,0,0.08)]', solidHeader ? 'top-14 max-h-[calc(100dvh-3.5rem)]' : 'top-[94px] max-h-[calc(100dvh-94px)] md:top-[104px] md:max-h-[calc(100dvh-104px)]')} aria-label="Мобільна навігація">
             <ul className="space-y-1">
               {VEZU_NAV.map((item) => (
                 <li key={item.to}>

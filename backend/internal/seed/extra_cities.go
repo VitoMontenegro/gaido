@@ -5,7 +5,7 @@ import "context"
 // extraCities — популярні туристичні міста (доповнення до столиць).
 var extraCities = []struct {
 	countrySlug, regionSlug, slug, name string
-	lat, lng                             float64
+	lat, lng                            float64
 }{
 	// Чорногорія
 	{"me", "main", "budva", "Будва", 42.2911, 18.8403},

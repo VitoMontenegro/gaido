@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -11,11 +13,17 @@ import (
 	"github.com/vitomonte/experts-tourister/internal/domain"
 	"github.com/vitomonte/experts-tourister/internal/http/middleware"
 	"github.com/vitomonte/experts-tourister/internal/http/response"
+	"github.com/vitomonte/experts-tourister/internal/repo/postgres"
 )
+
+// transportBookingSeatsMax — обмеження transport_bookings.seats.
+const transportBookingSeatsMax = 20
 
 type transportBookingReq struct {
 	ListingID      int64  `json:"listing_id"`
 	DepartureID    *int64 `json:"departure_id"`
+	FromStopID     *int64 `json:"from_stop_id"` // без зупинок — весь маршрут
+	ToStopID       *int64 `json:"to_stop_id"`
 	Seats          int    `json:"seats"`
 	PassengerName  string `json:"passenger_name"`
 	PassengerPhone string `json:"passenger_phone"`
@@ -38,6 +46,14 @@ func (h *Handlers) CreateTransportBooking(w http.ResponseWriter, r *http.Request
 	if seats <= 0 {
 		seats = 1
 	}
+	if seats > transportBookingSeatsMax {
+		response.Error(w, r, transportInvalid("В одній заявці можна забронювати до 20 місць"))
+		return
+	}
+	if (req.FromStopID == nil) != (req.ToStopID == nil) {
+		response.Error(w, r, transportInvalid("Оберіть зупинку посадки й зупинку висадки"))
+		return
+	}
 	name := strings.TrimSpace(req.PassengerName)
 	phone := strings.TrimSpace(req.PassengerPhone)
 	if name == "" || phone == "" {
@@ -50,28 +66,24 @@ func (h *Handlers) CreateTransportBooking(w http.ResponseWriter, r *http.Request
 		response.Error(w, r, apperrors.ErrNotFound)
 		return
 	}
-	taken, err := h.TransportBookings.CountActiveSeats(r.Context(), req.ListingID, req.DepartureID)
-	if err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
-		return
-	}
-	capacity := listing.SeatsTotal
-	if req.DepartureID != nil && *req.DepartureID > 0 {
-		for _, d := range listing.Departures {
-			if d.ID == *req.DepartureID && d.SeatsLeft != nil {
-				capacity = *d.SeatsLeft
-				break
-			}
+	// Дата має належати цьому рейсу: від неї залежать вільні місця і право на відгук.
+	hasUpcoming := len(upcomingDepartures(listing.Departures)) > 0
+	if !slices.ContainsFunc(listing.Departures, func(d domain.TransportDeparture) bool {
+		return req.DepartureID != nil && d.ID == *req.DepartureID
+	}) {
+		message := "Оберіть дату цього рейсу"
+		if !hasUpcoming {
+			message = "Немає доступних дат для бронювання"
 		}
-	}
-	if taken+seats > capacity {
-		response.Error(w, r, apperrors.New("VALIDATION", "Недостатньо вільних місць", 400))
+		response.Error(w, r, transportInvalid(message))
 		return
 	}
 
 	id, err := h.TransportBookings.Create(r.Context(), domain.TransportBooking{
 		ListingID:      req.ListingID,
 		DepartureID:    req.DepartureID,
+		FromStopID:     req.FromStopID,
+		ToStopID:       req.ToStopID,
 		UserID:         userID,
 		ProviderID:     listing.ProviderID,
 		Seats:          seats,
@@ -82,15 +94,37 @@ func (h *Handlers) CreateTransportBooking(w http.ResponseWriter, r *http.Request
 		Status:         domain.TransportBookingPending,
 	})
 	if err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
+		h.transportBookingError(w, r, err, hasUpcoming)
 		return
 	}
 	response.JSON(w, r, 201, map[string]any{"id": id, "status": domain.TransportBookingPending})
 }
 
+func (h *Handlers) transportBookingError(w http.ResponseWriter, r *http.Request, err error, hasUpcoming bool) {
+	out := apperrors.ErrInternal
+	switch {
+	case errors.Is(err, postgres.ErrBookingPast) && !hasUpcoming:
+		out = transportInvalid("Немає доступних дат для бронювання")
+	case errors.Is(err, postgres.ErrBookingPast):
+		out = transportInvalid("Ця дата вже минула. Оберіть іншу")
+	case errors.Is(err, postgres.ErrBookingDeparture):
+		out = transportInvalid("Цей виїзд недоступний. Оберіть інший")
+	case errors.Is(err, postgres.ErrBookingSeats):
+		out = transportInvalid("Недостатньо вільних місць")
+	case errors.Is(err, postgres.ErrTransportSegment):
+		out = errTransportSegment
+	default:
+		h.Log.Error("create transport booking failed", "error", err)
+	}
+	response.Error(w, r, out)
+}
+
 func (h *Handlers) ListMyTransportBookings(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	items, err := h.TransportBookings.ListByUser(r.Context(), userID)
+	if err == nil {
+		err = h.TransportReviews.AttachToBookings(r.Context(), userID, items)
+	}
 	if err != nil {
 		response.Error(w, r, apperrors.ErrInternal)
 		return
@@ -139,7 +173,16 @@ func (h *Handlers) UpdateTransportBookingStatus(w http.ResponseWriter, r *http.R
 		response.Error(w, r, apperrors.ErrNotFound)
 		return
 	}
-	if err := h.TransportBookings.SetStatus(r.Context(), id, p.ID, status); err != nil {
+	if err := h.TransportBookings.SetStatus(r.Context(), id, p.ID, status); errors.Is(err, postgres.ErrBookingTripStarted) {
+		response.Error(w, r, apperrors.New("BOOKING_TRIP_STARTED", "Поїздка вже почалася, підтверджене бронювання не можна скасувати.", 409))
+		return
+	} else if errors.Is(err, postgres.ErrBookingDeparture) {
+		response.Error(w, r, apperrors.New("BOOKING_DEPARTURE_CANCELLED", "Виїзд скасовано, тому відновити бронювання не можна.", 409))
+		return
+	} else if errors.Is(err, postgres.ErrBookingSeats) {
+		response.Error(w, r, apperrors.New("BOOKING_SEATS", "Недостатньо вільних місць, щоб відновити скасоване бронювання.", 409))
+		return
+	} else if err != nil {
 		response.Error(w, r, apperrors.ErrNotFound)
 		return
 	}
@@ -157,8 +200,7 @@ func (h *Handlers) GetTransportRideCompanions(w http.ResponseWriter, r *http.Req
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
-	taken, _ := h.TransportBookings.CountActiveSeats(r.Context(), listingID, departureID)
-	response.JSON(w, r, 200, map[string]any{"items": items, "seats_taken": taken})
+	response.JSON(w, r, 200, map[string]any{"items": items})
 }
 
 func (h *Handlers) GetTransportBooking(w http.ResponseWriter, r *http.Request) {
@@ -173,6 +215,14 @@ func (h *Handlers) GetTransportBooking(w http.ResponseWriter, r *http.Request) {
 	if b.UserID != userID && (p == nil || b.ProviderID != p.ID) {
 		response.Error(w, r, apperrors.ErrForbidden)
 		return
+	}
+	if b.UserID == userID {
+		items := []domain.TransportBooking{*b}
+		if err := h.TransportReviews.AttachToBookings(r.Context(), userID, items); err != nil {
+			response.Error(w, r, apperrors.ErrInternal)
+			return
+		}
+		b = &items[0]
 	}
 	response.JSON(w, r, 200, b)
 }

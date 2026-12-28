@@ -21,7 +21,7 @@ func (s *Seeder) ensureTransportDemoBookings(ctx context.Context) error {
 		SELECT l.id, l.provider_id, d.id
 		FROM transport_listings l
 		JOIN transport_listing_departures d ON d.listing_id = l.id
-		WHERE l.company_name LIKE '[DEMO]%' AND l.status='published'
+		WHERE l.company_name LIKE '[DEMO]%' AND l.status='published' AND d.depart_on > CURRENT_DATE
 		ORDER BY l.id LIMIT 1`).Scan(&listingID, &providerID, &depID)
 	if err != nil || listingID == 0 {
 		return nil
@@ -38,17 +38,17 @@ func (s *Seeder) ensureTransportDemoBookings(ctx context.Context) error {
 
 	depPtr := &depID
 	bookings := []struct {
-		userID                            int64
+		userID                              int64
 		name, phone, email, comment, status string
-		seats                             int
+		seats                               int
 	}{
 		{tourist.ID, "[DEMO] Олена К.", "+380501234567", "tourist1@example.com", "2 місця біля вікна", domain.TransportBookingConfirmed, 2},
 	}
 	if tourist2 != nil {
 		bookings = append(bookings, struct {
-			userID                            int64
+			userID                              int64
 			name, phone, email, comment, status string
-			seats                             int
+			seats                               int
 		}{tourist2.ID, "[DEMO] Дмитро І.", "+380509876543", "tourist2@example.com", "", domain.TransportBookingPending, 1})
 	}
 

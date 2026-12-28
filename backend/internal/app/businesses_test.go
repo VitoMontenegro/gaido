@@ -291,7 +291,12 @@ func TestBusinesses_visibility(t *testing.T) {
 			t.Errorf("offering %s must hide the business", status)
 		}
 	}
-	e.exec(`UPDATE service_offerings SET status = 'published', category_id = (SELECT id FROM service_categories WHERE slug = 'jobs') WHERE id = $1`, o)
+	hidden := e.id(`INSERT INTO service_categories (slug, name, is_active) VALUES ($1, 'Тест', FALSE) RETURNING id`, e.tag)
+	t.Cleanup(func() { // раніше за прибирання bizEnv, тому спершу послуга
+		e.exec(`DELETE FROM service_offerings WHERE id = $1`, o)
+		e.exec(`DELETE FROM service_categories WHERE id = $1`, hidden)
+	})
+	e.exec(`UPDATE service_offerings SET status = 'published', category_id = $2 WHERE id = $1`, o, hidden)
 	if e.list("").Total != 0 {
 		t.Error("inactive category must hide the business")
 	}

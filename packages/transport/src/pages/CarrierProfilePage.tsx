@@ -1,13 +1,16 @@
+import CarrierBadge from '../components/CarrierBadge'
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { carrierApi } from '@gaido/api-client/api/carrier'
 import { resolveMediaUrl } from '@gaido/api-client/api/http'
+import { useMe } from '@gaido/api-client/hooks/useAuth'
 import { useRevealContacts } from '@gaido/api-client/hooks/useRevealContacts'
 import RevealContactsButton from '@gaido/ui-primitives/RevealContactsButton'
 import { pageTitle } from '@gaido/site-urls/brand'
 import Breadcrumbs from '../components/Breadcrumbs'
+import LoginForContacts from '../components/LoginForContacts'
 import RideCard from '../components/RideCard'
-import { carrierTypeNames, verificationBadge } from '../lib/carrierLabels'
+import { carrierTypeNames, formatExperience, plural, vehicleTypeNames, verificationBadge } from '../lib/carrierLabels'
 import { Seo } from '../lib/seo'
 import type { CarrierType } from '@gaido/api-client/api/types/carrier'
 
@@ -28,6 +31,7 @@ export default function CarrierProfilePage() {
     queryFn: () => carrierApi.get(slug),
     enabled: Boolean(slug),
   })
+  const { data: me } = useMe()
   const { contacts, loading, error, reveal } = useRevealContacts('carrier', carrier?.provider_id)
 
   if (isLoading) return <div className="container-site py-12 text-muted">Завантаження…</div>
@@ -65,6 +69,7 @@ export default function CarrierProfilePage() {
                 <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-800">🇺🇦 верифікований</span>
               )}
             </div>
+            <CarrierBadge show={carrier.documents_complete} />
             {carrier.base_city_name && (
               <p className="text-sm text-muted">База: {carrier.base_city_name}</p>
             )}
@@ -73,16 +78,15 @@ export default function CarrierProfilePage() {
             )}
             {carrier.about && <p className="text-sm text-ink">{carrier.about}</p>}
             <div className="flex flex-wrap gap-4 text-sm text-muted">
-              {carrier.experience_years > 0 && <span>{carrier.experience_years} років досвіду</span>}
+              {(carrier.experience_years > 0 || carrier.experience_months > 0) && (
+                <span>Досвід: {formatExperience(carrier.experience_years, carrier.experience_months)}</span>
+              )}
               {carrier.trips_count > 0 && <span>{carrier.trips_count}+ рейсів</span>}
               {carrier.rating_count ? <span>★ {carrier.rating_avg?.toFixed(1)} ({carrier.rating_count})</span> : null}
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
               {verificationBadge(carrier.identity_status) && (
                 <span className="rounded bg-sand-100 px-2 py-0.5">Особа: {verificationBadge(carrier.identity_status)}</span>
-              )}
-              {verificationBadge(carrier.documents_status) && (
-                <span className="rounded bg-sand-100 px-2 py-0.5">Документи: {verificationBadge(carrier.documents_status)}</span>
               )}
             </div>
           </div>
@@ -94,8 +98,9 @@ export default function CarrierProfilePage() {
             <ul className="grid gap-3 sm:grid-cols-2">
               {carrier.vehicles.map((v) => (
                 <li key={v.id} className="rounded-lg border border-sand-200 p-3 text-sm">
+                  {v.photo_url && <img src={resolveMediaUrl(v.photo_url)} alt="" className="mb-2 h-32 w-full rounded-lg object-cover" />}
                   <p className="font-medium">{v.brand} {v.model}{v.year ? ` (${v.year})` : ''}</p>
-                  <p className="text-muted">{v.seats} місць · {v.vehicle_type}</p>
+                  <p className="text-muted">{plural(v.seats, 'місце', 'місця', 'місць')} · {vehicleTypeNames[v.vehicle_type] ?? v.vehicle_type}</p>
                   {v.description && <p className="mt-1 text-muted">{v.description}</p>}
                 </li>
               ))}
@@ -108,7 +113,7 @@ export default function CarrierProfilePage() {
             <h2 className="font-medium text-ink">Маршрути</h2>
             <div className="space-y-3">
               {carrier.rides.map((ride) => (
-                <RideCard key={ride.id} ride={ride} />
+                <RideCard key={ride.id} ride={{ ...ride, provider_name: ride.provider_name || title, carrier_type: carrier.carrier_type }} />
               ))}
             </div>
           </section>
@@ -116,7 +121,9 @@ export default function CarrierProfilePage() {
 
         <section className="card space-y-3 p-5">
           <h2 className="font-medium text-ink">Контакти</h2>
-          {hasContacts && !contacts ? (
+          {hasContacts && !me ? (
+            <LoginForContacts className="btn-accent" />
+          ) : hasContacts && !contacts ? (
             <RevealContactsButton loading={loading} error={error} onClick={reveal} className="btn-accent" />
           ) : contacts ? (
             <div className="space-y-1">

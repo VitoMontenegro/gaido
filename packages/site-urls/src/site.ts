@@ -183,15 +183,16 @@ function isPortalPostLoginPath(path: string): boolean {
   return PORTAL_POST_LOGIN_PATHS.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`))
 }
 
-/** Куди вести після входу на vezu.gaido-ua.com */
+/** Куди вести після входу на vezu.gaido-ua.com: на запитану сторінку, інакше — в кабінет за роллю. */
 export function transportPostLoginUrl(from: string | undefined, roles: string[]): string {
-  if (from?.startsWith('/admin') || from?.startsWith('/moderator') || from?.startsWith('/downloads')) {
-    if (roles.includes('ROLE_ADMIN') || roles.includes('ROLE_MODERATOR')) return from
-  }
+  const isStaff = roles.includes('ROLE_ADMIN') || roles.includes('ROLE_MODERATOR')
+  if (from && isStaff && isPortalPostLoginPath(from)) return from
   if (roles.includes('ROLE_ADMIN')) return '/admin'
   if (roles.includes('ROLE_MODERATOR')) return '/moderator'
-  if (roles.includes('ROLE_CARRIER')) return '/account/rides'
-  return from?.startsWith('/account') ? from : '/account/bookings'
+  if (from && from !== '/' && !isPortalPostLoginPath(from) && !/^\/(login|register|forgot-password|reset-password)([/?#]|$)/.test(from)) {
+    return from
+  }
+  return roles.includes('ROLE_CARRIER') ? '/account/rides' : '/account/bookings'
 }
 
 /** Куди вести після входу на servis.gaido-ua.com */

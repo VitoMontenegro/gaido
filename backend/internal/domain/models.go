@@ -25,12 +25,12 @@ func (u *User) HasPassword() bool {
 }
 
 type GuideProfile struct {
-	ID                     int64      `json:"id"`
-	UserID                 int64      `json:"user_id"`
-	GuideType              string     `json:"guide_type"`
-	FirstName              string     `json:"first_name,omitempty"`
-	LastName               string     `json:"last_name,omitempty"`
-	DisplayName            string     `json:"display_name"`
+	ID          int64  `json:"id"`
+	UserID      int64  `json:"user_id"`
+	GuideType   string `json:"guide_type"`
+	FirstName   string `json:"first_name,omitempty"`
+	LastName    string `json:"last_name,omitempty"`
+	DisplayName string `json:"display_name"`
 	// PublicName — імʼя для відвідувачів, прізвище скорочене до літери.
 	PublicName             string     `json:"public_name,omitempty"`
 	About                  string     `json:"about"`
@@ -242,28 +242,28 @@ type ExcursionView struct {
 }
 
 type Review struct {
-	ID             int64           `json:"id"`
-	GuideID        int64           `json:"guide_id"`
-	GuideName      string          `json:"guide_name,omitempty"`
-	GuideSlug      string          `json:"guide_slug,omitempty"`
-	GuideAvatarURL string          `json:"guide_avatar_url,omitempty"`
-	AuthorID       int64           `json:"author_id"`
-	AuthorName     string          `json:"author_name,omitempty"`
-	ExcursionID       int64           `json:"excursion_id"`
-	ExcursionTitle    string          `json:"excursion_title,omitempty"`
-	ExcursionSlug     string          `json:"excursion_slug,omitempty"`
-	TourID            int64           `json:"tour_id,omitempty"`
-	TourTitle         string          `json:"tour_title,omitempty"`
-	TourSlug          string          `json:"tour_slug,omitempty"`
-	OrganizerName     string          `json:"organizer_name,omitempty"`
-	OrganizerLogoURL  string          `json:"organizer_logo_url,omitempty"`
-	Rating         int             `json:"rating"`
-	Text           string          `json:"text"`
-	Status         string          `json:"status"`
-	CreatedAt      string          `json:"created_at,omitempty"`
-	Photos         []string        `json:"photos,omitempty"`
-	Dispute        *ReviewDispute  `json:"dispute,omitempty"`
-	Comments       []ReviewComment `json:"comments,omitempty"`
+	ID               int64           `json:"id"`
+	GuideID          int64           `json:"guide_id"`
+	GuideName        string          `json:"guide_name,omitempty"`
+	GuideSlug        string          `json:"guide_slug,omitempty"`
+	GuideAvatarURL   string          `json:"guide_avatar_url,omitempty"`
+	AuthorID         int64           `json:"author_id"`
+	AuthorName       string          `json:"author_name,omitempty"`
+	ExcursionID      int64           `json:"excursion_id"`
+	ExcursionTitle   string          `json:"excursion_title,omitempty"`
+	ExcursionSlug    string          `json:"excursion_slug,omitempty"`
+	TourID           int64           `json:"tour_id,omitempty"`
+	TourTitle        string          `json:"tour_title,omitempty"`
+	TourSlug         string          `json:"tour_slug,omitempty"`
+	OrganizerName    string          `json:"organizer_name,omitempty"`
+	OrganizerLogoURL string          `json:"organizer_logo_url,omitempty"`
+	Rating           int             `json:"rating"`
+	Text             string          `json:"text"`
+	Status           string          `json:"status"`
+	CreatedAt        string          `json:"created_at,omitempty"`
+	Photos           []string        `json:"photos,omitempty"`
+	Dispute          *ReviewDispute  `json:"dispute,omitempty"`
+	Comments         []ReviewComment `json:"comments,omitempty"`
 }
 
 type ReviewDispute struct {

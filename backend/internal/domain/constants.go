@@ -109,10 +109,17 @@ const (
 )
 
 const (
-	TransportListingDraft     = "draft"
-	TransportListingPending   = "pending"
-	TransportListingPublished = "published"
-	TransportListingRejected  = "rejected"
+	TransportListingDraft        = "draft"
+	TransportListingPending      = "pending"
+	TransportListingNeedsChanges = "needs_changes" // повернуто модератором із причиною
+	TransportListingPublished    = "published"
+	TransportListingCancelled    = "cancelled"
+)
+
+// Одиниця тарифу рейсу.
+const (
+	TransportPriceUnitSeat    = "seat"
+	TransportPriceUnitVehicle = "vehicle"
 )
 
 const (
@@ -123,8 +130,8 @@ const (
 )
 
 const (
-	ArticlePublished = "PUBLISHED"
-	ArticleDraft     = "DRAFT"
+	ArticlePublished   = "PUBLISHED"
+	ArticleDraft       = "DRAFT"
 	ArticleKindJournal = "journal"
 	ArticleKindNews    = "news"
 )
@@ -209,6 +216,8 @@ const (
 const (
 	ReviewTargetOffering = "offering"
 	ReviewTargetProvider = "provider"
+	// ReviewTargetCarrier — відгук про перевезення; створюється лише за бронюванням, target_id — providers.id.
+	ReviewTargetCarrier = "carrier"
 )
 
 const (
@@ -239,6 +248,23 @@ func ValidOfferingStatus(s string) bool {
 func ValidComplaintStatus(s string) bool {
 	switch s {
 	case ComplaintStatusOpen, ComplaintStatusResolved, ComplaintStatusDismissed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Статуси platform_reviews. Відвідувачі бачать лише PUBLISHED;
+// PENDING і REJECTED мають тільки відгуки про перевезення.
+const (
+	PlatformReviewPending   = "PENDING"
+	PlatformReviewPublished = "PUBLISHED"
+	PlatformReviewRejected  = "REJECTED"
+)
+
+func ValidPlatformReviewStatus(s string) bool {
+	switch s {
+	case PlatformReviewPending, PlatformReviewPublished, PlatformReviewRejected:
 		return true
 	default:
 		return false

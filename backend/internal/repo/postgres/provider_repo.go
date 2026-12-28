@@ -769,11 +769,12 @@ func (r *LookingRepo) CreateResponse(ctx context.Context, resp *domain.LookingRe
 	return id, err
 }
 
+// CreatePlatformReview зберігає відгук про послуги; відгуки про перевезення — у TransportReviewRepo.
 func (r *ProviderRepo) CreatePlatformReview(ctx context.Context, authorID int64, targetType string, targetID int64, rating int, body string) error {
 	_, err := r.db.Pool.Exec(ctx, `
 		INSERT INTO platform_reviews (author_id, target_type, target_id, rating, body, status)
-		VALUES ($1,$2,$3,$4,$5,'published') ON CONFLICT (author_id, target_type, target_id) DO NOTHING`,
-		authorID, targetType, targetID, rating, body)
+		VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (author_id, target_type, target_id) DO NOTHING`,
+		authorID, targetType, targetID, rating, body, domain.PlatformReviewPublished)
 	return err
 }
 

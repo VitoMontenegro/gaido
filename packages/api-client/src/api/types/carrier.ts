@@ -1,5 +1,17 @@
 export type CarrierType = 'company' | 'fop' | 'private' | 'individual'
 
+/** Умови рейсу в картці каталогу: найближчий виїзд із такими умовами; null — ще не вказано. */
+export type CarrierCatalogTrip = {
+  ride_id: number
+  departure_id: number
+  depart_on: string
+  from: { name: string; slug: string }
+  to: { name: string; slug: string }
+  trip_type: 'regular' | 'occasional' | null
+  takes_parcels: boolean | null
+  extra_info: string
+}
+
 export type CarrierProfile = {
   provider_id: number
   carrier_type: CarrierType
@@ -9,12 +21,16 @@ export type CarrierProfile = {
   base_city_slug?: string
   about?: string
   experience_years: number
+  experience_months: number
   trips_count: number
   trust_level: string
   identity_status: string
   ukrainian_status: string
   business_status: string
-  documents_status: string
+  /** Завантажено весь комплект документів — значок «Перевірений перевізник». */
+  documents_complete?: boolean
+  /** Лише в каталозі: спершу найближчий виїзд. */
+  trips?: CarrierCatalogTrip[]
   hours_text?: string
   contact_person?: string
   status: string
@@ -39,6 +55,25 @@ export type CarrierProfile = {
   reviews?: CarrierReview[]
 }
 
+export type CarrierDocumentType = 'passport' | 'vehicle_registration' | 'fop_registration' | 'company_registration' | 'transport_license'
+
+export type CarrierDocument = {
+  type: CarrierDocumentType
+  /** Входить у комплект для поточного статусу. */
+  required: boolean
+  uploaded: boolean
+  mime_type?: string
+  size_bytes?: number
+  uploaded_at?: string
+}
+
+export type CarrierDocuments<T extends CarrierDocument = CarrierDocument> = {
+  carrier_type: CarrierType
+  complete: boolean
+  items: T[]
+  max_bytes: number
+}
+
 export type CarrierVehicle = {
   id: number
   brand: string
@@ -50,7 +85,17 @@ export type CarrierVehicle = {
   description?: string
   verification_status: string
   is_primary: boolean
+  photos?: CarrierVehiclePhoto[]
+  /** Дати майбутніх виїздів з цим авто — лише в кабінеті. */
+  future_dates?: string[]
 }
+
+export type CarrierVehiclePhoto = {
+  storage_key: string
+  is_primary: boolean
+}
+
+export type CarrierContactChannel = 'phone' | 'email' | 'telegram' | 'whatsapp' | 'viber'
 
 export type CarrierReview = {
   id: number
@@ -66,6 +111,7 @@ export type CarrierProfileInput = {
   base_city_id?: number
   about?: string
   experience_years?: number
+  experience_months?: number
   trips_count?: number
   hours_text?: string
   contact_person?: string
@@ -82,13 +128,14 @@ export type CarrierProfileInput = {
 
 export type CarrierVehicleInput = {
   brand: string
-  model?: string
+  model: string
   year?: number
-  vehicle_type?: string
+  vehicle_type: string
   seats?: number
-  photo_url?: string
   description?: string
   is_primary?: boolean
+  photos?: string[]
+  cover?: string
 }
 
 export type CarrierAccount = {
@@ -98,4 +145,6 @@ export type CarrierAccount = {
   identity_hint?: { display_name: string; website_slug: string }
   profile?: CarrierProfile | null
   vehicles?: CarrierVehicle[]
+  /** Канали звʼязку, яких бракує для публікації нового рейсу. */
+  missing?: CarrierContactChannel[]
 }

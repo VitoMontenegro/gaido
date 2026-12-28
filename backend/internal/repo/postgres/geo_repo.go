@@ -1,9 +1,9 @@
 package postgres
 
 import (
-	"github.com/vitomonte/experts-tourister/internal/geocode"
 	"context"
 	"errors"
+	"github.com/vitomonte/experts-tourister/internal/geocode"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -66,6 +66,7 @@ type City struct {
 	Latitude    float64 `json:"latitude"`
 	Longitude   float64 `json:"longitude"`
 	CountrySlug string  `json:"country_slug,omitempty"`
+	Timezone    string  `json:"timezone,omitempty"` // лише у GetCityByID
 }
 
 type MapPoint struct {
@@ -267,13 +268,13 @@ func (r *GeoRepo) GetCityBySlug(ctx context.Context, slug string) (*City, error)
 
 func (r *GeoRepo) GetCityByID(ctx context.Context, id int64) (*City, error) {
 	row := r.db.Pool.QueryRow(ctx, `
-		SELECT c.id, c.country_id, c.region_id, c.slug, c.name, COALESCE(c.latitude,0), COALESCE(c.longitude,0), co.slug
+		SELECT c.id, c.country_id, c.region_id, c.slug, c.name, COALESCE(c.latitude,0), COALESCE(c.longitude,0), co.slug, c.timezone
 		FROM cities c
 		JOIN countries co ON co.id = c.country_id
 		WHERE c.id=$1 AND c.is_active=true
 	`, id)
 	var c City
-	err := row.Scan(&c.ID, &c.CountryID, &c.RegionID, &c.Slug, &c.Name, &c.Latitude, &c.Longitude, &c.CountrySlug)
+	err := row.Scan(&c.ID, &c.CountryID, &c.RegionID, &c.Slug, &c.Name, &c.Latitude, &c.Longitude, &c.CountrySlug, &c.Timezone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -449,10 +450,23 @@ func (r *GeoRepo) CreateRegion(ctx context.Context, countryID int64, slug, name 
 	return id, err
 }
 
+// cityTimezone — пояс нового міста: за ним рахується місцевий час зупинок рейсів.
+func (r *GeoRepo) cityTimezone(ctx context.Context, countryID int64, lat, lng float64) (string, error) {
+	var slug string
+	if err := r.db.Pool.QueryRow(ctx, `SELECT slug FROM countries WHERE id=$1`, countryID).Scan(&slug); err != nil {
+		return "", err
+	}
+	return domain.CityTimezone(slug, lat, lng), nil
+}
+
 func (r *GeoRepo) CreateCity(ctx context.Context, countryID, regionID int64, slug, name string, lat, lng float64) (int64, error) {
 	name = geocode.PlainG(strings.TrimSpace(name))
 	var id int64
-	err := r.db.Pool.QueryRow(ctx, `INSERT INTO cities (country_id, region_id, slug, name, latitude, longitude) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, countryID, regionID, slug, name, lat, lng).Scan(&id)
+	timezone, err := r.cityTimezone(ctx, countryID, lat, lng)
+	if err != nil {
+		return 0, err
+	}
+	err = r.db.Pool.QueryRow(ctx, `INSERT INTO cities (country_id, region_id, slug, name, latitude, longitude, timezone) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, countryID, regionID, slug, name, lat, lng, timezone).Scan(&id)
 	return id, err
 }
 
@@ -460,10 +474,23 @@ func (r *GeoRepo) UpdateCityCoords(ctx context.Context, cityID int64, lat, lng f
 	if lat == 0 && lng == 0 {
 		return nil
 	}
-	_, err := r.db.Pool.Exec(ctx, `
-		UPDATE cities SET latitude=$2, longitude=$3, updated_at=NOW()
-		WHERE id=$1 AND (latitude IS NULL OR longitude IS NULL OR latitude=0 OR longitude=0)
-	`, cityID, lat, lng)
+	var countrySlug string
+	err := r.db.Pool.QueryRow(ctx, `
+		UPDATE cities c SET latitude=$2, longitude=$3, updated_at=NOW()
+		FROM countries co
+		WHERE c.id=$1 AND co.id = c.country_id
+			AND (c.latitude IS NULL OR c.longitude IS NULL OR c.latitude=0 OR c.longitude=0)
+		RETURNING co.slug
+	`, cityID, lat, lng).Scan(&countrySlug)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	// Без координат міг стояти головний пояс країни; вказаний вручну не змінюється.
+	_, err = r.db.Pool.Exec(ctx, `UPDATE cities SET timezone=$2 WHERE id=$1 AND timezone IN ('UTC', $3)`,
+		cityID, domain.CityTimezone(countrySlug, lat, lng), domain.CityTimezone(countrySlug, 0, 0))
 	return err
 }
 
@@ -501,16 +528,21 @@ func (r *GeoRepo) EnsureRegion(ctx context.Context, countryID int64, slug, name 
 func (r *GeoRepo) EnsureCity(ctx context.Context, countryID, regionID int64, slug, name string, lat, lng float64) (int64, error) {
 	name = geocode.PlainG(strings.TrimSpace(name))
 	var id int64
-	err := r.db.Pool.QueryRow(ctx, `
-		INSERT INTO cities (country_id, region_id, slug, name, latitude, longitude)
-		VALUES ($1, $2, $3, $4, $5, $6)
+	timezone, err := r.cityTimezone(ctx, countryID, lat, lng)
+	if err != nil {
+		return 0, err
+	}
+	err = r.db.Pool.QueryRow(ctx, `
+		INSERT INTO cities (country_id, region_id, slug, name, latitude, longitude, timezone)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		ON CONFLICT (region_id, slug) DO UPDATE SET
 			name = EXCLUDED.name,
 			latitude = CASE WHEN EXCLUDED.latitude <> 0 THEN EXCLUDED.latitude ELSE cities.latitude END,
 			longitude = CASE WHEN EXCLUDED.longitude <> 0 THEN EXCLUDED.longitude ELSE cities.longitude END,
+			timezone = CASE WHEN cities.timezone = 'UTC' THEN EXCLUDED.timezone ELSE cities.timezone END,
 			updated_at = NOW()
 		RETURNING id
-	`, countryID, regionID, slug, name, lat, lng).Scan(&id)
+	`, countryID, regionID, slug, name, lat, lng, timezone).Scan(&id)
 	return id, err
 }
 

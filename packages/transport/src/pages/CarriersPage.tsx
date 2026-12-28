@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { carrierApi } from '@gaido/api-client/api/carrier'
 import Breadcrumbs from '../components/Breadcrumbs'
-import CarrierCard, { CarrierCardGrid } from '../components/CarrierCard'
+import CarrierCatalogCard from '../components/CarrierCatalogCard'
 import CityPicker from '../components/CityPicker'
 import { Seo } from '../lib/seo'
 import { seoCarriersDescription, seoCarriersTitle } from '../lib/seoTemplates'
@@ -42,8 +42,8 @@ export default function CarriersPage() {
         <section className="card space-y-4 p-5">
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-ink">Тип</label>
-              <select className="input" value={carrierType} onChange={(e) => setCarrierType(e.target.value)}>
+              <label htmlFor="carrier-type" className="text-sm font-medium text-ink">Тип</label>
+              <select id="carrier-type" className="input" value={carrierType} onChange={(e) => setCarrierType(e.target.value)}>
                 <option value="">Усі</option>
                 <option value="company">Компанія</option>
                 <option value="fop">ФОП</option>
@@ -53,7 +53,7 @@ export default function CarriersPage() {
             </div>
             <CityPicker label="Місто бази" value={baseCityId} onChange={(id) => setBaseCityId(id || undefined)} />
             <div className="flex items-end">
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex min-h-11 items-center gap-2 text-sm">
                 <input type="checkbox" checked={verifiedUkrainian} onChange={(e) => setVerifiedUkrainian(e.target.checked)} />
                 Лише 🇺🇦 верифіковані
               </label>
@@ -68,11 +68,11 @@ export default function CarriersPage() {
         ) : items.length ? (
           <>
             <p className="text-sm text-muted">Знайдено: {data?.total ?? items.length}</p>
-            <CarrierCardGrid>
+            <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
               {items.map((c) => (
-                <CarrierCard key={c.provider_id} carrier={c} compact />
+                <CarrierCatalogCard key={c.provider_id} carrier={c} />
               ))}
-            </CarrierCardGrid>
+            </div>
           </>
         ) : (
           <p className="text-muted">Перевізників за цими фільтрами поки немає.</p>

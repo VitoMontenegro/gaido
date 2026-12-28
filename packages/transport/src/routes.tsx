@@ -27,6 +27,7 @@ const CitiesPage = lazyImport(() => import('@gaido/transport/pages/CitiesPage'))
 const CityHubPage = lazyImport(() => import('@gaido/transport/pages/CityHubPage'))
 const RoutePage = lazyImport(() => import('@gaido/transport/pages/RoutePage'))
 const RideDetailPage = lazyImport(() => import('@gaido/transport/pages/RideDetailPage'))
+const ReviewsPage = lazyImport(() => import('@gaido/transport/pages/ReviewsPage'))
 const LoginPage = lazyImport(() => import('@gaido/transport/pages/AuthPages'))
 const RegisterTouristPage = lazyImport(() => import('@gaido/transport/pages/AuthPages').then((m) => ({ default: m.RegisterTouristPage })))
 const RegisterDriverPage = lazyImport(() => import('@gaido/transport/pages/AuthPages').then((m) => ({ default: m.RegisterDriverPage })))
@@ -36,6 +37,9 @@ const LegalDocumentPage = lazyImport(() => import('@gaido/transport/components/L
 const RidesAccountPage = lazyImport(() => import('@gaido/transport/pages/account/RidesAccountPage'))
 const CarrierAccountPage = lazyImport(() => import('@gaido/transport/pages/account/CarrierAccountPage'))
 const CarrierProfilePage = lazyImport(() => import('@gaido/transport/pages/CarrierProfilePage'))
+const VehiclesAccountPage = lazyImport(() => import('@gaido/transport/pages/account/VehiclesAccountPage'))
+const DocumentsAccountPage = lazyImport(() => import('@gaido/transport/pages/account/DocumentsAccountPage'))
+const SettingsAccountPage = lazyImport(() => import('@gaido/transport/pages/account/SettingsAccountPage'))
 const BookingsAccountPage = lazyImport(() => import('@gaido/transport/pages/account/BookingsAccountPage'))
 const CarrierBillingPage = lazyImport(() => import('@gaido/transport/pages/account/CarrierBillingPage'))
 const AdminPage = lazyImport(() => import('@gaido/portal-shell/pages/AdminPages').then((m) => ({ default: m.default })))
@@ -53,6 +57,7 @@ export function transportPublicRoutes() {
       <Route path="cities/:slug" element={<Lazy><CityHubPage /></Lazy>} />
       <Route path="routes/:fromSlug/:toSlug" element={<Lazy><RoutePage /></Lazy>} />
       <Route path="rides/:id" element={<Lazy><RideDetailPage /></Lazy>} />
+      <Route path="reviews" element={<Lazy><ReviewsPage /></Lazy>} />
       <Route path="login" element={<Lazy><LoginPage /></Lazy>} />
       <Route path="register" element={<Lazy><RegisterTouristPage /></Lazy>} />
       <Route path="register/driver" element={<Lazy><RegisterDriverPage /></Lazy>} />
@@ -75,6 +80,9 @@ export function transportAccountRoutes() {
       <Route path="/account/bookings/*" element={<Lazy><BookingsAccountPage /></Lazy>} />
       <Route path="/account/carrier/billing/*" element={<Lazy><CarrierBillingPage /></Lazy>} />
       <Route path="/account/carrier/*" element={<Lazy><CarrierAccountPage /></Lazy>} />
+      <Route path="/account/vehicles" element={<Lazy><VehiclesAccountPage /></Lazy>} />
+      <Route path="/account/documents" element={<Lazy><DocumentsAccountPage /></Lazy>} />
+      <Route path="/account/settings" element={<Lazy><SettingsAccountPage /></Lazy>} />
       <Route path="/account" element={<AccountHomeRedirect />} />
     </>
   )

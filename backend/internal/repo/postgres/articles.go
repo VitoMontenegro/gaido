@@ -101,7 +101,7 @@ func (r *ArticleRepo) ListPublishedByGuideSlug(ctx context.Context, slug string,
 		`+articleAuthorSelect+`
 		FROM articles a
 		`+articleAuthorJoin+`
-		WHERE a.status = $1 AND gp.website_slug = $2 AND gp.status = $3 AND a.kind = $4 AND ` + GuideHasPublicContactSQL("gp") + `
+		WHERE a.status = $1 AND gp.website_slug = $2 AND gp.status = $3 AND a.kind = $4 AND `+GuideHasPublicContactSQL("gp")+`
 		ORDER BY a.published_at DESC NULLS LAST, a.id DESC
 		LIMIT $5 OFFSET $6
 	`, domain.ArticlePublished, slug, domain.GuideStatusActive, domain.ArticleKindJournal, limit, offset)

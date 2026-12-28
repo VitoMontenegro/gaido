@@ -13,5 +13,8 @@
     "stop:local": "./stop-local.sh",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "oxlint": "^1.100.0"
   }
 }

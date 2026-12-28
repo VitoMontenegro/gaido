@@ -3,7 +3,9 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -13,37 +15,126 @@ import (
 	"github.com/vitomonte/experts-tourister/internal/http/middleware"
 	"github.com/vitomonte/experts-tourister/internal/http/response"
 	"github.com/vitomonte/experts-tourister/internal/repo/postgres"
+	"github.com/vitomonte/experts-tourister/internal/service/identity"
 )
 
+// carrierProfileReq: поле, якого немає в запиті, не змінюється.
 type carrierProfileReq struct {
-	CarrierType     string `json:"carrier_type"`
-	Citizenship     string `json:"citizenship"`
-	BaseCityID      *int64 `json:"base_city_id"`
-	About           string `json:"about"`
-	ExperienceYears int    `json:"experience_years"`
-	TripsCount      int    `json:"trips_count"`
-	HoursText       string `json:"hours_text"`
-	ContactPerson   string `json:"contact_person"`
-	Status          string `json:"status"`
-	DisplayName     string `json:"display_name"`
-	WebsiteSlug     string `json:"website_slug"`
-	BusinessName    string `json:"business_name"`
-	Phone           string `json:"phone"`
-	Email           string `json:"email"`
-	Telegram        string `json:"telegram"`
-	Whatsapp        string `json:"whatsapp"`
-	Viber           string `json:"viber"`
+	CarrierType      *string `json:"carrier_type"`
+	Citizenship      *string `json:"citizenship"`
+	BaseCityID       *int64  `json:"base_city_id"`
+	About            *string `json:"about"`
+	ExperienceYears  *int    `json:"experience_years"`
+	ExperienceMonths *int    `json:"experience_months"`
+	TripsCount       *int    `json:"trips_count"`
+	HoursText        *string `json:"hours_text"`
+	ContactPerson    *string `json:"contact_person"`
+	DisplayName      *string `json:"display_name"`
+	BusinessName     *string `json:"business_name"`
+	Phone            *string `json:"phone"`
+	Email            *string `json:"email"`
+	Telegram         *string `json:"telegram"`
+	Whatsapp         *string `json:"whatsapp"`
+	Viber            *string `json:"viber"`
 }
 
-type carrierVehicleReq struct {
-	Brand       string `json:"brand"`
-	Model       string `json:"model"`
-	Year        *int   `json:"year"`
-	VehicleType string `json:"vehicle_type"`
-	Seats       int    `json:"seats"`
-	PhotoURL    string `json:"photo_url"`
-	Description string `json:"description"`
-	IsPrimary   bool   `json:"is_primary"`
+var (
+	carrierPhoneRe    = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
+	carrierTelegramRe = regexp.MustCompile(`^(?:(?:https?://)?(?:t\.me|telegram\.me)/|@)?([A-Za-z0-9_]{5,32})/?$`)
+	phoneSeparators   = strings.NewReplacer(" ", "", "-", "", "(", "", ")", "", ".", "")
+)
+
+func normalizeCarrierPhone(s string) (string, bool) {
+	s = phoneSeparators.Replace(s)
+	return s, carrierPhoneRe.MatchString(s)
+}
+
+// applyCarrierProfile накладає запит на профіль і перевіряє введені значення.
+// Порожній контакт допустимий: незавершений профіль зберігається.
+func applyCarrierProfile(p *domain.CarrierProfile, req carrierProfileReq) error {
+	invalid := func(field, message string) error {
+		return apperrors.New("VALIDATION", message, 400).WithDetails(map[string]string{"field": field})
+	}
+	text := func(dst *string, v *string) {
+		if v != nil {
+			*dst = strings.TrimSpace(*v)
+		}
+	}
+	text(&p.CarrierType, req.CarrierType)
+	text(&p.Citizenship, req.Citizenship)
+	text(&p.About, req.About)
+	text(&p.HoursText, req.HoursText)
+	text(&p.ContactPerson, req.ContactPerson)
+	text(&p.DisplayName, req.DisplayName)
+	if p.DisplayName == "" {
+		p.DisplayName = p.ContactPerson
+	}
+	if p.DisplayName == "" {
+		return invalid("display_name", "Вкажіть назву або ПІБ")
+	}
+	if p.CarrierType == "" {
+		p.CarrierType = domain.CarrierTypePrivate
+	}
+	switch p.CarrierType {
+	case domain.CarrierTypeCompany, domain.CarrierTypeFOP, domain.CarrierTypePrivate, domain.CarrierTypeIndividual:
+	default:
+		return invalid("carrier_type", "Оберіть тип перевізника")
+	}
+	p.Citizenship = strings.ToUpper(p.Citizenship)
+	if p.Citizenship == "" {
+		p.Citizenship = "UA"
+	}
+	if req.BaseCityID != nil {
+		p.BaseCityID = req.BaseCityID
+	}
+	if req.TripsCount != nil {
+		p.TripsCount = *req.TripsCount
+	}
+	if req.ExperienceYears != nil {
+		p.ExperienceYears = *req.ExperienceYears
+	}
+	if req.ExperienceMonths != nil {
+		p.ExperienceMonths = *req.ExperienceMonths
+	}
+	if p.ExperienceYears < 0 || p.ExperienceYears > 80 {
+		return invalid("experience_years", "Досвід у роках — від 0 до 80")
+	}
+	if p.ExperienceMonths < 0 || p.ExperienceMonths > 11 {
+		return invalid("experience_months", "Досвід у місяцях — від 0 до 11")
+	}
+
+	contact := func(dst *string, v *string, field, message string, normalize func(string) (string, bool)) error {
+		if v == nil {
+			return nil
+		}
+		raw := strings.TrimSpace(*v)
+		if raw == "" {
+			*dst = ""
+			return nil
+		}
+		value, ok := normalize(raw)
+		if !ok {
+			return invalid(field, message)
+		}
+		*dst = value
+		return nil
+	}
+	const international = " у міжнародному форматі, наприклад +380501234567"
+	return errors.Join(
+		contact(&p.Email, req.Email, "email", "Некоректний e-mail", func(s string) (string, bool) {
+			return s, len(s) <= 255 && emailRe.MatchString(s)
+		}),
+		contact(&p.Phone, req.Phone, "phone", "Вкажіть телефон"+international, normalizeCarrierPhone),
+		contact(&p.Whatsapp, req.Whatsapp, "whatsapp", "Вкажіть номер WhatsApp"+international, normalizeCarrierPhone),
+		contact(&p.Viber, req.Viber, "viber", "Вкажіть номер Viber"+international, normalizeCarrierPhone),
+		contact(&p.Telegram, req.Telegram, "telegram", "Вкажіть імʼя користувача Telegram або посилання на профіль", func(s string) (string, bool) {
+			m := carrierTelegramRe.FindStringSubmatch(s)
+			if m == nil {
+				return "", false
+			}
+			return "@" + m[1], true
+		}),
+	)
 }
 
 func (h *Handlers) ListCarriers(w http.ResponseWriter, r *http.Request) {
@@ -65,10 +156,23 @@ func (h *Handlers) ListCarriers(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
+	providerIDs := make([]int64, len(items))
+	for i := range items {
+		providerIDs[i] = items[i].ProviderID
+	}
+	trips, err := h.Transport.CatalogTrips(r.Context(), providerIDs)
+	if err != nil {
+		h.Log.Error("carrier catalog trips failed", "error", err)
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
 	out := make([]map[string]any, 0, len(items))
 	for _, item := range items {
 		dto := carrierProfileDTO(r, item, h)
 		maskContacts(dto)
+		if list := trips[item.ProviderID]; len(list) > 0 {
+			dto["trips"] = list
+		}
 		out = append(out, dto)
 	}
 	response.JSON(w, r, 200, map[string]any{"items": out, "total": total})
@@ -92,15 +196,23 @@ func (h *Handlers) GetCarrierPublic(w http.ResponseWriter, r *http.Request) {
 	vehicles, _ := h.Carriers.ListVehicles(r.Context(), prof.ProviderID)
 	prof.Vehicles = vehicles
 	reviews, _ := h.Carriers.ListReviews(r.Context(), prof.ProviderID)
+	for i := range reviews {
+		reviews[i].AuthorName, _ = identity.AuthorName(reviews[i].AuthorFirstName, reviews[i].AuthorLastName)
+	}
 	prof.Reviews = reviews
 	rides, _ := h.Transport.ListByProvider(r.Context(), prof.ProviderID)
-	visible := make([]domain.TransportListing, 0, len(rides))
-	for _, ride := range rides {
-		if ride.Status == domain.TransportListingPublished || owner {
-			visible = append(visible, ride)
+	if !owner { // власник бачить усі свої рейси й дати, як у кабінеті
+		if rides, err = h.publicProviderRides(r.Context(), rides); err != nil {
+			response.Error(w, r, apperrors.ErrInternal)
+			return
 		}
 	}
-	prof.Rides = visible
+	if err := h.Transport.ApplyNearestDeparture(r.Context(), rides); err != nil {
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
+	hideRemainingSeats(rides)
+	prof.Rides = rides
 	dto := carrierProfileDTO(r, *prof, h)
 	maskContacts(dto)
 	response.JSON(w, r, 200, dto)
@@ -128,7 +240,14 @@ func (h *Handlers) GetCarrierAccount(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
-	vehicles, _ := h.Carriers.ListVehicles(r.Context(), p.ID)
+	vehicles, err := h.Carriers.ListVehicles(r.Context(), p.ID)
+	if err == nil {
+		err = h.Carriers.FillFutureDates(r.Context(), vehicles)
+	}
+	if err != nil {
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
 	hasSub, _ := h.Providers.HasActiveSubscription(r.Context(), p.ID)
 	out := map[string]any{
 		"provider_id":         p.ID,
@@ -138,6 +257,7 @@ func (h *Handlers) GetCarrierAccount(w http.ResponseWriter, r *http.Request) {
 	if prof != nil {
 		out["website_slug"] = prof.WebsiteSlug
 		out["profile"] = carrierProfileAdminDTO(r, *prof, h)
+		out["missing"] = prof.MissingContacts()
 	} else {
 		out["profile"] = nil
 		if hint != nil {
@@ -158,78 +278,58 @@ func (h *Handlers) UpsertCarrierAccount(w http.ResponseWriter, r *http.Request) 
 		response.Error(w, r, apperrors.ErrValidation)
 		return
 	}
-	if strings.TrimSpace(req.DisplayName) == "" && strings.TrimSpace(req.ContactPerson) == "" {
-		response.Error(w, r, apperrors.New("VALIDATION", "Вкажіть назву або ПІБ", 400))
-		return
-	}
-	displayName := strings.TrimSpace(req.DisplayName)
-	if displayName == "" {
-		displayName = strings.TrimSpace(req.ContactPerson)
-	}
-	p, err := h.ensureCarrierProvider(r, userID, req, displayName)
+	owner, err := h.Providers.GetProviderByUserID(r.Context(), userID)
 	if err != nil {
-		if appErr, ok := err.(*apperrors.AppError); ok {
-			response.Error(w, r, appErr)
-			return
-		}
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
-	existing, _ := h.Carriers.GetProfileByProviderID(r.Context(), p.ID)
-	slug := ""
-	if existing != nil {
-		slug = strings.TrimSpace(existing.WebsiteSlug)
-	}
-	if slug == "" {
-		var err error
-		slug, err = h.uniqueCarrierSlug(r.Context(), "", displayName, p.ID)
-		if err != nil {
-			response.Error(w, r, err)
+	var existing *domain.CarrierProfile
+	if owner != nil {
+		if existing, err = h.Carriers.GetProfileByProviderID(r.Context(), owner.ID); err != nil {
+			response.Error(w, r, apperrors.ErrInternal)
 			return
 		}
 	}
-	carrierType := req.CarrierType
-	if carrierType == "" {
-		carrierType = domain.CarrierTypePrivate
-	}
-	if carrierType != domain.CarrierTypeCompany && carrierType != domain.CarrierTypeFOP &&
-		carrierType != domain.CarrierTypePrivate && carrierType != domain.CarrierTypeIndividual {
-		response.Error(w, r, apperrors.ErrValidation)
-		return
-	}
-	citizenship := strings.ToUpper(strings.TrimSpace(req.Citizenship))
-	if citizenship == "" {
-		citizenship = "UA"
-	}
-	status := domain.CarrierStatusPublished
-	if existing != nil && existing.Status == domain.CarrierStatusSuspended {
-		status = domain.CarrierStatusSuspended
-	}
 	prof := domain.CarrierProfile{
-		ProviderID:      p.ID,
-		CarrierType:     carrierType,
-		Citizenship:     citizenship,
-		BaseCityID:      req.BaseCityID,
-		About:           strings.TrimSpace(req.About),
-		ExperienceYears: req.ExperienceYears,
-		TripsCount:      req.TripsCount,
 		TrustLevel:      domain.CarrierTrustNew,
 		IdentityStatus:  domain.VerificationPending,
 		UkrainianStatus: domain.VerificationPending,
 		BusinessStatus:  domain.VerificationPending,
 		DocumentsStatus: domain.VerificationPending,
-		HoursText:       strings.TrimSpace(req.HoursText),
-		ContactPerson:   strings.TrimSpace(req.ContactPerson),
-		Status:          status,
-		DisplayName:     displayName,
-		WebsiteSlug:     slug,
 	}
 	if existing != nil {
-		prof.TrustLevel = existing.TrustLevel
-		prof.IdentityStatus = existing.IdentityStatus
-		prof.UkrainianStatus = existing.UkrainianStatus
-		prof.BusinessStatus = existing.BusinessStatus
-		prof.DocumentsStatus = existing.DocumentsStatus
+		prof = *existing
+	}
+	// Спочатку перевірка: невдалий запит не повинен створювати провайдера.
+	if err := applyCarrierProfile(&prof, req); err != nil {
+		var appErr *apperrors.AppError
+		if !errors.As(err, &appErr) {
+			appErr = apperrors.ErrValidation
+		}
+		response.Error(w, r, appErr)
+		return
+	}
+	p, err := h.ensureCarrierProvider(r, userID, req, prof.DisplayName)
+	if err != nil {
+		var appErr *apperrors.AppError
+		if !errors.As(err, &appErr) {
+			appErr = apperrors.ErrInternal
+		}
+		response.Error(w, r, appErr)
+		return
+	}
+	slug := strings.TrimSpace(prof.WebsiteSlug)
+	if existing == nil || slug == "" {
+		slug, err = h.uniqueCarrierSlug(r.Context(), "", prof.DisplayName, p.ID)
+		if err != nil {
+			response.Error(w, r, err)
+			return
+		}
+	}
+	prof.ProviderID = p.ID
+	prof.WebsiteSlug = slug
+	if existing == nil || existing.Status != domain.CarrierStatusSuspended {
+		prof.Status = domain.CarrierStatusPublished
 	}
 	if err := h.Carriers.UpsertProfile(r.Context(), prof); err != nil {
 		response.Error(w, r, apperrors.ErrInternal)
@@ -242,101 +342,9 @@ func (h *Handlers) UpsertCarrierAccount(w http.ResponseWriter, r *http.Request) 
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
-	response.JSON(w, r, 200, map[string]any{"status": "ok", "website_slug": slug, "display_name": displayName})
-}
-
-func (h *Handlers) CreateCarrierVehicle(w http.ResponseWriter, r *http.Request) {
-	p, err := h.requireCarrierProvider(r)
-	if err != nil {
-		response.Error(w, r, err)
-		return
-	}
-	var req carrierVehicleReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, r, apperrors.ErrValidation)
-		return
-	}
-	if strings.TrimSpace(req.Brand) == "" {
-		response.Error(w, r, apperrors.New("VALIDATION", "Вкажіть марку авто", 400))
-		return
-	}
-	seats := req.Seats
-	if seats <= 0 {
-		seats = 4
-	}
-	vType := req.VehicleType
-	if vType == "" {
-		vType = "minivan"
-	}
-	id, err := h.Carriers.CreateVehicle(r.Context(), domain.CarrierVehicle{
-		ProviderID:         p.ID,
-		Brand:              strings.TrimSpace(req.Brand),
-		Model:              strings.TrimSpace(req.Model),
-		Year:               req.Year,
-		VehicleType:        vType,
-		Seats:              seats,
-		PhotoURL:           strings.TrimSpace(req.PhotoURL),
-		Description:        strings.TrimSpace(req.Description),
-		VerificationStatus: domain.VerificationPending,
-		IsPrimary:          req.IsPrimary,
+	response.JSON(w, r, 200, map[string]any{
+		"status": "ok", "website_slug": slug, "display_name": prof.DisplayName, "missing": prof.MissingContacts(),
 	})
-	if err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
-		return
-	}
-	response.JSON(w, r, 201, map[string]any{"id": id})
-}
-
-func (h *Handlers) UpdateCarrierVehicle(w http.ResponseWriter, r *http.Request) {
-	vehicleID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err != nil || vehicleID <= 0 {
-		response.Error(w, r, apperrors.ErrValidation)
-		return
-	}
-	p, err := h.requireCarrierProvider(r)
-	if err != nil {
-		response.Error(w, r, err)
-		return
-	}
-	var req carrierVehicleReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, r, apperrors.ErrValidation)
-		return
-	}
-	seats := req.Seats
-	if seats <= 0 {
-		seats = 4
-	}
-	if err := h.Carriers.UpdateVehicle(r.Context(), domain.CarrierVehicle{
-		ID:          vehicleID,
-		ProviderID:  p.ID,
-		Brand:       strings.TrimSpace(req.Brand),
-		Model:       strings.TrimSpace(req.Model),
-		Year:        req.Year,
-		VehicleType: req.VehicleType,
-		Seats:       seats,
-		PhotoURL:    strings.TrimSpace(req.PhotoURL),
-		Description: strings.TrimSpace(req.Description),
-		IsPrimary:   req.IsPrimary,
-	}); err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
-		return
-	}
-	response.JSON(w, r, 200, map[string]string{"status": "ok"})
-}
-
-func (h *Handlers) DeleteCarrierVehicle(w http.ResponseWriter, r *http.Request) {
-	vehicleID, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	p, err := h.requireCarrierProvider(r)
-	if err != nil {
-		response.Error(w, r, err)
-		return
-	}
-	if err := h.Carriers.DeleteVehicle(r.Context(), p.ID, vehicleID); err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
-		return
-	}
-	response.JSON(w, r, 200, map[string]string{"status": "deleted"})
 }
 
 func (h *Handlers) ModListCarriers(w http.ResponseWriter, r *http.Request) {
@@ -399,55 +407,37 @@ func (h *Handlers) requireCarrierProvider(r *http.Request) (*domain.Provider, er
 	return p, nil
 }
 
+// ensureCarrierProvider не пише контакти в providers: вони спільні з послугами.
 func (h *Handlers) ensureCarrierProvider(r *http.Request, userID int64, req carrierProfileReq, displayName string) (*domain.Provider, error) {
+	business := ""
+	if req.BusinessName != nil {
+		business = strings.TrimSpace(*req.BusinessName)
+	}
 	p, err := h.Providers.GetProviderByUserID(r.Context(), userID)
 	if err != nil {
 		return nil, err
 	}
-	if p != nil {
-		if req.BusinessName != "" {
-			p.BusinessName = strings.TrimSpace(req.BusinessName)
+	if p == nil {
+		internalSlug, err := h.uniqueProviderSlug(r.Context(), "", displayName, 0)
+		if err != nil {
+			return nil, err
 		}
-		if req.Phone != "" {
-			p.Phone = strings.TrimSpace(req.Phone)
+		id, err := h.Providers.CreateProvider(r.Context(), userID, internalSlug, displayName)
+		if err != nil {
+			return nil, err
 		}
-		if req.Email != "" {
-			p.Email = strings.TrimSpace(req.Email)
+		if h.SlugAliases != nil {
+			_ = h.SlugAliases.Reserve(r.Context(), "provider", internalSlug, id, true)
 		}
-		if req.Telegram != "" {
-			p.Telegram = strings.TrimSpace(req.Telegram)
+		p, err = h.Providers.GetProviderByUserID(r.Context(), userID)
+		if err != nil || p == nil {
+			return &domain.Provider{ID: id, UserID: userID}, nil
 		}
-		if req.Whatsapp != "" {
-			p.Whatsapp = strings.TrimSpace(req.Whatsapp)
-		}
-		if req.Viber != "" {
-			p.Viber = strings.TrimSpace(req.Viber)
-		}
+	}
+	if business != "" {
+		p.BusinessName = business
 		_ = h.Providers.UpdateProvider(r.Context(), p)
-		return p, nil
 	}
-	internalSlug, err := h.uniqueProviderSlug(r.Context(), "", displayName, 0)
-	if err != nil {
-		return nil, err
-	}
-	id, err := h.Providers.CreateProvider(r.Context(), userID, internalSlug, displayName)
-	if err != nil {
-		return nil, err
-	}
-	if h.SlugAliases != nil {
-		_ = h.SlugAliases.Reserve(r.Context(), "provider", internalSlug, id, true)
-	}
-	p, err = h.Providers.GetProviderByUserID(r.Context(), userID)
-	if err != nil || p == nil {
-		return &domain.Provider{ID: id, UserID: userID}, nil
-	}
-	p.BusinessName = strings.TrimSpace(req.BusinessName)
-	p.Phone = strings.TrimSpace(req.Phone)
-	p.Email = strings.TrimSpace(req.Email)
-	p.Telegram = strings.TrimSpace(req.Telegram)
-	p.Whatsapp = strings.TrimSpace(req.Whatsapp)
-	p.Viber = strings.TrimSpace(req.Viber)
-	_ = h.Providers.UpdateProvider(r.Context(), p)
 	return p, nil
 }
 
@@ -464,12 +454,13 @@ func carrierProfileDTO(r *http.Request, prof domain.CarrierProfile, h *Handlers)
 		"base_city_slug":      prof.BaseCitySlug,
 		"about":               prof.About,
 		"experience_years":    prof.ExperienceYears,
+		"experience_months":   prof.ExperienceMonths,
 		"trips_count":         prof.TripsCount,
 		"trust_level":         prof.TrustLevel,
 		"identity_status":     prof.IdentityStatus,
 		"ukrainian_status":    prof.UkrainianStatus,
 		"business_status":     prof.BusinessStatus,
-		"documents_status":    prof.DocumentsStatus,
+		"documents_complete":  prof.DocumentsComplete,
 		"hours_text":          prof.HoursText,
 		"contact_person":      prof.ContactPerson,
 		"status":              prof.Status,
@@ -495,7 +486,9 @@ func carrierProfileDTO(r *http.Request, prof domain.CarrierProfile, h *Handlers)
 	if len(prof.Rides) > 0 {
 		rides := make([]map[string]any, 0, len(prof.Rides))
 		for _, ride := range prof.Rides {
-			rides = append(rides, transportListingDTO(ride, true))
+			rideDTO := transportListingDTO(ride, true)
+			rideDTO["documents_complete"] = prof.DocumentsComplete
+			rides = append(rides, rideDTO)
 		}
 		dto["rides"] = rides
 	}

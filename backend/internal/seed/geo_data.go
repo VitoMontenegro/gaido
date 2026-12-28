@@ -1,8 +1,8 @@
 package seed
 
 type geoCity struct {
-	slug, name   string
-	lat, lng     float64
+	slug, name string
+	lat, lng   float64
 }
 
 type geoRegion struct {

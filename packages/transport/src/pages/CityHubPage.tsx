@@ -9,7 +9,6 @@ import RideCard from '../components/RideCard'
 import { Seo } from '../lib/seo'
 import { POPULAR_ROUTES } from '../lib/popularRoutes'
 import { seoCityHubDescription, seoCityHubTitle } from '../lib/seoTemplates'
-import { ridesArrivingTo, ridesDepartingFrom } from '../lib/transportDestinations'
 
 export default function CityHubPage() {
   const { slug = '' } = useParams()
@@ -20,10 +19,16 @@ export default function CityHubPage() {
     enabled: Boolean(slug),
   })
 
-  const { data: ridesData, isLoading: ridesLoading } = useQuery({
-    queryKey: ['city-rides', slug],
-    queryFn: () => transportApi.search({ limit: 100 }),
-    enabled: Boolean(slug),
+  // Сервер враховує й проміжні зупинки, де дозволено посадку чи висадку.
+  const { data: fromData, isLoading: fromLoading } = useQuery({
+    queryKey: ['city-rides', 'from', city?.id],
+    queryFn: () => transportApi.search({ from_city_id: city!.id, limit: 100 }),
+    enabled: Boolean(city?.id),
+  })
+  const { data: toData, isLoading: toLoading } = useQuery({
+    queryKey: ['city-rides', 'to', city?.id],
+    queryFn: () => transportApi.search({ to_city_id: city!.id, limit: 100 }),
+    enabled: Boolean(city?.id),
   })
 
   const { data: carriersData } = useQuery({
@@ -32,12 +37,11 @@ export default function CityHubPage() {
     enabled: Boolean(city?.id),
   })
 
-  const allRides = ridesData?.items ?? []
-  const fromRides = city ? ridesDepartingFrom(allRides, city.id) : []
-  const toRides = city ? ridesArrivingTo(allRides, city.id) : []
+  const fromRides = fromData?.items ?? []
+  const toRides = toData?.items ?? []
   const relatedRoutes = POPULAR_ROUTES.filter((r) => r.from === slug || r.to === slug)
 
-  if (cityLoading || ridesLoading) {
+  if (cityLoading || fromLoading || toLoading) {
     return <div className="container-site py-12 text-muted">Завантаження…</div>
   }
   if (cityError || !city) {

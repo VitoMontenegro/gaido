@@ -15,7 +15,7 @@ Playbook для поднятия production-сервера, миграций и 
 | **Go бинарник + systemd** | API отдаёт `/api/*`, `/media/*` и 4 SPA из `STATIC_ROOT/{portal,svit,servis,vezu}/` |
 | **PostgreSQL + Redis из apt** | Нативные сервисы на localhost |
 | **Nginx** | TLS (Let's Encrypt), proxy на Go :8081 |
-| **Деплой из Git** | `deploy.sh`: pull → build → migrate → restart |
+| **Деплой из Git** | `deploy.sh`: pull → build → backup → migrate → publish → restart |
 | **Кнопка в админке** | `POST /api/v1/admin/deploy` → запуск `deploy.sh` |
 
 Docker Compose (`docker-compose.yml`) остаётся **только для локальной разработки**.
@@ -125,56 +125,25 @@ APP_ROOT=/var/www/tourister
 
 ### 1.1. `deploy/deploy.sh`
 
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
+Рабочий скрипт — [deploy/deploy.sh](deploy/deploy.sh). Порядок:
 
-APP_ROOT="${APP_ROOT:-/var/www/tourister}"
-REPO="${REPO:-$APP_ROOT/repo}"
-ENV_FILE="${ENV_FILE:-$APP_ROOT/.env}"
-LOG="${LOG:-$APP_ROOT/logs/deploy.log}"
-GIT_BRANCH="${GIT_BRANCH:-main}"
+1. `git reset --hard origin/main`, сборка фронтенда. На время сборки `tourister-web` остановлен: памяти на оба процесса не хватает.
+2. Новый сайт собирается в `web.next`, новые программы — в `bin/*.next`. Рабочие файлы не меняются.
+3. Копия базы: `scripts/backup-db.sh` → `backups/`. Не удалась — выкладка останавливается.
+4. Миграции.
+5. Публикация: прежний сайт переносится в `web.prev`, программы — в `bin/*.prev`, новые встают на их место.
+6. Перезапуск API, сайта и новостей.
 
-mkdir -p "$(dirname "$LOG")"
-exec >>"$LOG" 2>&1
-echo "=== DEPLOY START $(date -Is) branch=$GIT_BRANCH ==="
+При ошибке до конца шага 5 снова запускается прежний сайт, API не меняется. База назад не откатывается: если миграция
+прошла, а нужна прежняя версия, восстанавливайте копию через `scripts/restore-db.sh`.
 
-cd "$REPO"
-git fetch origin
-git reset --hard "origin/$GIT_BRANCH"
+`deploy/deploy-staging.sh` работает так же, но копию базы не делает.
 
-set -a
-# shellcheck disable=SC1090
-source "$ENV_FILE"
-set +a
-
-echo "→ frontend build (4 apps)"
-cd "$REPO"
-npm ci
-for app in portal svit servis vezu; do
-  npm run build -w "@gaido/$app"
-  rsync -a --delete "$REPO/apps/$app/dist/" "$STATIC_ROOT/$app/"
-done
-
-echo "→ backend build"
-cd "$REPO/backend"
-/usr/local/go/bin/go build -ldflags="-s -w" -o "$APP_ROOT/bin/tourister-api" ./cmd/api
-/usr/local/go/bin/go build -ldflags="-s -w" -o "$APP_ROOT/bin/tourister-migrate" ./cmd/migrate
-
-echo "→ migrations"
-"$APP_ROOT/bin/tourister-migrate" -cmd up
-
-echo "→ restart api"
-sudo systemctl restart tourister-api
-
-sleep 2
-curl -sf "http://127.0.0.1:${HTTP_ADDR:-:8081}/readyz" | head -c 200
-echo
-echo "=== DEPLOY OK $(date -Is) ==="
-```
+**Первая выкладка после изменения самого скрипта.** Уже запущенный скрипт выполняется в старой версии. Поэтому сначала обновите репозиторий на сервере, потом запускайте:
 
 ```bash
-chmod +x deploy/deploy.sh
+sudo -u deploy git -C /var/www/tourister/repo fetch origin main
+sudo -u deploy git -C /var/www/tourister/repo reset --hard origin/main
 ```
 
 ### 1.2. `deploy/env.production.example`
@@ -246,6 +215,10 @@ deploy ALL=(ALL) NOPASSWD: /bin/systemctl restart tourister-api, /bin/systemctl 
 Ежедневно в 03:00 (systemd `tourister-backup.timer`) — zip в `/var/www/tourister/backups/`.
 В архиве: `tourister.sql` (plain, `--no-owner --no-acl --clean`), `restore.sh`, `MANIFEST.txt`.
 Хранение 14 дней. Медиа (`storage/`) в zip не входит.
+
+`storage/carrier-documents/` — паспорта и регистрационные документы перевозчиков (папка `0700`, файлы `0600`, без шифрования).
+Не раздавать через nginx. Резервную копию `storage/` хранить с тем же ограничением доступа, старые копии удалять:
+в них остаются документы, которые перевозчик уже удалил.
 
 ```bash
 # на проде: первый запуск + таймер

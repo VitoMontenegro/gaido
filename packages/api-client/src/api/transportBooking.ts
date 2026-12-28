@@ -1,5 +1,19 @@
 import { api } from './http'
 
+export type TransportReviewStatus = 'PENDING' | 'PUBLISHED' | 'REJECTED'
+
+/** Межі тексту відгуку; такі самі на сервері. */
+export const REVIEW_BODY_MIN = 10
+export const REVIEW_BODY_MAX = 2000
+
+export type TransportBookingReview = {
+  id: number
+  rating: number
+  body: string
+  status: TransportReviewStatus
+  reject_reason?: string
+}
+
 export type TransportBooking = {
   id: number
   listing_id: number
@@ -14,14 +28,30 @@ export type TransportBooking = {
   listing_title?: string
   price_amount?: number
   price_currency?: string
+  price_unit?: 'seat' | 'vehicle'
+  /** Ділянка пасажира, «Львів → Будапешт». */
+  route_label?: string
+  from_stop_id?: number
+  to_stop_id?: number
+  from_place?: string
+  to_place?: string
+  /** Місцевий час YYYY-MM-DDTHH:MM; немає — невідомий. */
+  board_local?: string
+  alight_local?: string
   provider_name?: string
   provider_slug?: string
   created_at?: string
+  /** Лише у власних бронюваннях пасажира. */
+  can_review?: boolean
+  review?: TransportBookingReview
 }
 
 export type TransportBookingInput = {
   listing_id: number
   departure_id?: number
+  /** Без зупинок бронюється весь маршрут. */
+  from_stop_id?: number
+  to_stop_id?: number
   seats?: number
   passenger_name: string
   passenger_phone: string
@@ -49,9 +79,14 @@ export const transportBookingApi = {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
+  saveReview: (id: number, body: { rating: number; body: string }) =>
+    api<TransportBookingReview>(`/api/v1/account/transport/bookings/${id}/review`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
   companions: (listingId: number, departureId?: number) => {
     const q = departureId ? `?departure_id=${departureId}` : ''
-    return api<{ items: TransportCompanion[]; seats_taken: number }>(
+    return api<{ items: TransportCompanion[] }>(
       `/api/v1/transport/rides/${listingId}/companions${q}`,
     )
   },

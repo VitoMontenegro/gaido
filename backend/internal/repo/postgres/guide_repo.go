@@ -678,6 +678,35 @@ func (r *GuideRepo) AddDocument(ctx context.Context, guideID int64, docType, key
 	return err
 }
 
+// ReplaceLicenseDocument лишає в гіда один документ — новий — і повертає ключі файлів,
+// які більше ніде не використовуються.
+func (r *GuideRepo) ReplaceLicenseDocument(ctx context.Context, d domain.GuideDocument) ([]string, error) {
+	var old []string
+	err := pgx.BeginFunc(ctx, r.db.Pool, func(tx pgx.Tx) error {
+		// Блокування профілю: паралельні завантаження не залишать двох документів.
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM guide_profiles WHERE id=$1 FOR UPDATE`, d.GuideID); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `
+			DELETE FROM guide_documents WHERE guide_id=$1 AND type IN ($2, $3) RETURNING storage_key
+		`, d.GuideID, domain.DocTypeGuideLicense, domain.DocTypeEntertainerLicense)
+		if err != nil {
+			return err
+		}
+		if old, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `
+			INSERT INTO guide_documents (guide_id, type, storage_key, mime_type, size, checksum) VALUES ($1,$2,$3,$4,$5,$6)
+		`, d.GuideID, d.Type, d.StorageKey, d.MimeType, d.Size, d.Checksum)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return old, nil
+}
+
 func (r *GuideRepo) GetDocumentByID(ctx context.Context, id int64) (*domain.GuideDocument, error) {
 	var d domain.GuideDocument
 	err := r.db.Pool.QueryRow(ctx, `

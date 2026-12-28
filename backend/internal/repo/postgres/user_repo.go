@@ -311,6 +311,13 @@ func (r *UserRepo) SoftDelete(ctx context.Context, id int64) error {
 		return err
 	}
 
+	// Паспорти й реєстраційні документи перевізника стираються; файли прибирає черга carrier_document_deletions.
+	if _, err = tx.Exec(ctx, `
+		DELETE FROM carrier_documents WHERE provider_id IN (SELECT id FROM providers WHERE user_id = $1)
+	`, id); err != nil {
+		return err
+	}
+
 	// Hide guide from public catalog and contact paywall.
 	if _, err = tx.Exec(ctx, `
 		UPDATE guide_profiles

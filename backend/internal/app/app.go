@@ -98,6 +98,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		Transport:         postgres.NewTransportRepo(db),
 		Carriers:          postgres.NewCarrierRepo(db),
 		TransportBookings: postgres.NewTransportBookingRepo(db),
+		TransportReviews:  postgres.NewTransportReviewRepo(db),
 		Jobs:              postgres.NewJobRepo(db),
 		Classifieds:       postgres.NewClassifiedRepo(db),
 		Looking:           postgres.NewLookingRepo(db),
@@ -143,9 +144,11 @@ func (a *App) startBackgroundJobs() {
 	a.expireCancel = cancel
 	a.startExpirationLoop(ctx)
 	a.startUnreadInquiryMailLoop(ctx)
+	a.startTransportNoticeMailLoop(ctx)
 	// Тести запускають прохід самі, з підставною поштою: цикл надіслав би справжні листи.
 	if a.cfg.AppEnv != "test" {
 		a.startListingExpiryLoop(ctx)
+		a.startCarrierDocumentPurgeLoop(ctx)
 	}
 }
 
@@ -244,6 +247,56 @@ func (a *App) startUnreadInquiryMailLoop(ctx context.Context) {
 				return
 			case <-ticker.C:
 				run()
+			}
+		}
+	}()
+}
+
+func (a *App) startTransportNoticeMailLoop(ctx context.Context) {
+	a.expireWG.Add(1)
+	go func() {
+		defer a.expireWG.Done()
+		ticker := time.NewTicker(45 * time.Second)
+		defer ticker.Stop()
+		run := func() {
+			n, err := a.handlers.SendTransportNoticeMails(ctx)
+			if err != nil {
+				a.log.Warn("transport notice mail job failed", "error", err)
+				return
+			}
+			if n > 0 {
+				a.log.Info("transport notice mail job", "sent", n)
+			}
+		}
+		run()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				run()
+			}
+		}
+	}()
+}
+
+// startCarrierDocumentPurgeLoop повторює невдале видалення файлів і прибирає обірвані завантаження.
+func (a *App) startCarrierDocumentPurgeLoop(ctx context.Context) {
+	a.expireWG.Add(1)
+	go func() {
+		defer a.expireWG.Done()
+		ticker := time.NewTicker(5 * time.Minute)
+		defer ticker.Stop()
+		for {
+			if n, err := a.handlers.PurgeCarrierDocumentFiles(ctx); err != nil && ctx.Err() == nil {
+				a.log.Warn("carrier document purge job failed", "error", err)
+			} else if n > 0 {
+				a.log.Info("carrier document purge job", "removed", n)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
 			}
 		}
 	}()

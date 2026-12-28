@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, Navigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, Navigate, useLocation } from 'react-router-dom'
 import { useBootstrapAuth, useHasRole, useMe } from '@gaido/api-client/hooks/useAuth'
 import { useLogout } from '@gaido/api-client/hooks/useLogout'
 import ErrorBoundary from '@gaido/ui-primitives/ErrorBoundary'
@@ -20,6 +20,7 @@ function AccountNavLink({ to, children }: { to: string; children: React.ReactNod
 }
 
 export function TransportAdminLayout() {
+  const { pathname, search } = useLocation()
   const logout = useLogout()
   const { isLoading: authLoading } = useBootstrapAuth()
   const { data: me, isLoading, isError } = useMe()
@@ -35,7 +36,7 @@ export function TransportAdminLayout() {
   }
 
   if (isError || !me) {
-    return <Navigate to="/login" replace state={{ from: window.location.pathname }} />
+    return <Navigate to="/login" replace state={{ from: `${pathname}${search}` }} />
   }
 
   if (!isAdmin && !isModerator) {

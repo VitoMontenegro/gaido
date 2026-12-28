@@ -77,6 +77,8 @@ export type City = {
   country_slug?: string
   latitude: number
   longitude: number
+  /** Лише у cityById. */
+  timezone?: string
 }
 export type MapPoint = {
   id: number

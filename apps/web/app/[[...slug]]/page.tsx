@@ -1,7 +1,7 @@
 import { ClientShell } from '../../src/components/ClientShell'
 import { CrawlBody } from '../../src/components/CrawlBody'
 import { JsonLd } from '../../src/components/JsonLd'
-import { lcpImageForPath } from '../../src/components/LcpFrame'
+import { LcpPreload } from '../../src/components/LcpFrame'
 import { SeoHead } from '../../src/components/SeoHead'
 import { fetchPageMeta, pathnameFromSlug } from '../../src/lib/pageMeta'
 
@@ -20,19 +20,19 @@ export default async function CatchAllPage({ params }: Props) {
   const pathname = pathnameFromSlug(slug)
   const meta = await fetchPageMeta(pathname)
   const noIndex = meta.found === false || Boolean(meta.no_index) || isPrivatePath(pathname)
-  const lcp = lcpImageForPath(pathname)
+  const collapsibleFaq = pathname === '/vezu'
 
   return (
     <>
       <SeoHead meta={meta} noIndex={noIndex} />
-      {lcp ? <link rel="preload" as="image" href={lcp.src} fetchPriority="high" /> : null}
+      <LcpPreload pathname={pathname} />
       {noIndex ? null : <JsonLd blocks={meta.json_ld} />}
       <div id="root">
         <ClientShell
           pathname={pathname}
-          fallback={<CrawlBody body={meta.crawl_body} noIndex={noIndex} visible />}
+          fallback={<CrawlBody body={meta.crawl_body} noIndex={noIndex} collapsibleFaq={collapsibleFaq} visible />}
         >
-          <CrawlBody body={meta.crawl_body} noIndex={noIndex} />
+          <CrawlBody body={meta.crawl_body} noIndex={noIndex} collapsibleFaq={collapsibleFaq} />
         </ClientShell>
       </div>
     </>

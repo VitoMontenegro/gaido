@@ -1,4 +1,7 @@
+import type { TransportReviewStatus } from './transportBooking'
+import type { MyTransportListing, TransportReview, TransportRideStatus } from './types/transport'
 import { api, apiBlob } from './http'
+import type { CarrierDocument, CarrierDocuments } from './types/carrier'
 import { buildUploadForm, type UploadFile } from './upload'
 import type { SiteContentPayload } from './types/site'
 import type { ClassifiedStatus } from './types/classifieds'
@@ -67,6 +70,9 @@ export type AdminCarrier = {
   documents_status: string
 }
 
+/** id є лише в завантаженого документа. */
+export type AdminCarrierDocument = CarrierDocument & { id?: number }
+
 export type AdminTransportRide = {
   id: number
   provider_id: number
@@ -75,7 +81,7 @@ export type AdminTransportRide = {
   company_name: string
   driver_names: string
   kind: string
-  status: string
+  status: TransportRideStatus
   price_amount: number
   price_currency: string
 }
@@ -367,6 +373,24 @@ export type AdminAnalyticsEventRow = {
   visitor_city: string
 }
 
+export type AdminTransportReview = {
+  id: number
+  status: TransportReviewStatus
+  rating: number
+  body: string
+  reject_reason: string
+  revision: number
+  author_name: string
+  author_login: string
+  carrier_name: string
+  carrier_slug: string
+  route: TransportReview['route']
+  /** null — відгук не підкріплений бронюванням. */
+  booking: { id: number; status: string; depart_on: string } | null
+  created_at: string
+  updated_at: string
+}
+
 export const adminApi = {
   analytics: () => api<AdminAnalytics>('/api/v1/admin/analytics'),
   analyticsRankings: (days = 28) => api<AdminAnalyticsRankingsResponse>(`/api/v1/admin/analytics/rankings?days=${days}`),
@@ -490,6 +514,8 @@ export const adminApi = {
     const q = params?.status ? `?status=${encodeURIComponent(params.status)}` : ''
     return api<{ items: AdminCarrier[] }>(`/api/v1/admin/carriers${q}`)
   },
+  carrierDocuments: (id: number) => api<CarrierDocuments<AdminCarrierDocument>>(`/api/v1/admin/carriers/${id}/documents`),
+  fetchCarrierDocument: (id: number) => apiBlob(`/api/v1/admin/carriers/documents/${id}/file`),
   updateCarrier: (id: number, body: Partial<Pick<AdminCarrier, 'status' | 'identity_status' | 'ukrainian_status' | 'business_status' | 'documents_status' | 'base_city_id'>>) =>
     api<AdminCarrier>(`/api/v1/admin/carriers/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   bypassCarrier: (id: number, planId?: number) =>
@@ -501,11 +527,16 @@ export const adminApi = {
     const q = params?.status ? `?status=${encodeURIComponent(params.status)}` : ''
     return api<{ items: AdminTransportRide[] }>(`/api/v1/admin/transport/rides${q}`)
   },
-  updateTransportRide: (id: number, status: string) =>
+  unpublishTransportRide: (id: number) =>
     api<{ status: string }>(`/api/v1/admin/transport/rides/${id}`, {
       method: 'PUT',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status: 'draft' }),
     }),
+  modTransportRides: () => api<{ items: MyTransportListing[] }>('/api/v1/moderator/transport/rides'),
+  approveTransportRide: (id: number, revision: number) =>
+    api<{ status: string }>(`/api/v1/moderator/transport/rides/${id}/approve`, { method: 'POST', body: JSON.stringify({ revision }) }),
+  returnTransportRide: (id: number, reason: string) =>
+    api<{ status: string }>(`/api/v1/moderator/transport/rides/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
   // Marketplace (servis) admin API
   providers: (params?: { status?: string }) => {
     const q = params?.status ? `?status=${encodeURIComponent(params.status)}` : ''
@@ -557,6 +588,15 @@ export const adminApi = {
     const q = params?.status ? `?status=${encodeURIComponent(params.status)}` : ''
     return api<{ items: AdminComplaint[] }>(`/api/v1/moderator/complaints${q}`)
   },
+  modTransportReviews: (params: { status?: TransportReviewStatus; limit: number; offset: number }) => {
+    const sp = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) })
+    if (params.status) sp.set('status', params.status)
+    return api<{ items: AdminTransportReview[]; total: number }>(`/api/v1/moderator/transport/reviews?${sp}`)
+  },
+  publishTransportReview: (id: number, revision: number) =>
+    api<AdminTransportReview>(`/api/v1/moderator/transport/reviews/${id}/publish`, { method: 'POST', body: JSON.stringify({ revision }) }),
+  rejectTransportReview: (id: number, reason: string) =>
+    api<AdminTransportReview>(`/api/v1/moderator/transport/reviews/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
   modUpdateComplaint: (id: number, body: { status: string }) =>
     api<{ items: AdminComplaint[] }>(`/api/v1/moderator/complaints/${id}`, {
       method: 'POST',

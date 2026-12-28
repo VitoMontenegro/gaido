@@ -8,6 +8,7 @@ import (
 
 	"github.com/vitomonte/experts-tourister/internal/domain"
 	"github.com/vitomonte/experts-tourister/internal/repo/postgres"
+	"github.com/vitomonte/experts-tourister/internal/service/identity"
 )
 
 func (h *Handlers) resolveTransportMeta(ctx context.Context, path, base string) *SpaPageMeta {
@@ -19,33 +20,37 @@ func (h *Handlers) resolveTransportMeta(ctx context.Context, path, base string) 
 
 	switch {
 	case path == "/":
-		body := newCrawlBody(seoTransportHomeTitle, seoTransportHomeDescription, portalHubTransportText)
-		tiles := make([]CrawlLink, 0, len(transportHomeTiles))
-		for _, tile := range transportHomeTiles {
-			tiles = append(tiles, crawlLink(tile.Label, absURL(base, tile.Path)))
+		// Той самий порядок блоків, що й на сторінці: банер, дві плитки, напрямки,
+		// «Ви перевізник?», часті питання.
+		body := newCrawlBody(seoTransportHomeTitle, transportHomeLead, portalHubTransportText)
+		nav := make([]CrawlLink, 0, len(transportHomeNav))
+		for _, item := range transportHomeNav {
+			nav = append(nav, crawlLink(item.Label, absURL(base, item.Path)))
 		}
-		body = body.withSection("", nil, tiles)
-		routes := make([]CrawlLink, 0, len(transportPopularRoutes))
+		body = body.withSection("", nil, nav)
+		for _, tile := range transportHomeTiles {
+			href := tile.URL
+			if href == "" {
+				href = absURL(base, tile.Path)
+			}
+			body = body.withSection(tile.Title, []string{tile.Text}, []CrawlLink{crawlLink(tile.Link, href)})
+		}
+		routes := make([]CrawlLink, 0, len(transportPopularRoutes)+1)
 		for _, route := range transportPopularRoutes {
 			routes = append(routes, crawlLink(route.Label, absURL(base, "/routes/"+route.From+"/"+route.To)))
 		}
-		body = body.withSection("Популярні маршрути", nil, routes)
-		if h.Transport != nil {
-			if rides, _, err := h.Transport.Search(ctx, postgres.TransportSearchParams{Limit: 8}); err == nil {
-				body = body.withSection("Рейси", nil, rideCrawlLinks(base, rides))
-			}
-		}
-		if h.Carriers != nil {
-			if carriers, _, err := h.Carriers.ListPublished(ctx, postgres.CarrierSearchParams{Limit: 4}); err == nil {
-				body = body.withSection("Перевізники", nil, carrierCrawlLinks(base, carriers))
-			}
-		}
+		routes = append(routes, crawlLink("Усі напрямки", absURL(base, "/cities")))
+		body = body.withSection("Популярні напрямки", nil, routes)
+		body = body.withSection("Ви перевізник?",
+			[]string{"Додайте свій рейс, щоб пасажири могли знайти вас на Gaido UA."},
+			[]CrawlLink{crawlLink("Стати перевізником", absURL(base, "/register/driver"))})
 		body = body.withFAQ(transportHomeFAQ)
 		return (&SpaPageMeta{
 			Title:       pageTitleSuffix(seoTransportHomeTitle),
 			Description: seoTransportHomeDescription,
 			Canonical:   absURL(base, "/"),
 			OgImage:     defaultImage,
+			JsonLd:      appendJsonLd(nil, buildFaqPageJSON(transportHomeFAQ)),
 		}).withBody(body)
 	case path == "/search":
 		return (&SpaPageMeta{
@@ -65,6 +70,8 @@ func (h *Handlers) resolveTransportMeta(ctx context.Context, path, base string) 
 			Canonical:   absURL(base, "/carriers"),
 			OgImage:     defaultImage,
 		}).withBody(newCrawlBody(seoTransportCarriersHeading, seoTransportCarriersDescription).withSection("", nil, carrierCrawlLinks(base, carriers)))
+	case path == "/reviews":
+		return h.transportReviewsMeta(ctx, base, defaultImage)
 	case path == "/cities":
 		var rides []domain.TransportListing
 		if h.Transport != nil {
@@ -105,19 +112,14 @@ func (h *Handlers) resolveTransportMeta(ctx context.Context, path, base string) 
 		var rides []domain.TransportListing
 		if h.Transport != nil {
 			rides, _ = h.Transport.ListByProvider(ctx, c.ProviderID)
-		}
-		published := make([]domain.TransportListing, 0, len(rides))
-		for _, ride := range rides {
-			if ride.Status == domain.TransportListingPublished {
-				published = append(published, ride)
-			}
+			rides, _ = h.publicProviderRides(ctx, rides)
 		}
 		return (&SpaPageMeta{
 			Title:       pageTitleSuffix(title),
 			Description: desc,
 			Canonical:   absURL(base, "/carriers/"+c.WebsiteSlug),
 			OgImage:     defaultImage,
-		}).withBody(newCrawlBody(title, splitParagraphs(c.About)...).withSection("Рейси", nil, rideCrawlLinks(base, published)))
+		}).withBody(newCrawlBody(title, splitParagraphs(c.About)...).withSection("Рейси", nil, rideCrawlLinks(base, rides)))
 	case "cities":
 		if len(parts) != 2 || h.Geo == nil {
 			return nil
@@ -126,12 +128,14 @@ func (h *Handlers) resolveTransportMeta(ctx context.Context, path, base string) 
 		if err != nil || city == nil {
 			return nil
 		}
-		var rides []domain.TransportListing
+		// Як і на сторінці: разом із проміжними зупинками, де дозволено посадку чи висадку.
+		var fromRides, toRides []domain.TransportListing
 		if h.Transport != nil {
-			rides, _, _ = h.Transport.Search(ctx, postgres.TransportSearchParams{Limit: 100})
+			fromRides, _, _ = h.Transport.Search(ctx, postgres.TransportSearchParams{FromCityID: city.ID, Limit: 100})
+			toRides, _, _ = h.Transport.Search(ctx, postgres.TransportSearchParams{ToCityID: city.ID, Limit: 100})
 		}
-		fromLinks := rideCrawlLinks(base, ridesForCity(rides, city.ID, true))
-		toLinks := rideCrawlLinks(base, ridesForCity(rides, city.ID, false))
+		fromLinks := rideCrawlLinks(base, fromRides)
+		toLinks := rideCrawlLinks(base, toRides)
 		count := len(fromLinks) + len(toLinks)
 		heading := "Рейси: " + city.Name
 		desc := seoCityHubDescription(city.Name, count)
@@ -223,22 +227,27 @@ func (h *Handlers) resolveTransportMeta(ctx context.Context, path, base string) 
 	return nil
 }
 
-func ridesForCity(items []domain.TransportListing, cityID int64, depart bool) []domain.TransportListing {
-	out := make([]domain.TransportListing, 0)
-	for _, item := range items {
-		stops := item.Stops
-		if len(stops) == 0 {
-			continue
-		}
-		if depart && stops[0].CityID == cityID {
-			out = append(out, item)
-			continue
-		}
-		if !depart && stops[len(stops)-1].CityID == cityID {
-			out = append(out, item)
+func (h *Handlers) transportReviewsMeta(ctx context.Context, base, image string) *SpaPageMeta {
+	meta := &SpaPageMeta{
+		Title:       pageTitleSuffix(seoTransportReviewsHeading),
+		Description: seoTransportReviewsDescription,
+		Canonical:   absURL(base, "/reviews"),
+		OgImage:     image,
+	}
+	paragraphs := []string{seoTransportReviewsDescription}
+	if h.Carriers != nil {
+		items, total, err := h.Carriers.ListTransportReviews(ctx, 0, transportReviewsDefaultLimit, 0)
+		// Порожня сторінка відгуків не індексується; у разі помилки запиту індексацію не змінюємо.
+		meta.NoIndex = err == nil && total == 0
+		for _, rv := range items {
+			author, _ := identity.AuthorName(rv.AuthorFirstName, rv.AuthorLastName)
+			if rv.Route != nil {
+				author += " (" + rv.Route.From.Name + " → " + rv.Route.To.Name + ")"
+			}
+			paragraphs = append(paragraphs, author+": "+rv.Body)
 		}
 	}
-	return out
+	return meta.withBody(newCrawlBody(seoTransportReviewsHeading, paragraphs...))
 }
 
 func (h *Handlers) resolveServicesMeta(ctx context.Context, path, base string) *SpaPageMeta {

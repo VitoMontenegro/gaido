@@ -40,15 +40,14 @@ func (h *Handlers) AdminUpdateTransportRide(w http.ResponseWriter, r *http.Reque
 		response.Error(w, r, apperrors.ErrValidation)
 		return
 	}
-	switch req.Status {
-	case domain.TransportListingDraft, domain.TransportListingPending,
-		domain.TransportListingPublished, domain.TransportListingRejected:
-	default:
+	// Публікує та повертає з причиною черга модерації; тут рейс можна лише зняти з сайту.
+	if req.Status != domain.TransportListingDraft {
 		response.Error(w, r, apperrors.ErrValidation)
 		return
 	}
-	if err := h.Transport.SetStatus(r.Context(), id, req.Status); err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
+	if err := h.Transport.Moderate(r.Context(), id, []string{domain.TransportListingPublished, domain.TransportListingPending},
+		req.Status, "", 0); err != nil {
+		transportListingError(w, r, err)
 		return
 	}
 	actor := middleware.UserIDFromContext(r.Context())

@@ -3,30 +3,30 @@ package domain
 import "time"
 
 type Provider struct {
-	ID             int64     `json:"id"`
-	UserID         int64     `json:"user_id"`
-	DisplayName    string    `json:"display_name"`
-	BusinessName   string    `json:"business_name"`
-	Profession     string    `json:"profession"`
-	About          string    `json:"about"`
-	WebsiteSlug    string    `json:"website_slug"`
-	AvatarURL      string    `json:"avatar_url,omitempty"`
-	RatingAvg      float64   `json:"rating_avg"`
-	RatingCount    int       `json:"rating_count"`
-	ResponseHours  string    `json:"response_hours"`
-	Status         string    `json:"status"`
-	Phone          string    `json:"phone,omitempty"`
-	Email          string    `json:"email,omitempty"`
-	Telegram       string    `json:"telegram,omitempty"`
-	Whatsapp       string    `json:"whatsapp,omitempty"`
-	Viber          string    `json:"viber,omitempty"`
-	Instagram      string    `json:"instagram,omitempty"`
-	Facebook       string    `json:"facebook,omitempty"`
-	Website        string    `json:"website,omitempty"`
-	PrimaryCityID  *int64    `json:"primary_city_id,omitempty"`
-	Languages      []string  `json:"languages"`
-	CreatedAt      time.Time `json:"created_at,omitempty"`
-	UpdatedAt      time.Time `json:"updated_at,omitempty"`
+	ID            int64     `json:"id"`
+	UserID        int64     `json:"user_id"`
+	DisplayName   string    `json:"display_name"`
+	BusinessName  string    `json:"business_name"`
+	Profession    string    `json:"profession"`
+	About         string    `json:"about"`
+	WebsiteSlug   string    `json:"website_slug"`
+	AvatarURL     string    `json:"avatar_url,omitempty"`
+	RatingAvg     float64   `json:"rating_avg"`
+	RatingCount   int       `json:"rating_count"`
+	ResponseHours string    `json:"response_hours"`
+	Status        string    `json:"status"`
+	Phone         string    `json:"phone,omitempty"`
+	Email         string    `json:"email,omitempty"`
+	Telegram      string    `json:"telegram,omitempty"`
+	Whatsapp      string    `json:"whatsapp,omitempty"`
+	Viber         string    `json:"viber,omitempty"`
+	Instagram     string    `json:"instagram,omitempty"`
+	Facebook      string    `json:"facebook,omitempty"`
+	Website       string    `json:"website,omitempty"`
+	PrimaryCityID *int64    `json:"primary_city_id,omitempty"`
+	Languages     []string  `json:"languages"`
+	CreatedAt     time.Time `json:"created_at,omitempty"`
+	UpdatedAt     time.Time `json:"updated_at,omitempty"`
 }
 
 type ServiceCategory struct {
@@ -95,27 +95,27 @@ type ServiceZone struct {
 }
 
 type LookingRequest struct {
-	ID          int64     `json:"id"`
-	AuthorID    int64     `json:"author_id"`
-	CityID      *int64    `json:"city_id,omitempty"`
-	RegionID    *int64    `json:"region_id,omitempty"`
-	Title       string    `json:"title"`
-	Description string    `json:"description"`
-	Formats     []string  `json:"formats"`
-	Languages   []string  `json:"languages"`
+	ID          int64      `json:"id"`
+	AuthorID    int64      `json:"author_id"`
+	CityID      *int64     `json:"city_id,omitempty"`
+	RegionID    *int64     `json:"region_id,omitempty"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	Formats     []string   `json:"formats"`
+	Languages   []string   `json:"languages"`
 	NeededDate  *time.Time `json:"needed_date,omitempty"`
-	Status      string    `json:"status"`
-	CreatedAt   time.Time `json:"created_at"`
+	Status      string     `json:"status"`
+	CreatedAt   time.Time  `json:"created_at"`
 }
 
 type LookingResponse struct {
-	ID               int64    `json:"id"`
-	RequestID        int64    `json:"request_id"`
-	ProviderID       int64    `json:"provider_id"`
-	Message          string   `json:"message"`
-	OfferingID       *int64   `json:"offering_id,omitempty"`
-	AvailabilityNote string   `json:"availability_note"`
-	Formats          []string `json:"formats"`
+	ID               int64     `json:"id"`
+	RequestID        int64     `json:"request_id"`
+	ProviderID       int64     `json:"provider_id"`
+	Message          string    `json:"message"`
+	OfferingID       *int64    `json:"offering_id,omitempty"`
+	AvailabilityNote string    `json:"availability_note"`
+	Formats          []string  `json:"formats"`
 	CreatedAt        time.Time `json:"created_at"`
 }
 

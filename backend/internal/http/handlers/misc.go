@@ -469,7 +469,9 @@ func defaultFooterContent() domain.FooterContent {
 
 func defaultTransportFooter() domain.FooterContent {
 	return domain.FooterContent{
-		Description: "Для українців — від українців",
+		Description: "Каталог українських перевізників та автобусні квитки.",
+		Email:       "helpgaido@gmail.com",
+		Telegram:    "gaido_ua_bot",
 		Copyright:   "Gaido UA",
 		Columns: []domain.FooterColumn{
 			{Title: "Пасажирам", Links: []domain.FooterLink{
@@ -478,11 +480,11 @@ func defaultTransportFooter() domain.FooterContent {
 				{Label: "Мої бронювання", URL: "/account/bookings"},
 			}},
 			{Title: "Перевізникам", Links: []domain.FooterLink{
-				{Label: "Реєстрація", URL: "/register/driver"},
-				{Label: "Кабінет", URL: "/account/rides"},
+				{Label: "Стати перевізником", URL: "/register/driver"},
+				{Label: "Кабінет перевізника", URL: "/account/rides"},
 				{Label: "Підписка", URL: "/account/carrier/billing"},
 			}},
-			{Title: "Право", Links: []domain.FooterLink{
+			{Title: "Правова інформація", Links: []domain.FooterLink{
 				{Label: "Конфіденційність", URL: "/legal/privacy"},
 				{Label: "Правила сайту", URL: "/legal/site-rules"},
 			}},

@@ -1,11 +1,14 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/vitomonte/experts-tourister/internal/apperrors"
@@ -13,6 +16,7 @@ import (
 	"github.com/vitomonte/experts-tourister/internal/http/middleware"
 	"github.com/vitomonte/experts-tourister/internal/http/response"
 	"github.com/vitomonte/experts-tourister/internal/repo/postgres"
+	"github.com/vitomonte/experts-tourister/internal/tour"
 )
 
 var transportSlugRe = regexp.MustCompile(`^[a-z0-9-]+$`)
@@ -30,6 +34,7 @@ type transportListingReq struct {
 	Viber            string                      `json:"viber"`
 	PriceAmount      float64                     `json:"price_amount"`
 	PriceCurrency    string                      `json:"price_currency"`
+	PriceUnit        string                      `json:"price_unit"`
 	SeatsTotal       int                         `json:"seats_total"`
 	ParcelsAccepted  bool                        `json:"parcels_accepted"`
 	ParcelsTerms     string                      `json:"parcels_terms"`
@@ -41,6 +46,11 @@ type transportListingReq struct {
 	Departures       []domain.TransportDeparture `json:"departures"`
 	ProviderSlug     string                      `json:"provider_slug"`
 	ProviderName     string                      `json:"provider_name"`
+
+	domain.TransportTerms
+	Fares []domain.TransportFare `json:"fares"`
+
+	ConfirmBookings bool `json:"confirm_bookings"`
 }
 
 func (h *Handlers) ListTransportRides(w http.ResponseWriter, r *http.Request) {
@@ -71,17 +81,79 @@ func (h *Handlers) ListTransportRides(w http.ResponseWriter, r *http.Request) {
 	}
 	carrierMeta := h.enrichTransportCarrierMeta(r.Context(), items)
 	out := make([]map[string]any, 0, len(items))
+	hideRemainingSeats(items)
 	for _, item := range items {
 		unlocked := h.transportContactsUnlockedForClient(r, item.ProviderID)
 		dto := transportListingDTO(item, unlocked)
 		if meta, ok := carrierMeta[item.ProviderID]; ok {
 			dto["carrier_type"] = meta.CarrierType
 			dto["verified_ukrainian"] = meta.UkrainianStatus == domain.VerificationVerified
+			dto["documents_complete"] = meta.DocumentsComplete
 		}
 		maskContacts(dto)
 		out = append(out, dto)
 	}
 	response.JSON(w, r, 200, map[string]any{"items": out, "total": total})
+}
+
+// transportPopularRoutesMax — скільки карток напрямків показує головна /vezu/.
+const transportPopularRoutesMax = 5
+
+// ListTransportPopularRoutes віддає популярні напрямки з мінімальними цінами доступних рейсів.
+func (h *Handlers) ListTransportPopularRoutes(w http.ResponseWriter, r *http.Request) {
+	pairs := make([]domain.TransportRoutePair, 0, len(transportPopularRoutes))
+	for _, route := range transportPopularRoutes {
+		pairs = append(pairs, domain.TransportRoutePair{From: route.From, To: route.To})
+	}
+	items, err := h.Transport.PopularRoutes(r.Context(), pairs)
+	if err != nil {
+		h.Log.Error("transport popular routes failed", "error", err)
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
+	if len(items) > transportPopularRoutesMax {
+		items = items[:transportPopularRoutesMax]
+	}
+	response.JSON(w, r, 200, map[string]any{"items": items})
+}
+
+// upcomingDepartures — сьогоднішні й майбутні виїзди (за київським часом), зокрема розпродані.
+func upcomingDepartures(deps []domain.TransportDeparture) []domain.TransportDeparture {
+	today := tour.Today(time.Now()).String()
+	out := make([]domain.TransportDeparture, 0, len(deps))
+	for _, d := range deps {
+		if d.DepartOn >= today && d.Status != domain.TransportDepartureCancelled {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// hideRemainingSeats — залишок місць у публічних відповідях не виводиться.
+func hideRemainingSeats(rides []domain.TransportListing) {
+	for i := range rides {
+		for j := range rides[i].Departures {
+			rides[i].Departures[j].SeatsLeft = nil
+		}
+	}
+}
+
+// publicProviderRides — опубліковані рейси перевізника, на які ще можна забронювати місце.
+func (h *Handlers) publicProviderRides(ctx context.Context, rides []domain.TransportListing) ([]domain.TransportListing, error) {
+	out := make([]domain.TransportListing, 0, len(rides))
+	for _, ride := range rides {
+		if ride.Status != domain.TransportListingPublished {
+			continue
+		}
+		deps, err := h.Transport.ListOpenDepartures(ctx, ride.ID)
+		if err != nil {
+			return nil, err
+		}
+		if ride.Departures = deps; len(deps) > 0 {
+			out = append(out, ride)
+		}
+	}
+	return out, nil
 }
 
 func (h *Handlers) GetTransportRide(w http.ResponseWriter, r *http.Request) {
@@ -99,27 +171,31 @@ func (h *Handlers) GetTransportRide(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.ErrNotFound)
 		return
 	}
+	trip, ok := h.transportTrip(w, r, item.ID)
+	if !ok {
+		return
+	}
+	if item.Departures, err = h.Transport.ListAvailableDepartures(r.Context(), item.ID); err != nil {
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
 	loggedIn := middleware.UserIDFromContext(r.Context()) > 0
 	unlocked := h.transportContactsUnlockedForClient(r, item.ProviderID)
 	hasSub, _ := h.Providers.HasActiveSubscription(r.Context(), item.ProviderID)
+	for i := range item.Departures {
+		item.Departures[i].SeatsLeft = nil
+	}
 	dto := transportListingDTO(*item, unlocked)
 	maskContacts(dto)
+	dto["trip"] = trip
 	dto["subscription_active"] = hasSub
 	dto["logged_in"] = loggedIn
 	dto["description"] = item.Description
-	if h.TransportBookings != nil {
-		taken, _ := h.TransportBookings.CountActiveSeats(r.Context(), item.ID, nil)
-		avail := item.SeatsTotal - taken
-		if avail < 0 {
-			avail = 0
-		}
-		dto["seats_available"] = avail
-		dto["bookings_count"] = taken
-	}
 	if h.Carriers != nil {
 		if meta, err := h.Carriers.GetProfileByProviderID(r.Context(), item.ProviderID); err == nil && meta != nil {
 			dto["carrier_type"] = meta.CarrierType
 			dto["verified_ukrainian"] = meta.UkrainianStatus == domain.VerificationVerified
+			dto["documents_complete"] = meta.DocumentsComplete
 		}
 	}
 	_ = loggedIn
@@ -138,13 +214,16 @@ func (h *Handlers) ListMyTransportRides(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	items, err := h.Transport.ListByProvider(r.Context(), p.ID)
+	if err == nil {
+		err = h.Transport.AttachSchedule(r.Context(), items)
+	}
 	if err != nil {
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
 	out := make([]map[string]any, 0, len(items))
 	for _, item := range items {
-		out = append(out, transportListingDTO(item, true))
+		out = append(out, carrierRideDTO(item))
 	}
 	response.JSON(w, r, 200, map[string]any{"items": out})
 }
@@ -158,22 +237,9 @@ func (h *Handlers) CreateTransportRide(w http.ResponseWriter, r *http.Request) {
 	}
 	listing, err := h.parseTransportListingReq(req)
 	if err != nil {
-		response.Error(w, r, apperrors.ErrValidation)
+		transportListingError(w, r, err)
 		return
 	}
-	if len(listing.Stops) < 2 {
-		response.Error(w, r, apperrors.New("VALIDATION", "Маршрут має містити щонайменше 2 міста", 400))
-		return
-	}
-	if listing.DriverNames == "" || listing.VehicleBrand == "" {
-		response.Error(w, r, apperrors.New("VALIDATION", "Вкажіть водія та марку авто", 400))
-		return
-	}
-	if listing.Phone == "" && listing.Telegram == "" && listing.Whatsapp == "" && listing.Viber == "" {
-		response.Error(w, r, apperrors.New("VALIDATION", "Вкажіть хоча б один контакт для бронювання", 400))
-		return
-	}
-
 	p, err := h.requireCarrierProfile(r, userID)
 	if err != nil {
 		if appErr, ok := err.(*apperrors.AppError); ok {
@@ -184,47 +250,112 @@ func (h *Handlers) CreateTransportRide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	listing.ProviderID = p.ID
-	if listing.Status == "" {
+	listing.Moderated = h.IsModerationEnabled(r.Context())
+	if listing.Status != domain.TransportListingDraft {
+		prof, err := h.Carriers.GetProfileByProviderID(r.Context(), p.ID)
+		if err != nil || prof == nil {
+			response.Error(w, r, apperrors.ErrInternal)
+			return
+		}
+		errs := transportRideErrors(listing, prof.MissingContacts())
+		if !hasUpcomingDate(listing.Departures) {
+			errs = append(errs, tour.FieldError{Field: "departures", Message: "Додайте хоча б одну майбутню дату виїзду"})
+		}
+		if len(errs) > 0 {
+			transportListingError(w, r, transportRideIncomplete(errs))
+			return
+		}
 		listing.Status = domain.TransportListingPublished
+		if listing.Moderated {
+			listing.Status = domain.TransportListingPending
+		}
 	}
 	id, err := h.Transport.Create(r.Context(), listing)
 	if err != nil {
-		h.Log.Error("create transport listing failed", "error", err)
-		response.Error(w, r, apperrors.ErrInternal)
+		if transportListingError(w, r, err) == apperrors.ErrInternal {
+			h.Log.Error("create transport listing failed", "error", err)
+		}
 		return
 	}
-	response.JSON(w, r, 201, map[string]any{"id": id})
+	response.JSON(w, r, 201, map[string]any{"id": id, "status": listing.Status})
 }
 
 func (h *Handlers) UpdateTransportRide(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.UserIDFromContext(r.Context())
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err != nil || id <= 0 {
+	ctx := r.Context()
+	id := urlID(r)
+	if id <= 0 {
 		response.Error(w, r, apperrors.ErrValidation)
 		return
 	}
-	p, err := h.Providers.GetProviderByUserID(r.Context(), userID)
+	p, err := h.Providers.GetProviderByUserID(ctx, middleware.UserIDFromContext(ctx))
 	if err != nil || p == nil {
 		response.Error(w, r, apperrors.ErrNotFound)
 		return
 	}
-	var req transportListingReq
+	current, err := h.Transport.GetByID(ctx, id)
+	if err != nil {
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
+	if current == nil || current.ProviderID != p.ID {
+		response.Error(w, r, apperrors.ErrNotFound)
+		return
+	}
+	// Полів, яких немає в запиті, збереження не змінює: редактор їх не показує.
+	req := transportListingReq{
+		Kind: current.Kind, CompanyName: current.CompanyName, DriverNames: current.DriverNames,
+		VehicleBrand: current.VehicleBrand, VehiclePhotoURL: current.VehiclePhotoURL,
+		Phone: current.Phone, Email: current.Email, Telegram: current.Telegram, Whatsapp: current.Whatsapp, Viber: current.Viber,
+		PriceAmount: current.PriceAmount, PriceCurrency: current.PriceCurrency, PriceUnit: current.PriceUnit,
+		SeatsTotal: current.SeatsTotal, ParcelsAccepted: current.ParcelsAccepted, ParcelsTerms: current.ParcelsTerms,
+		DepartTime: current.DepartTime, ArriveTimeApprox: current.ArriveTimeApprox, Description: current.Description,
+	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, r, apperrors.ErrValidation)
 		return
 	}
 	listing, err := h.parseTransportListingReq(req)
 	if err != nil {
-		response.Error(w, r, apperrors.ErrValidation)
+		transportListingError(w, r, err)
 		return
 	}
 	listing.ID = id
 	listing.ProviderID = p.ID
-	if err := h.Transport.Update(r.Context(), listing); err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
+	listing.Moderated = h.IsModerationEnabled(ctx)
+
+	published := current.Status == domain.TransportListingPublished
+	// Стара форма не знає нових полів, тому нею можна лише змінити вже опублікований рейс.
+	legacy := !slices.ContainsFunc(listing.Stops, func(s domain.TransportStop) bool { return s.TransportStopDetails != nil })
+	if listing.Status != domain.TransportListingDraft && !(published && legacy) {
+		var missing []string
+		if !published { // опубліковані раніше редагуються без пʼяти контактів
+			prof, err := h.Carriers.GetProfileByProviderID(ctx, p.ID)
+			if err != nil {
+				response.Error(w, r, apperrors.ErrInternal)
+				return
+			}
+			if prof == nil {
+				response.Error(w, r, apperrors.ErrCarrierProfileReq)
+				return
+			}
+			missing = prof.MissingContacts()
+		}
+		errs := transportRideErrors(listing, missing)
+		if !published && !hasUpcomingDate(listing.Departures) {
+			errs = append(errs, tour.FieldError{Field: "departures", Message: "Додайте хоча б одну майбутню дату виїзду"})
+		}
+		if len(errs) > 0 {
+			transportListingError(w, r, transportRideIncomplete(errs))
+			return
+		}
+	}
+	if err := h.Transport.Update(ctx, listing); err != nil {
+		if transportListingError(w, r, err) == apperrors.ErrInternal {
+			h.Log.Error("update transport listing failed", "error", err)
+		}
 		return
 	}
-	response.JSON(w, r, 200, map[string]string{"status": "ok"})
+	response.JSON(w, r, 200, map[string]string{"status": listing.Status})
 }
 
 func (h *Handlers) DeleteTransportRide(w http.ResponseWriter, r *http.Request) {
@@ -240,41 +371,10 @@ func (h *Handlers) DeleteTransportRide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.Transport.Delete(r.Context(), p.ID, id); err != nil {
-		response.Error(w, r, apperrors.ErrNotFound)
+		transportListingError(w, r, err)
 		return
 	}
 	response.JSON(w, r, 200, map[string]string{"status": "deleted"})
-}
-
-func (h *Handlers) ModListTransportRides(w http.ResponseWriter, r *http.Request) {
-	items, err := h.Transport.ListPendingModeration(r.Context())
-	if err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
-		return
-	}
-	out := make([]map[string]any, 0, len(items))
-	for _, item := range items {
-		out = append(out, transportListingDTO(item, true))
-	}
-	response.JSON(w, r, 200, map[string]any{"items": out})
-}
-
-func (h *Handlers) ModApproveTransportRide(w http.ResponseWriter, r *http.Request) {
-	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err := h.Transport.SetStatus(r.Context(), id, domain.TransportListingPublished); err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
-		return
-	}
-	response.JSON(w, r, 200, map[string]string{"status": "published"})
-}
-
-func (h *Handlers) ModRejectTransportRide(w http.ResponseWriter, r *http.Request) {
-	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err := h.Transport.SetStatus(r.Context(), id, domain.TransportListingRejected); err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
-		return
-	}
-	response.JSON(w, r, 200, map[string]string{"status": "rejected"})
 }
 
 func (h *Handlers) requireCarrierProfile(r *http.Request, userID int64) (*domain.Provider, error) {
@@ -307,13 +407,20 @@ func (h *Handlers) parseTransportListingReq(req transportListingReq) (*domain.Tr
 	if currency == "" {
 		currency = "EUR"
 	}
+	// Порожнє значення від старих клієнтів: новий рейс отримає seat, наявний збереже свою одиницю.
+	priceUnit := strings.TrimSpace(req.PriceUnit)
+	switch priceUnit {
+	case "", domain.TransportPriceUnitSeat, domain.TransportPriceUnitVehicle:
+	default:
+		return nil, apperrors.ErrValidation
+	}
 	departTime := strings.TrimSpace(req.DepartTime)
 	if departTime == "" {
 		departTime = "08:00"
 	}
 	status := strings.TrimSpace(req.Status)
-	if status == "" {
-		status = domain.TransportListingPublished
+	if status != domain.TransportListingDraft {
+		status = domain.TransportListingPending // надіслати; остаточний статус визначає сервер
 	}
 	seats := req.SeatsTotal
 	if seats <= 0 {
@@ -325,9 +432,30 @@ func (h *Handlers) parseTransportListingReq(req transportListingReq) (*domain.Tr
 		if order <= 0 {
 			order = i + 1
 		}
-		stops = append(stops, domain.TransportStop{CityID: s.CityID, SortOrder: order})
+		if err := cleanTransportStop(s.TransportStopDetails); err != nil {
+			return nil, err
+		}
+		stops = append(stops, domain.TransportStop{
+			ID: s.ID, CityID: s.CityID, SortOrder: order, TransportStopDetails: s.TransportStopDetails,
+		})
+	}
+	if err := cleanTransportTerms(&req.TransportTerms); err != nil {
+		return nil, err
+	}
+	if err := cleanTransportFares(req.Fares); err != nil {
+		return nil, err
+	}
+	dates := make([]string, 0, len(req.Departures))
+	for _, d := range req.Departures {
+		if d.DepartOn != "" {
+			dates = append(dates, d.DepartOn)
+		}
+	}
+	if err := cleanTransportDates(dates); err != nil {
+		return nil, err
 	}
 	return &domain.TransportListing{
+		Confirmed:        req.ConfirmBookings,
 		Kind:             kind,
 		CompanyName:      strings.TrimSpace(req.CompanyName),
 		DriverNames:      strings.TrimSpace(req.DriverNames),
@@ -340,6 +468,7 @@ func (h *Handlers) parseTransportListingReq(req transportListingReq) (*domain.Tr
 		Viber:            strings.TrimSpace(req.Viber),
 		PriceAmount:      req.PriceAmount,
 		PriceCurrency:    currency,
+		PriceUnit:        priceUnit,
 		SeatsTotal:       seats,
 		ParcelsAccepted:  req.ParcelsAccepted,
 		ParcelsTerms:     strings.TrimSpace(req.ParcelsTerms),
@@ -349,6 +478,8 @@ func (h *Handlers) parseTransportListingReq(req transportListingReq) (*domain.Tr
 		Description:      strings.TrimSpace(req.Description),
 		Stops:            stops,
 		Departures:       req.Departures,
+		Terms:            req.TransportTerms,
+		Fares:            req.Fares,
 	}, nil
 }
 
@@ -363,6 +494,7 @@ func transportListingDTO(item domain.TransportListing, contactsUnlocked bool) ma
 		"vehicle_photo_url":   item.VehiclePhotoURL,
 		"price_amount":        item.PriceAmount,
 		"price_currency":      item.PriceCurrency,
+		"price_unit":          item.PriceUnit,
 		"seats_total":         item.SeatsTotal,
 		"parcels_accepted":    item.ParcelsAccepted,
 		"parcels_terms":       item.ParcelsTerms,
@@ -375,6 +507,17 @@ func transportListingDTO(item domain.TransportListing, contactsUnlocked bool) ma
 		"subscription_active": contactsUnlocked,
 		"stops":               item.Stops,
 		"departures":          item.Departures,
+	}
+	if item.NextDepartureID > 0 {
+		dto["next_departure_id"] = item.NextDepartureID
+		dto["trip_type"] = item.TripType
+		dto["takes_parcels"] = item.TakesParcels
+	}
+	if item.Segment != nil {
+		dto["segment"] = item.Segment
+	}
+	if item.SegmentStops != nil {
+		dto["segment_stops"] = item.SegmentStops
 	}
 	if contactsUnlocked {
 		dto["phone"] = item.Phone

@@ -45,6 +45,7 @@
 
   --color-teal: #2cb2ab;
   --color-teal-dark: #239a94;
+  --color-teal-deep: #087e79;
 
   --color-sand-50: #fafafa;
   --color-sand-100: #f5f5f5;
@@ -598,6 +599,76 @@
 
   .home-hero {
     min-height: min(78vh, 720px);
+  }
+
+  /* Головна /vezu/: банер, кнопки та заголовки секцій */
+  .vezu-hero {
+    min-height: calc(256px + 53vw);
+    background: #0b252e;
+  }
+
+  .vezu-hero__img {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: auto;
+  }
+
+  .vezu-hero__shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#0b252e, #102e38 220px, transparent calc(235px + 12vw));
+  }
+
+  @media (min-width: 850.02px) {
+    .vezu-hero {
+      min-height: clamp(390px, 34vw, 720px);
+    }
+
+    /* До 1170px кадр стискається по ширині, щоб транспорт не заходив під текст. */
+    .vezu-hero__img {
+      height: 100%;
+      object-fit: fill;
+    }
+
+    .vezu-hero__shade {
+      background:
+        linear-gradient(rgb(9 25 35 / 66%), transparent 32%),
+        linear-gradient(90deg, rgb(6 27 35 / 68%), transparent 56%);
+    }
+  }
+
+  @media (min-width: 1171px) {
+    .vezu-hero__img {
+      object-fit: cover;
+    }
+  }
+
+  .vezu-focus:focus-visible,
+  .vezu-btn:focus-visible {
+    outline: 3px solid #e99f07;
+    outline-offset: 3px;
+  }
+
+  .vezu-btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-[13px] px-2 py-2 text-center text-base font-medium transition min-[375px]:gap-3 min-[651px]:px-6 min-[851px]:min-h-13.5 min-[851px]:text-[17px];
+  }
+
+  .vezu-btn--primary {
+    @apply bg-teal-deep text-white hover:bg-[#006963];
+  }
+
+  .vezu-btn--outline {
+    @apply border-[1.5px] border-[#0c9991] bg-white text-[#007670] hover:bg-[#edfafa] hover:text-[#006b64];
+  }
+
+  .vezu-btn--light {
+    @apply shrink-0 bg-white text-[#006861] hover:bg-[#edfafa];
+  }
+
+  .vezu-heading {
+    @apply font-display text-[clamp(15px,4.5vw,22px)] font-bold leading-[1.13] tracking-[-0.035em] min-[651px]:text-[clamp(18px,1.85vw,29px)];
   }
 
   .home-hero-v2__copy > :is(h1, p),

@@ -370,6 +370,7 @@ func (h *Handlers) CreateServiceSuggestion(w http.ResponseWriter, r *http.Reques
 	response.JSON(w, r, 201, map[string]any{"id": id, "status": "pending"})
 }
 
+// CreatePlatformReview — відгук про послуги. Відгук про перевезення можливий лише за бронюванням: SaveTransportBookingReview.
 func (h *Handlers) CreatePlatformReview(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	var req struct {

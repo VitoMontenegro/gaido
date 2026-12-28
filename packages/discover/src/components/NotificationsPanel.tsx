@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { notificationsApi, type NotificationItem } from '@gaido/api-client/api/notifications'
 import { useNotifications } from '@gaido/api-client/hooks/useNotifications'
+import { isTransportNotice, transportNotice } from '@gaido/api-client/transportNotice'
+import { transportUrl } from '@gaido/site-urls/site'
 import { classifiedPath, MY_CLASSIFIEDS_PATH } from '../lib/classifieds'
 
 const LABELS: Record<string, string> = {
@@ -65,7 +67,18 @@ function ClassifiedBody({ type, payload }: { type: string; payload: string }) {
   )
 }
 
+function TransportBody({ item }: { item: NotificationItem }) {
+  const { lines, path } = transportNotice(item)
+  return (
+    <div className="mt-2 space-y-1 text-sm text-ink">
+      {lines.map((line) => <p key={line} className="whitespace-pre-line [overflow-wrap:anywhere]">{line}</p>)}
+      <a href={transportUrl(path)} className="inline-block underline">Відкрити в розділі перевезень</a>
+    </div>
+  )
+}
+
 function NotificationBody({ item }: { item: NotificationItem }) {
+  if (isTransportNotice(item)) return <TransportBody item={item} />
   if (item.type.startsWith('CLASSIFIED_')) return <ClassifiedBody type={item.type} payload={item.payload} />
   if (item.type === 'JOB_EXPIRING') return <JobExpiringBody payload={item.payload} />
   if (item.type !== 'REVIEW_DISPUTE') return null
@@ -111,7 +124,7 @@ export default function NotificationsPanel() {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-medium text-ink">{LABELS[n.type] ?? n.type}</p>
+                <p className="font-medium text-ink">{LABELS[n.type] ?? transportNotice(n).title}</p>
                 <NotificationBody item={n} />
                 <p className="mt-1 text-xs text-muted">
                   {new Date(n.created_at).toLocaleString('uk-UA')}

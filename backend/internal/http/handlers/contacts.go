@@ -71,6 +71,10 @@ func (h *Handlers) RevealContacts(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, r, apperrors.ErrForbidden)
 		return
 	}
+	if middleware.UserIDFromContext(r.Context()) == 0 && h.contactsNeedLogin(r, req.Type, req.ID) {
+		response.Error(w, r, apperrors.ErrUnauthorized)
+		return
+	}
 	target := req.Type + ":" + strconv.FormatInt(req.ID, 10)
 	if ok, retryAfter := middleware.AllowContactReveal(r, target, h.Cfg.TrustProxy); !ok {
 		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
@@ -88,6 +92,19 @@ func (h *Handlers) RevealContacts(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	response.JSON(w, r, http.StatusOK, out)
+}
+
+// contactsNeedLogin — контакти перевізника та його рейсів гостю не віддаються.
+func (h *Handlers) contactsNeedLogin(r *http.Request, kind string, id int64) bool {
+	switch kind {
+	case "carrier", "ride":
+		return true
+	case "provider":
+		// Провайдер без послуг — це лише перевізник: у providers могли лишитися його контакти.
+		only, err := h.Carriers.IsCarrierOnly(r.Context(), id)
+		return err != nil || only
+	}
+	return false
 }
 
 // contactsFor повертає nil, якщо профіль не опублікований або контакти закриті.
@@ -133,9 +150,24 @@ func (h *Handlers) contactsFor(r *http.Request, kind string, id int64) map[strin
 		if err != nil || t == nil || t.Status != domain.TransportListingPublished {
 			return nil
 		}
-		return map[string]string{
+		values := map[string]string{
 			"phone": t.Phone, "email": t.Email, "telegram": t.Telegram, "whatsapp": t.Whatsapp, "viber": t.Viber,
 		}
+		// Контакти профілю головніші; контакти з форми рейсу лише заповнюють пропуски.
+		p, err := h.Carriers.GetProfileByProviderID(ctx, t.ProviderID)
+		if err != nil {
+			return nil
+		}
+		if p != nil {
+			for key, v := range map[string]string{
+				"phone": p.Phone, "email": p.Email, "telegram": p.Telegram, "whatsapp": p.Whatsapp, "viber": p.Viber,
+			} {
+				if v != "" {
+					values[key] = v
+				}
+			}
+		}
+		return values
 	case "provider":
 		p, err := h.Providers.GetProviderByID(ctx, id)
 		if err != nil || p == nil || p.Status == domain.ProviderStatusBlocked {

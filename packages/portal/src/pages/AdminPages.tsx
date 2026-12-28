@@ -10,6 +10,8 @@ import { useHasRole, useMe } from '@gaido/api-client/hooks/useAuth'
 import { SiteContentEditor } from '../components/SiteContentEditor'
 import { AdminExcursionsList, AdminGuidesList, AdminReviewsList, AdminUsersList, AdminCarriersList, AdminTransportRidesList, AdminProvidersList, AdminOfferingsList, AdminComplaintsList, ComplaintTarget } from '../components/AdminEntityLists'
 import AdminClassifieds from '../components/AdminClassifieds'
+import AdminTransportReviews from '../components/AdminTransportReviews'
+import AdminTransportRides from '../components/AdminTransportRides'
 import AdminInquiriesPanel from '../components/AdminInquiriesPanel'
 import AdminToursPanel from '../components/AdminToursPanel'
 import AdminAnalyticsRankings from '../components/AdminAnalyticsRankings'
@@ -20,7 +22,7 @@ import { getSiteMode, type SiteMode } from '@gaido/site-urls/site'
 import { BODY_FONT_STACK } from '@gaido/ui-primitives/bodyFont'
 import { useDocumentTitle } from '@gaido/ui-primitives/useDocumentTitle'
 
-type AdminTab = 'analytics' | 'users' | 'guides' | 'excursions' | 'tours' | 'reviews' | 'carriers' | 'vezu' | 'providers' | 'offerings' | 'forum' | 'complaints' | 'inquiries' | 'settings' | 'content' | 'journal' | 'places' | 'audit' | 'cookies'
+type AdminTab = 'analytics' | 'users' | 'guides' | 'excursions' | 'tours' | 'reviews' | 'carriers' | 'vezu' | 'transport-reviews' | 'providers' | 'offerings' | 'forum' | 'complaints' | 'inquiries' | 'settings' | 'content' | 'journal' | 'places' | 'audit' | 'cookies'
 
 const ALL_SITES: SiteMode[] = ['portal', 'guides', 'transport', 'services']
 
@@ -32,6 +34,7 @@ const TABS: { id: AdminTab; label: string; siteModes: SiteMode[] }[] = [
   { id: 'tours', label: 'Тури', siteModes: ['portal', 'guides'] },
   { id: 'carriers', label: 'Перевізники', siteModes: ['portal', 'transport'] },
   { id: 'vezu', label: 'Vezu рейси', siteModes: ['portal', 'transport'] },
+  { id: 'transport-reviews', label: 'Відгуки про перевезення', siteModes: ['portal', 'transport'] },
   { id: 'providers', label: 'Автори оголошень', siteModes: ['portal', 'services'] },
   { id: 'offerings', label: 'Оголошення', siteModes: ['portal', 'services'] },
   { id: 'forum', label: 'Форум', siteModes: ['portal', 'services'] },
@@ -219,9 +222,10 @@ export default function AdminPage() {
                 </button>
               ))}
             </div>
-            <AdminTransportRidesList statusFilter={vezuFilter} />
+            {vezuFilter === 'pending' ? <AdminTransportRides /> : <AdminTransportRidesList statusFilter={vezuFilter} />}
           </div>
         )}
+        {tab === 'transport-reviews' && <AdminTransportReviews />}
         {tab === 'providers' && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">
@@ -872,7 +876,7 @@ function statusClass(status: string) {
   return 'bg-sand-100 text-stone-600'
 }
 
-type ModSection = 'excursions' | 'reviews' | 'documents' | 'geo' | 'journal' | 'transport' | 'carriers' | 'providers' | 'offerings' | 'forum' | 'complaints'
+type ModSection = 'excursions' | 'reviews' | 'documents' | 'geo' | 'journal' | 'transport' | 'transport-reviews' | 'carriers' | 'providers' | 'offerings' | 'forum' | 'complaints'
 
 const MOD_SECTIONS: { id: ModSection; label: string; siteModes: SiteMode[] }[] = [
   { id: 'excursions', label: 'Екскурсії', siteModes: ['portal', 'guides'] },
@@ -880,6 +884,7 @@ const MOD_SECTIONS: { id: ModSection; label: string; siteModes: SiteMode[] }[] =
   { id: 'documents', label: 'Документи', siteModes: ['portal', 'guides'] },
   { id: 'geo', label: 'Гео', siteModes: ['portal', 'guides'] },
   { id: 'transport', label: 'Vezu рейси', siteModes: ['portal', 'transport'] },
+  { id: 'transport-reviews', label: 'Відгуки про перевезення', siteModes: ['portal', 'transport'] },
   { id: 'carriers', label: 'Перевізники', siteModes: ['portal', 'transport'] },
   { id: 'providers', label: 'Автори оголошень', siteModes: ['portal', 'services'] },
   { id: 'offerings', label: 'Оголошення', siteModes: ['portal', 'services'] },
@@ -920,11 +925,6 @@ export function ModeratorPage() {
     queryFn: () => api<{ items: { id: number; slug: string; name: string }[] }>('/api/v1/geo/countries'),
     enabled: isModerator && section === 'geo',
   })
-  const { data: modRides } = useQuery({
-    queryKey: ['mod-transport-rides'],
-    queryFn: () => api<{ items: { id: number; company_name: string; driver_names: string; status: string }[] }>('/api/v1/moderator/transport/rides'),
-    enabled: isModerator && section === 'transport',
-  })
   const { data: modCarriers } = useQuery({
     queryKey: ['mod-carriers'],
     queryFn: () => api<{ items: { provider_id: number; display_name: string; carrier_type: string; status: string }[] }>('/api/v1/moderator/carriers'),
@@ -961,7 +961,6 @@ export function ModeratorPage() {
 
   const refreshExc = () => qc.invalidateQueries({ queryKey: ['mod-excursions'] })
   const refreshRev = () => qc.invalidateQueries({ queryKey: ['mod-reviews'] })
-  const refreshTransport = () => qc.invalidateQueries({ queryKey: ['mod-transport-rides'] })
   const refreshCarriers = () => qc.invalidateQueries({ queryKey: ['mod-carriers'] })
   const refreshProviders = () => qc.invalidateQueries({ queryKey: ['mod-providers'] })
   const refreshOfferings = () => qc.invalidateQueries({ queryKey: ['mod-offerings'] })
@@ -993,23 +992,9 @@ export function ModeratorPage() {
 
         {section === 'forum' && <AdminClassifieds focusId={forumId} onFocus={setForumId} />}
 
-        {section === 'transport' && (
-          <div className="card">
-            <h1 className="font-display mb-4 text-2xl font-bold">Модерація рейсів Vezu</h1>
-            <ul className="space-y-2">
-              {(modRides?.items ?? []).map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sand-50 px-3 py-2">
-                  <span>{r.company_name || r.driver_names} <span className="text-muted">({r.status})</span></span>
-                  <div className="flex gap-2">
-                    <button type="button" className="btn-primary py-1 text-xs" onClick={async () => { await api(`/api/v1/moderator/transport/rides/${r.id}/approve`, { method: 'POST' }); refreshTransport() }}>Схвалити</button>
-                    <button type="button" className="btn-secondary py-1 text-xs" onClick={async () => { await api(`/api/v1/moderator/transport/rides/${r.id}/reject`, { method: 'POST' }); refreshTransport() }}>Відхилити</button>
-                  </div>
-                </li>
-              ))}
-              {(modRides?.items ?? []).length === 0 && <p className="text-sm text-muted">Черга порожня</p>}
-            </ul>
-          </div>
-        )}
+        {section === 'transport-reviews' && <AdminTransportReviews />}
+
+        {section === 'transport' && <AdminTransportRides />}
 
         {section === 'carriers' && (
           <div className="card">

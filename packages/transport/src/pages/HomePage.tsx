@@ -1,204 +1,76 @@
-import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { carrierApi } from '@gaido/api-client/api/carrier'
-import { transportApi } from '@gaido/api-client/api/transport'
-import { staticAssetUrl } from '@gaido/site-urls/staticAsset'
+import { useHasRole } from '@gaido/api-client/hooks/useAuth'
 import { pageTitle } from '@gaido/site-urls/brand'
+import HomeActionTiles from '../components/HomeActionTiles'
 import HomeHero from '../components/HomeHero'
-import RideCard from '../components/RideCard'
-import CarrierCard, { CarrierCardGrid } from '../components/CarrierCard'
+import HomeIcon from '../components/HomeIcon'
+import PassengerReviews from '../components/PassengerReviews'
+import PopularDirections from '../components/PopularDirections'
 import { Seo } from '../lib/seo'
-import { HOME_CATEGORY_TILES, HOME_FAQ, POPULAR_ROUTES } from '../lib/popularRoutes'
+import { HOME_FAQ } from '../lib/popularRoutes'
 import { buildFaqPageJsonLd, buildWebSiteJsonLd } from '../lib/seoTemplates'
 
-function SectionTitle({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+function CarrierBanner() {
+  const isCarrier = useHasRole('ROLE_CARRIER')
+
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h2 className="section-title">{title}</h2>
-        {subtitle && <p className="mt-2 text-base text-muted">{subtitle}</p>}
+    <section className="rounded-[20px] bg-[#0e393f] p-5.5 text-white min-[851px]:flex min-[851px]:items-center min-[851px]:gap-4 min-[851px]:px-8.5 min-[851px]:py-7.5">
+      <span className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/7 text-[#72dfd7] min-[851px]:flex">
+        <HomeIcon name="route" className="h-8 w-8" />
+      </span>
+      <div className="min-w-0">
+        <h2 className="text-[17px] leading-tight text-white min-[961px]:text-[21px]">Ви перевізник?</h2>
+        <p className="mt-3 text-[15px] leading-[1.55] text-[#e0f3f2] min-[851px]:mt-1 min-[851px]:text-base">
+          Додайте свій рейс, щоб пасажири могли знайти вас на Gaido UA.
+        </p>
       </div>
-      {action}
-    </div>
-  )
-}
-
-function FAQItem({ question, answer }: { question: string; answer: string }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="border-b border-divider">
-      <button
-        type="button"
-        className="flex w-full items-center justify-between gap-4 py-5 text-left text-base font-medium text-ink"
-        onClick={() => setOpen((v) => !v)}
+      <Link
+        to={isCarrier ? '/account/rides' : '/register/driver'}
+        className="vezu-btn vezu-btn--light mt-4.5 w-full min-[851px]:ml-auto min-[851px]:mt-0 min-[851px]:w-auto"
       >
-        {question}
-        <span className={`shrink-0 text-brand-500 transition-transform ${open ? 'rotate-180' : ''}`}>▾</span>
-      </button>
-      {open && <p className="pb-5 leading-relaxed text-muted">{answer}</p>}
-    </div>
+        <HomeIcon name={isCarrier ? 'van' : 'plus'} />
+        {isCarrier ? 'Мої рейси' : 'Стати перевізником'}
+      </Link>
+    </section>
   )
 }
 
-function CategoryTile({ label, url, image }: { label: string; url: string; image: string }) {
+function Faq() {
   return (
-    <Link to={url} className="category-tile">
-      <img src={staticAssetUrl(image)} alt="" className="category-tile__img" loading="lazy" />
-      <span className="category-tile__label">{label}</span>
-    </Link>
+    <section aria-labelledby="home-faq">
+      <h2 id="home-faq" className="vezu-heading">Часті питання</h2>
+      <div className="mt-3.5 rounded-[19px] bg-surface px-4 py-0.5 shadow-[0_4px_18px_rgba(19,58,73,0.04)] min-[651px]:px-6.5">
+        {HOME_FAQ.map((item) => (
+          <details key={item.question} className="group border-t border-[#e7eeee] first:border-t-0">
+            <summary className="vezu-focus flex focus-visible:outline-offset-0 min-h-11.5 cursor-pointer list-none items-center justify-between gap-3 rounded-md py-2 text-[15px] font-medium leading-[1.4] text-ink min-[651px]:text-base [&::-webkit-details-marker]:hidden">
+              {item.question}
+              <HomeIcon name="chevron" className="h-4.5 w-4.5 rotate-90 text-teal-deep transition-transform group-open:-rotate-90 motion-reduce:transition-none" />
+            </summary>
+            <p className="max-w-[88ch] pb-3 text-[15px] leading-normal text-[#4d595e]">{item.answer}</p>
+          </details>
+        ))}
+      </div>
+    </section>
   )
 }
 
 export default function HomePage() {
-  const { data: ridesData } = useQuery({
-    queryKey: ['home-rides'],
-    queryFn: () => transportApi.search({ limit: 8 }),
-  })
-  const { data: carriersData } = useQuery({
-    queryKey: ['home-carriers'],
-    queryFn: () => carrierApi.list({ limit: 4 }),
-  })
-
-  const rides = ridesData?.items ?? []
-  const carriers = carriersData?.items ?? []
-
   return (
     <>
       <Seo
         title={pageTitle('Міжнародні перевезення')}
-        description="Регулярні маршрутки та попутки для українців за кордоном. Пошук рейсів, перевірені перевізники, бронювання на Vezu."
+        description="Міжнародні перевезення для українців: знайдіть перевізника на Gaido UA або придбайте квиток на автобус на сайті партнера TicketsClub."
         path="/"
         jsonLd={[buildWebSiteJsonLd(), buildFaqPageJsonLd(HOME_FAQ)]}
       />
       <HomeHero />
 
-      <div className="container-site space-y-16 py-14 md:py-20">
-        <section>
-          <SectionTitle title="Куди поїхати?" subtitle="Оберіть розділ або одразу шукайте рейс" />
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-            {HOME_CATEGORY_TILES.map((tile) => (
-              <CategoryTile key={tile.url} {...tile} />
-            ))}
-          </div>
-        </section>
-
-        <section>
-          <SectionTitle
-            title="Популярні маршрути"
-            subtitle="Найчастіші напрямки для українців за кордоном"
-            action={<Link to="/cities" className="text-sm font-medium text-teal hover:underline">Усі напрямки →</Link>}
-          />
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {POPULAR_ROUTES.map((route) => (
-              <Link
-                key={route.label}
-                to={`/routes/${route.from}/${route.to}`}
-                className="card flex items-center justify-between p-4 transition hover:-translate-y-0.5 hover:shadow-[0_12px_40px_rgba(0,0,0,0.08)]"
-              >
-                <span className="font-medium text-ink">{route.label}</span>
-                <span className="text-teal">→</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        {rides.length > 0 && (
-          <section>
-            <SectionTitle
-              title="Актуальні рейси"
-              action={<Link to="/search" className="text-sm font-medium text-teal hover:underline">Усі рейси →</Link>}
-            />
-            <div className="grid gap-4 md:grid-cols-2">
-              {rides.map((ride) => (
-                <RideCard key={ride.id} ride={ride} />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {carriers.length > 0 && (
-          <section>
-            <SectionTitle
-              title="Перевірені перевізники"
-              action={<Link to="/carriers" className="text-sm font-medium text-teal hover:underline">Усі перевізники →</Link>}
-            />
-            <CarrierCardGrid>
-              {carriers.map((c) => (
-                <CarrierCard key={c.provider_id} carrier={c} compact />
-              ))}
-            </CarrierCardGrid>
-          </section>
-        )}
-
-        <section className="card p-6 md:p-8">
-          <SectionTitle title="Як це працює" />
-          <ol className="grid gap-6 md:grid-cols-3">
-            {[
-              { step: '1', title: 'Оберіть маршрут', text: 'Знайдіть рейс за містами відправлення та прибуття або перегляньте популярні напрямки.' },
-              { step: '2', title: 'Увійдіть в акаунт', text: 'Створіть акаунт, щоб бачити контакти та бронювати місця.' },
-              { step: '3', title: 'Забронюйте', text: 'Оберіть дату, кількість місць і підтвердіть бронювання з перевізником.' },
-            ].map((item) => (
-              <li key={item.step} className="space-y-2">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal/10 font-display text-lg font-bold text-teal">{item.step}</span>
-                <h3 className="font-semibold text-ink">{item.title}</h3>
-                <p className="text-sm leading-relaxed text-muted">{item.text}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section>
-          <SectionTitle title="Часті питання" />
-          <div className="card px-5 md:px-8">
-            {HOME_FAQ.map((item) => (
-              <FAQItem key={item.question} {...item} />
-            ))}
-          </div>
-        </section>
-
-        <section className="prefooter-cta">
-          <div className="prefooter-cta__grid">
-            <div className="prefooter-cta__panel prefooter-cta__panel--left">
-              <div className="prefooter-cta__info">
-                <h2 className="prefooter-cta__title">Шукаєте поїздку?</h2>
-                <p className="prefooter-cta__text">
-                  Знайдіть рейс серед <strong>перевірених перевізників</strong> — міжнародні маршрутки та попутки для українців за кордоном.
-                </p>
-              </div>
-              <div className="prefooter-cta__meta">
-                <div className="prefooter-cta__meta-label">Пошук рейсів</div>
-                <div className="prefooter-cta__meta-value">Безкоштовно · Щодня</div>
-              </div>
-              <Link to="/search" className="prefooter-cta__btn prefooter-cta__btn--accent">
-                Знайти рейс
-              </Link>
-              <svg className="prefooter-cta__decoration" width="180" height="160" viewBox="0 0 180 160" fill="none" aria-hidden="true">
-                <path
-                  d="M24 48h132c6.6 0 12 5.4 12 12v52c0 6.6-5.4 12-12 12h-8l-8 16H40l-8-16h-8c-6.6 0-12-5.4-12-12V60c0-6.6 5.4-12 12-12zm16 64a12 12 0 1 0 0-24 12 12 0 0 0 0 24zm100 0a12 12 0 1 0 0-24 12 12 0 0 0 0 24zM48 68h84v8H48v-8z"
-                  fill="#141414"
-                />
-              </svg>
-            </div>
-
-            <div className="prefooter-cta__panel prefooter-cta__panel--right">
-              <div className="prefooter-cta__info">
-                <h2 className="prefooter-cta__title">Стати перевізником</h2>
-                <p className="prefooter-cta__text">
-                  Додайте маршрути, отримуйте бронювання та <strong>зростайте разом з Vezu</strong>.
-                </p>
-              </div>
-              <div className="prefooter-cta__actions">
-                <Link to="/register/driver" className="prefooter-cta__btn prefooter-cta__btn--light">
-                  Зареєструватись
-                </Link>
-                <Link to="/carriers" className="prefooter-cta__link">
-                  Переглянути перевізників →
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
+      <div className="container-site relative z-10 -mt-[4vw] space-y-8 min-[851px]:-mt-[3vw] min-[961px]:space-y-12">
+        <HomeActionTiles />
+        <PopularDirections />
+        <PassengerReviews />
+        <CarrierBanner />
+        <Faq />
       </div>
     </>
   )

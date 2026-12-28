@@ -40,6 +40,9 @@ func NewStorage(base string) (*Storage, error) {
 			return nil, err
 		}
 	}
+	if err := ensureCarrierDocumentsDir(base); err != nil {
+		return nil, err
+	}
 	return &Storage{BasePath: base}, nil
 }
 

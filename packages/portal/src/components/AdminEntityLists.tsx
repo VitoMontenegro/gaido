@@ -1,3 +1,4 @@
+import { AdminCarrierDocuments } from './AdminCarrierDocuments'
 import { Fragment, useEffect, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -22,6 +23,7 @@ export function statusBadge(status: string) {
     WAITING_PAYMENT: 'bg-amber-50 text-amber-800',
     MODERATION: 'bg-amber-50 text-amber-800',
     NEED_INFO: 'bg-amber-50 text-amber-800',
+    NEEDS_CHANGES: 'bg-amber-50 text-amber-800',
     NEW: 'bg-amber-50 text-amber-800',
     OPEN: 'bg-amber-50 text-amber-800',
     DRAFT: 'bg-sand-100 text-stone-600',
@@ -767,7 +769,8 @@ function rideStatusLabel(status: string) {
     draft: 'Чернетка',
     pending: 'На модерації',
     published: 'Опубліковано',
-    rejected: 'Відхилено',
+    needs_changes: 'Потрібні зміни',
+    cancelled: 'Скасовано',
   }
   return map[status] ?? status
 }
@@ -937,6 +940,7 @@ export function AdminCarriersList({ statusFilter }: { statusFilter?: string }) {
                 )
               })}
             </div>
+            <AdminCarrierDocuments providerId={c.provider_id} />
             <AdminCityField
               value={c.base_city_id}
               pending={update.isPending}
@@ -960,7 +964,7 @@ export function AdminTransportRidesList({ statusFilter }: { statusFilter?: strin
   })
 
   const update = useMutation({
-    mutationFn: ({ id, status }: { id: number; status: string }) => adminApi.updateTransportRide(id, status),
+    mutationFn: (id: number) => adminApi.unpublishTransportRide(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin-transport-rides'] })
       qc.invalidateQueries({ queryKey: ['analytics'] })
@@ -968,11 +972,7 @@ export function AdminTransportRidesList({ statusFilter }: { statusFilter?: strin
     },
   })
 
-  const title = statusFilter === 'published'
-    ? 'Опубліковані рейси'
-    : statusFilter === 'pending'
-      ? 'Рейси на модерації'
-      : 'Рейси Vezu'
+  const title = statusFilter === 'published' ? 'Опубліковані рейси' : 'Рейси Vezu'
 
   if (isLoading) return <ListShell title={title}>Завантаження…</ListShell>
   if (isError) return <ListShell title={title}>{error?.message ?? 'Помилка'}</ListShell>
@@ -992,17 +992,8 @@ export function AdminTransportRidesList({ statusFilter }: { statusFilter?: strin
               {rideStatusLabel(ride.status)}
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              {ride.status === 'pending' && (
-                <>
-                  <button type="button" className="rounded-lg border border-emerald/200 px-2 py-1 text-xs text-emerald-800 hover:bg-emerald/50 disabled:opacity-50" disabled={update.isPending} onClick={() => update.mutate({ id: ride.id, status: 'published' })}>Схвалити</button>
-                  <button type="button" className="rounded-lg border border-red/200 px-2 py-1 text-xs text-red-700 hover:bg-red-50 disabled:opacity-50" disabled={update.isPending} onClick={() => update.mutate({ id: ride.id, status: 'rejected' })}>Відхилити</button>
-                </>
-              )}
               {ride.status === 'published' && (
-                <button type="button" className="rounded-lg border border-amber/200 px-2 py-1 text-xs text-amber-800 hover:bg-amber/50 disabled:opacity-50" disabled={update.isPending} onClick={() => update.mutate({ id: ride.id, status: 'draft' })}>Зняти</button>
-              )}
-              {(ride.status === 'rejected' || ride.status === 'draft') && (
-                <button type="button" className="rounded-lg border border-emerald/200 px-2 py-1 text-xs text-emerald-800 hover:bg-emerald/50 disabled:opacity-50" disabled={update.isPending} onClick={() => update.mutate({ id: ride.id, status: 'published' })}>Опублікувати</button>
+                <button type="button" className="rounded-lg border border-amber/200 px-2 py-1 text-xs text-amber-800 hover:bg-amber/50 disabled:opacity-50" disabled={update.isPending} onClick={() => update.mutate(ride.id)}>Зняти</button>
               )}
               {isTransportSite() ? (
                 <Link to={`/rides/${ride.id}`} className="text-sm text-teal hover:underline" target="_blank" rel="noreferrer">Vezu</Link>

@@ -146,12 +146,27 @@ func (h *Handlers) OAuthStart(w http.ResponseWriter, r *http.Request) {
 	_, _ = fmt.Fprintf(w, `<!DOCTYPE html><html><head><meta charset="utf-8"><script>location.replace(%s)</script></head><body><a href="%s">Continue</a></body></html>`, jsURL, html.EscapeString(redirect))
 }
 
+// cancelledOAuthOrigin — розділ, з якого людина почала вхід, а потім скасувала його в провайдера.
+func (h *Handlers) cancelledOAuthOrigin(w http.ResponseWriter, r *http.Request, provider string) string {
+	fallback := h.resolveAuthOrigin(r, "")
+	state := strings.TrimSpace(r.URL.Query().Get("state"))
+	c, err := r.Cookie(oauthTxCookie)
+	if h.OAuth == nil || state == "" || err != nil || c.Value != state {
+		return fallback
+	}
+	tx, err := h.OAuth.ConsumeTx(r.Context(), state)
+	h.clearOAuthCookie(w, oauthTxCookie)
+	if err != nil || tx == nil || tx.Provider != provider || tx.ReturnURL == "" {
+		return fallback
+	}
+	return tx.ReturnURL
+}
+
 func (h *Handlers) OAuthCallback(w http.ResponseWriter, r *http.Request) {
 	provider := strings.ToLower(chi.URLParam(r, "provider"))
 	if r.URL.Query().Get("error") != "" {
 		h.oauthLog(provider, "unavailable")
-		origin := h.resolveAuthOrigin(r, "")
-		h.redirectAuth(w, r, origin, "/login?oauth=cancelled")
+		h.redirectAuth(w, r, h.cancelledOAuthOrigin(w, r, provider), "/login?oauth=cancelled")
 		return
 	}
 	state := strings.TrimSpace(r.URL.Query().Get("state"))

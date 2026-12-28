@@ -61,13 +61,31 @@ restore_web_if_stopped() {
   fi
 }
 
-on_error() {
+WEB_NEXT="$WEB_ROOT.next"
+WEB_PREV="$WEB_ROOT.prev"
+SWAPPING=0
+PUBLISHED=0
+
+# EXIT, а не ERR: явный "exit 1" не вызывает ERR, и сайт оставался бы остановленным.
+on_exit() {
   local code=$?
+  [ "$code" -eq 0 ] && return 0
+  set +e
+  if [ "$PUBLISHED" = 0 ]; then
+    # Сбой посреди публикации: API ещё старый, возвращаем и прежний сайт.
+    if [ "$SWAPPING" = 1 ] && [ -d "$WEB_PREV" ]; then
+      rm -rf "${WEB_ROOT:?}"
+      mv "$WEB_PREV" "$WEB_ROOT"
+    fi
+  else
+    echo "→ новая версия уже опубликована: перезапускаем API вместе с сайтом"
+    sudo -n /bin/systemctl restart tourister-api
+  fi
   restore_web_if_stopped
   write_status "failed" "$code" "1"
   echo "=== DEPLOY FAILED $(date -Is) exit=$code ==="
 }
-trap on_error ERR
+trap on_exit EXIT
 
 mkdir -p "$(dirname "$LOG")"
 exec >>"$LOG" 2>&1
@@ -125,8 +143,9 @@ if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet tourister
 fi
 npm run build -w @gaido/web
 
-echo "→ publish Next standalone to $WEB_ROOT"
-mkdir -p "$WEB_ROOT"
+echo "→ prepare Next standalone in $WEB_NEXT (рабочий сайт пока не меняется)"
+rm -rf "${WEB_NEXT:?}"
+mkdir -p "$WEB_NEXT"
 # Keep previous builds' hashed chunks: Googlebot (and open tabs) render cached HTML
 # days later; deleting old /_next/static → ChunkLoadError → "Доступна нова версія сайту"
 # ends up in Google snippets. Hashed filenames never collide, so merging is safe.
@@ -136,7 +155,6 @@ if [ -d "$WEB_ROOT/apps/web/.next/static" ]; then
   mkdir -p "$STATIC_KEEP"
   cp -an "$WEB_ROOT/apps/web/.next/static"/. "$STATIC_KEEP/" 2>/dev/null || true
 fi
-rm -rf "${WEB_ROOT:?}/"*
 # Next standalone layout: apps/web/.next/standalone (+ static + public)
 STANDALONE="$REPO/apps/web/.next/standalone"
 STATIC_SRC="$REPO/apps/web/.next/static"
@@ -145,29 +163,29 @@ if [ ! -d "$STANDALONE" ]; then
   echo "ERROR: missing $STANDALONE — next build failed?"
   exit 1
 fi
-cp -a "$STANDALONE"/. "$WEB_ROOT/"
-mkdir -p "$WEB_ROOT/apps/web/.next"
-cp -a "$STATIC_SRC" "$WEB_ROOT/apps/web/.next/static"
+cp -a "$STANDALONE"/. "$WEB_NEXT/"
+mkdir -p "$WEB_NEXT/apps/web/.next"
+cp -a "$STATIC_SRC" "$WEB_NEXT/apps/web/.next/static"
 if [ -d "$STATIC_KEEP" ]; then
   # Drop chunks older than STATIC_KEEP_DAYS, then add the rest back without overwriting the new build.
   find "$STATIC_KEEP" -type f -mtime +"$STATIC_KEEP_DAYS" -delete 2>/dev/null || true
   find "$STATIC_KEEP" -type d -empty -delete 2>/dev/null || true
-  [ -d "$STATIC_KEEP" ] && cp -an "$STATIC_KEEP"/. "$WEB_ROOT/apps/web/.next/static/" 2>/dev/null || true
+  [ -d "$STATIC_KEEP" ] && cp -an "$STATIC_KEEP"/. "$WEB_NEXT/apps/web/.next/static/" 2>/dev/null || true
   echo "→ kept old Next chunks (≤ ${STATIC_KEEP_DAYS}d) for cached HTML / crawlers"
 fi
 # Copy public assets next to server (resolve symlinks)
-mkdir -p "$WEB_ROOT/apps/web/public"
-rsync -aL --delete "$PUBLIC_SRC"/ "$WEB_ROOT/apps/web/public/" 2>/dev/null \
-  || cp -aL "$PUBLIC_SRC"/. "$WEB_ROOT/apps/web/public/"
+mkdir -p "$WEB_NEXT/apps/web/public"
+rsync -aL --delete "$PUBLIC_SRC"/ "$WEB_NEXT/apps/web/public/" 2>/dev/null \
+  || cp -aL "$PUBLIC_SRC"/. "$WEB_NEXT/apps/web/public/"
 # Prefer running from WEB_ROOT with server.js at root or apps/web/server.js
-if [ -f "$WEB_ROOT/apps/web/server.js" ]; then
+if [ -f "$WEB_NEXT/apps/web/server.js" ]; then
   # monorepo standalone nests the app
   :
-elif [ -f "$WEB_ROOT/server.js" ]; then
+elif [ -f "$WEB_NEXT/server.js" ]; then
   :
 else
-  echo "ERROR: server.js not found under $WEB_ROOT"
-  find "$WEB_ROOT" -name 'server.js' | head
+  echo "ERROR: server.js not found under $WEB_NEXT"
+  find "$WEB_NEXT" -name 'server.js' | head
   exit 1
 fi
 
@@ -184,18 +202,34 @@ export GOMAXPROCS="${GOMAXPROCS:-1}"
 "$GO_BIN" build -ldflags="-s -w" -o "$APP_ROOT/bin/tourister-migrate" ./cmd/migrate
 "$GO_BIN" build -ldflags="-s -w" -o "$APP_ROOT/bin/tourister-news.next" ./cmd/news
 
+echo "→ database backup"
+# Без копии миграции не запускаем: автоматического отката базы нет.
+APP_ROOT="$APP_ROOT" BACKUP_ENV_FILE="$ENV_FILE" bash "$REPO/scripts/backup-db.sh"
+
 echo "→ migrations"
 "$APP_ROOT/bin/tourister-migrate" -cmd up
 
 # Publish only after the schema is ready; restart-on-crash must still use the old API until then.
+echo "→ publish (прежняя версия: $WEB_PREV, bin/*.prev)"
+rm -rf "${WEB_PREV:?}"
+for b in tourister-api tourister-news; do
+  if [ -f "$APP_ROOT/bin/$b" ]; then
+    cp -p "$APP_ROOT/bin/$b" "$APP_ROOT/bin/$b.prev"
+  fi
+done
+SWAPPING=1
+if [ -d "$WEB_ROOT" ]; then
+  mv "$WEB_ROOT" "$WEB_PREV"
+fi
+mv "$WEB_NEXT" "$WEB_ROOT"
 mv -f "$APP_ROOT/bin/tourister-api.next" "$APP_ROOT/bin/tourister-api"
+PUBLISHED=1
 mv -f "$APP_ROOT/bin/tourister-news.next" "$APP_ROOT/bin/tourister-news"
 
 # Mark success BEFORE restart: systemctl kills the API process that started us.
 write_status "success" 0 "1"
 echo "→ HTML отдаёт tourister-web :3000. Если nginx ещё проксирует сайт на API, переключите его сразу после DEPLOY OK — новый API страницы не отдаёт."
 echo "→ restart api + web (deferred)"
-WEB_STOPPED=0
 if command -v systemd-run >/dev/null 2>&1; then
   sudo systemd-run --quiet --collect --on-active=2s /bin/systemctl restart tourister-api
   sudo systemd-run --quiet --collect --on-active=3s /bin/systemctl restart tourister-web
@@ -206,7 +240,7 @@ else
   (sleep 2; sudo systemctl restart tourister-api; sudo systemctl restart tourister-web) >/dev/null 2>&1 &
   disown || true
 fi
+WEB_STOPPED=0
 
 echo "=== DEPLOY OK $(date -Is) ==="
-trap - ERR
 exit 0

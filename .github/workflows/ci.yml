@@ -11,7 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        # Миграциям с 000048 нужен PostGIS; образ тот же, что в docker-compose.yml.
+        image: postgis/postgis:16-3.4-alpine
         env:
           POSTGRES_USER: tourister
           POSTGRES_PASSWORD: tourister
@@ -69,7 +70,7 @@ jobs:
         run: make lint-frontend
 
       - name: Frontend test
-        run: npm run test -w @gaido/api-client && npm run test -w @gaido/ui-primitives
+        run: npm test
 
       - name: Frontend build
         run: npm run build

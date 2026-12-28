@@ -266,8 +266,46 @@ func TestResolveSpaPageMeta_transportHome(t *testing.T) {
 	if meta.CrawlBody.H1 != seoTransportHomeTitle {
 		t.Fatalf("h1 = %q", meta.CrawlBody.H1)
 	}
-	if len(meta.CrawlBody.FAQ) == 0 {
-		t.Fatal("missing transport FAQ")
+	if meta.Description != seoTransportHomeDescription {
+		t.Fatalf("description = %q", meta.Description)
+	}
+	if len(meta.CrawlBody.FAQ) != 5 {
+		t.Fatalf("transport FAQ = %d items, want 5", len(meta.CrawlBody.FAQ))
+	}
+	if first := meta.CrawlBody.FAQ[0].Question; first != "Як знайти рейс і зв’язатися з перевізником?" {
+		t.Fatalf("first question = %q", first)
+	}
+
+	// Розмітка FAQPage повторює видимий текст.
+	joined := strings.Join(meta.JsonLd, "\n")
+	if !strings.Contains(joined, `"FAQPage"`) {
+		t.Fatalf("missing FAQPage JSON-LD: %s", joined)
+	}
+	for _, item := range meta.CrawlBody.FAQ {
+		for _, text := range []string{item.Question, item.Answer} {
+			if !strings.Contains(joined, text) {
+				t.Fatalf("JSON-LD misses %q", text)
+			}
+		}
+	}
+
+	links := map[string]string{}
+	for _, section := range meta.CrawlBody.Sections {
+		for _, link := range section.Links {
+			links[link.Href] = link.Label
+		}
+	}
+	for _, href := range []string{
+		"https://gaido-ua.com/vezu/search",
+		"https://ticketsclub.com.ua/?ref=svit_gaido",
+		"https://gaido-ua.com/vezu/routes/warsaw/lviv",
+		"https://gaido-ua.com/vezu/cities",
+		"https://gaido-ua.com/vezu/reviews",
+		"https://gaido-ua.com/vezu/register/driver",
+	} {
+		if _, ok := links[href]; !ok {
+			t.Fatalf("missing link %s", href)
+		}
 	}
 }
 
