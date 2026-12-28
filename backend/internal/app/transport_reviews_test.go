@@ -341,11 +341,16 @@ func TestPlatformReviewDoesNotReachTransport(t *testing.T) {
 		}, token)
 	}
 	e.want(post("carrier"), 400, "")
-	e.want(post("provider"), 201, "")
+	// Відгук про послуги можливий лише для бізнесу, який видно в каталозі.
+	e.want(post("provider"), 404, "")
+	e.exec(`UPDATE providers SET status = 'verified' WHERE id = $1`, e.provider)
+	e.exec(`INSERT INTO service_offerings (provider_id, category_id, title, slug, status)
+		SELECT $1, id, 'Послуга', 'service', 'published' FROM service_categories WHERE slug = 'beauty'`, e.provider)
+	e.want(post("provider"), 201, "PENDING")
 	if p, _ := e.public("?limit=1"); p.Total != before.Total {
 		t.Fatal("review without a trip is public")
 	}
-	if s := e.id(`SELECT COUNT(*) FROM platform_reviews WHERE author_id = $1 AND target_type = 'provider' AND status = 'PUBLISHED'`, user); s != 1 {
+	if s := e.id(`SELECT COUNT(*) FROM platform_reviews WHERE author_id = $1 AND target_type = 'provider' AND status = 'PENDING'`, user); s != 1 {
 		t.Fatalf("service reviews = %d, want 1", s)
 	}
 	// Відгук про послуги не заважає оцінити поїздку з тим самим провайдером.

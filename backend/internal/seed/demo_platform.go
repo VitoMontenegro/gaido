@@ -518,7 +518,7 @@ func (s *Seeder) seedDemoPlatformReviews(ctx context.Context, providers map[stri
 		if tourist == nil || !ok {
 			continue
 		}
-		_ = s.Providers.CreatePlatformReview(ctx, tourist.ID, "provider", pid, rv.rating, rv.body)
+		_ = s.Providers.SeedPublishedReview(ctx, tourist.ID, "provider", pid, rv.rating, rv.body)
 	}
 	return nil
 }

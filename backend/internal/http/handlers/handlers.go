@@ -64,6 +64,7 @@ type Handlers struct {
 	Carriers          *postgres.CarrierRepo
 	TransportBookings *postgres.TransportBookingRepo
 	TransportReviews  *postgres.TransportReviewRepo
+	ServiceReviews    *postgres.ServiceReviewRepo
 	Jobs              *postgres.JobRepo
 	Classifieds       *postgres.ClassifiedRepo
 	Looking           *postgres.LookingRepo

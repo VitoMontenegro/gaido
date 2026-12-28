@@ -42,6 +42,8 @@ func businessParamsFromRequest(r *http.Request) postgres.BusinessParams {
 	q := r.URL.Query()
 	p := postgres.BusinessParams{
 		CategorySlug: strings.TrimSpace(q.Get("category")),
+		GroupSlug:    strings.TrimSpace(q.Get("group")),
+		CountrySlug:  strings.TrimSpace(q.Get("country")),
 		CitySlug:     strings.TrimSpace(q.Get("city")),
 		Query:        strings.ToValidUTF8(strings.ReplaceAll(q.Get("q"), "\x00", ""), ""),
 		VerifiedOnly: q.Get("verified") == "1",

@@ -69,6 +69,8 @@ func NewBusinessRepo(db *DB) *BusinessRepo { return &BusinessRepo{db: db} }
 // BusinessParams — фільтри каталогу. Lat/Lng задаються лише разом.
 type BusinessParams struct {
 	CategorySlug string
+	GroupSlug    string
+	CountrySlug  string
 	CitySlug     string
 	CityID       int64
 	RegionID     int64
@@ -135,6 +137,9 @@ func buildBusinessQuery(p BusinessParams) *businessQuery {
 	if p.CategorySlug != "" {
 		offering = append(offering, "sc.slug = "+q.arg(p.CategorySlug))
 	}
+	if p.GroupSlug != "" {
+		offering = append(offering, "EXISTS (SELECT 1 FROM service_category_groups g WHERE g.id = sc.group_id AND g.is_active AND g.slug = "+q.arg(p.GroupSlug)+")")
+	}
 	if p.OnlineOnly {
 		offering = append(offering, "'online' = ANY(o.formats)")
 	}
@@ -158,6 +163,15 @@ func buildBusinessQuery(p BusinessParams) *businessQuery {
 		cityCond = "c.id = " + q.arg(p.CityID)
 	} else if p.CitySlug != "" {
 		cityCond = "c.slug = " + q.arg(p.CitySlug)
+	}
+	if p.CountrySlug != "" {
+		country := "(SELECT co.id FROM countries co WHERE co.is_active AND co.slug = " + q.arg(p.CountrySlug) + ")"
+		where = append(where, "("+businessInCitySQL("c.country_id = "+country)+
+			" OR EXISTS (SELECT 1 FROM service_zones z JOIN regions rg ON rg.id = z.region_id WHERE z.provider_id = pr.id AND z.is_active AND rg.country_id = "+country+"))")
+		if cityCond != "" {
+			// Однойменні міста є в різних країнах.
+			cityCond += " AND c.country_id = " + country
+		}
 	}
 
 	anchorLat, anchorLng := "NULL::float8", "NULL::float8"
@@ -223,6 +237,7 @@ func buildBusinessQuery(p BusinessParams) *businessQuery {
 		FROM providers pr
 		JOIN users u ON u.id = pr.user_id
 		LEFT JOIN cities ci ON ci.id = ` + businessCityIDSQL + `
+		LEFT JOIN countries cn ON cn.id = ci.country_id
 		JOIN LATERAL (
 			SELECT o.id, o.description, sc.slug AS category_slug, sc.name AS category_name
 			FROM service_offerings o
@@ -264,7 +279,7 @@ func (r *BusinessRepo) ListBusinesses(ctx context.Context, p BusinessParams) ([]
 		SELECT pr.id, pr.website_slug, pr.display_name,
 			LEFT(COALESCE(NULLIF(pr.about, ''), main.description), 300),
 			cover.url, main.category_slug, main.category_name,
-			COALESCE(ci.name, ''), COALESCE(ci.slug, ''), pr.status = 'verified',
+			COALESCE(ci.name, ''), COALESCE(ci.slug, ''), COALESCE(cn.name, ''), COALESCE(cn.slug, ''), pr.status = 'verified',
 			EXISTS (SELECT 1 FROM service_offerings o JOIN service_categories sc ON sc.id = o.category_id
 				WHERE o.provider_id = pr.id AND `+businessPublicOfferingSQL+` AND 'online' = ANY(o.formats)),
 			(SELECT COUNT(*) FROM jobs j WHERE j.provider_id = pr.id AND `+businessActiveJobSQL+`),
@@ -285,7 +300,7 @@ func (r *BusinessRepo) ListBusinesses(ctx context.Context, p BusinessParams) ([]
 		var b domain.BusinessCard
 		c := &b.Contacts
 		if err := rows.Scan(&b.ID, &b.Slug, &b.Name, &b.Description, &b.CoverURL, &b.Category.Slug, &b.Category.Name,
-			&b.CityName, &b.CitySlug, &b.IsVerified, &b.IsOnline, &b.JobsCount, &b.DistanceKm, &b.RatingAvg, &b.RatingCount,
+			&b.CityName, &b.CitySlug, &b.CountryName, &b.CountrySlug, &b.IsVerified, &b.IsOnline, &b.JobsCount, &b.DistanceKm, &b.RatingAvg, &b.RatingCount,
 			&c.Phone, &c.Email, &c.Telegram, &c.Whatsapp, &c.Viber, &c.Instagram, &c.Facebook, &c.Website,
 			&b.HasSubscription); err != nil {
 			return nil, 0, err
@@ -305,10 +320,11 @@ func (r *BusinessRepo) BusinessMapPoints(ctx context.Context, p BusinessParams) 
 		SELECT pr.id, pr.website_slug, pr.display_name, main.category_slug, main.category_name, pr.status = 'verified',
 			COALESCE(sp.id, 0), COALESCE(sp.label, ''), COALESCE(sp.district, ''), COALESCE(sp.address_visibility, ''),
 			COALESCE(sp.latitude, 0), COALESCE(sp.longitude, 0),
-			COALESCE(pc.name, ''), COALESCE(pc.slug, ''), COALESCE(pc.latitude, 0), COALESCE(pc.longitude, 0)`+
+			COALESCE(pc.name, ''), COALESCE(pc.slug, ''), COALESCE(pcn.name, ''), COALESCE(pcn.slug, ''), COALESCE(pc.latitude, 0), COALESCE(pc.longitude, 0)`+
 		q.from+`
 		LEFT JOIN service_points sp ON sp.provider_id = pr.id AND sp.is_active
-		LEFT JOIN cities pc ON pc.id = COALESCE(sp.city_id, ci.id)`+
+		LEFT JOIN cities pc ON pc.id = COALESCE(sp.city_id, ci.id)
+		LEFT JOIN countries pcn ON pcn.id = pc.country_id`+
 		q.where+" ORDER BY pr.id, sp.id"+limit, q.args...)
 	if err != nil {
 		return nil, err
@@ -321,7 +337,7 @@ func (r *BusinessRepo) BusinessMapPoints(ctx context.Context, p BusinessParams) 
 		var cityLat, cityLng float64
 		if err := rows.Scan(&m.BusinessID, &m.Slug, &m.Name, &m.Category.Slug, &m.Category.Name, &m.IsVerified,
 			&sp.ID, &sp.Label, &sp.District, &sp.AddressVisibility, &sp.Latitude, &sp.Longitude,
-			&m.CityName, &m.CitySlug, &cityLat, &cityLng); err != nil {
+			&m.CityName, &m.CitySlug, &m.CountryName, &m.CountrySlug, &cityLat, &cityLng); err != nil {
 			return nil, err
 		}
 		if placeBusinessMapPoint(&m, sp, cityLat, cityLng) {
@@ -372,6 +388,50 @@ func (r *BusinessRepo) CountByCategory(ctx context.Context) (map[string]int, err
 			return nil, err
 		}
 		out[slug] = n
+	}
+	return out, rows.Err()
+}
+
+// ListCategoryGroups — активні групи за порядком з активними категоріями та кількістю бізнесів.
+// Групи без активних категорій не показуються.
+func (r *BusinessRepo) ListCategoryGroups(ctx context.Context) ([]domain.CategoryGroup, error) {
+	rows, err := r.db.Pool.Query(ctx, `
+		WITH visible AS (
+			SELECT DISTINCT sc.id AS category_id, sc.group_id, pr.id AS provider_id
+			FROM service_offerings o
+			JOIN service_categories sc ON sc.id = o.category_id
+			JOIN providers pr ON pr.id = o.provider_id
+			JOIN users u ON u.id = pr.user_id AND u.deleted_at IS NULL
+			WHERE `+businessPublicOfferingSQL+` AND `+businessPublicStatusSQL+`
+		)
+		SELECT g.id, g.slug, g.name, g.icon_key, g.sort_order,
+			(SELECT COUNT(DISTINCT v.provider_id) FROM visible v WHERE v.group_id = g.id),
+			sc.id, sc.slug, sc.name, sc.icon, sc.sort_order,
+			(SELECT COUNT(*) FROM visible v WHERE v.category_id = sc.id)
+		FROM service_category_groups g
+		JOIN service_categories sc ON sc.group_id = g.id AND sc.is_active
+		WHERE g.is_active
+		ORDER BY g.sort_order, g.id, sc.sort_order, sc.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.CategoryGroup{}
+	for rows.Next() {
+		var g domain.CategoryGroup
+		var c domain.CategoryWithCount
+		if err := rows.Scan(&g.ID, &g.Slug, &g.Name, &g.IconKey, &g.SortOrder, &g.Count,
+			&c.ID, &c.Slug, &c.Name, &c.Icon, &c.SortOrder, &c.Count); err != nil {
+			return nil, err
+		}
+		if n := len(out); n == 0 || out[n-1].ID != g.ID {
+			out = append(out, g)
+		}
+		last := &out[len(out)-1]
+		last.Categories = append(last.Categories, c)
+	}
+	for i := range out {
+		out[i].Path = domain.CategoryGroupPath(out[i].Slug, out[i].Categories)
 	}
 	return out, rows.Err()
 }

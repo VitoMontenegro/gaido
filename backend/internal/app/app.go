@@ -99,6 +99,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		Carriers:          postgres.NewCarrierRepo(db),
 		TransportBookings: postgres.NewTransportBookingRepo(db),
 		TransportReviews:  postgres.NewTransportReviewRepo(db),
+		ServiceReviews:    postgres.NewServiceReviewRepo(db),
 		Jobs:              postgres.NewJobRepo(db),
 		Classifieds:       postgres.NewClassifiedRepo(db),
 		Looking:           postgres.NewLookingRepo(db),

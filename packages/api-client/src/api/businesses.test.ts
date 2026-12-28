@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { businessesApi, businessQueryString } from './businesses'
+import { discoverApi } from './discover'
 import { seoApi } from './seo'
 
 function mockFetch() {
@@ -20,6 +21,21 @@ describe('businessesApi', () => {
     const url = mockFetch()
     await businessesApi.list({ city: 'berlin', verified: '1' }, { offset: 24 })
     expect(url()).toBe('/api/v1/businesses?city=berlin&verified=1&limit=24&offset=24')
+  })
+
+  it('passes group and country to the list and the map', async () => {
+    const listUrl = mockFetch()
+    await businessesApi.list({ group: 'transport', country: 'de' })
+    expect(listUrl()).toBe('/api/v1/businesses?group=transport&country=de&limit=24')
+    const mapUrl = mockFetch()
+    await businessesApi.mapPoints({ group: 'transport', country: 'de' })
+    expect(mapUrl()).toBe('/api/v1/businesses/map-points?group=transport&country=de')
+  })
+
+  it('requests category groups', async () => {
+    const url = mockFetch()
+    await discoverApi.categoryGroups()
+    expect(url()).toBe('/api/v1/category-groups')
   })
 
   it('encodes the page path', async () => {

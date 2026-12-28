@@ -370,30 +370,6 @@ func (h *Handlers) CreateServiceSuggestion(w http.ResponseWriter, r *http.Reques
 	response.JSON(w, r, 201, map[string]any{"id": id, "status": "pending"})
 }
 
-// CreatePlatformReview — відгук про послуги. Відгук про перевезення можливий лише за бронюванням: SaveTransportBookingReview.
-func (h *Handlers) CreatePlatformReview(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.UserIDFromContext(r.Context())
-	var req struct {
-		TargetType string `json:"target_type"`
-		TargetID   int64  `json:"target_id"`
-		Rating     int    `json:"rating"`
-		Body       string `json:"body"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Rating < 1 || req.Rating > 5 {
-		response.Error(w, r, apperrors.ErrValidation)
-		return
-	}
-	if req.TargetType != domain.ReviewTargetOffering && req.TargetType != domain.ReviewTargetProvider {
-		response.Error(w, r, apperrors.ErrValidation)
-		return
-	}
-	if err := h.Providers.CreatePlatformReview(r.Context(), userID, req.TargetType, req.TargetID, req.Rating, req.Body); err != nil {
-		response.Error(w, r, apperrors.ErrInternal)
-		return
-	}
-	response.JSON(w, r, 201, map[string]string{"status": "ok"})
-}
-
 func slugify(s string) string {
 	s = strings.ToLower(s)
 	s = strings.ReplaceAll(s, " ", "-")

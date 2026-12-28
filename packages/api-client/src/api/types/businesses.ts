@@ -14,6 +14,9 @@ export type BusinessListItem = {
   category: BusinessCategoryRef
   city_name: string
   city_slug: string
+  /** Країна показаного міста; порожня, якщо міста немає. */
+  country_name: string
+  country_slug: string
   is_verified: boolean
   is_online: boolean
   jobs_count: number
@@ -27,6 +30,9 @@ export type BusinessSort = 'recommended' | 'new' | 'nearest'
 
 export type BusinessQuery = {
   category?: string
+  /** Slug групи категорій (GET /category-groups). */
+  group?: string
+  country?: string
   city?: string
   city_id?: number
   region_id?: number
@@ -50,6 +56,9 @@ export type BusinessMapPoint = {
   label: string
   city_name: string
   city_slug: string
+  /** Країна показаного міста; порожня, якщо міста немає. */
+  country_name: string
+  country_slug: string
   is_verified: boolean
   lat: number
   lng: number

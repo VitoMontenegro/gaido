@@ -9,6 +9,20 @@ export type ServiceCategory = {
   count?: number
 }
 
+/** Група категорій на головній /servis/ (GET /category-groups). */
+export type ServiceCategoryGroup = {
+  id: number
+  slug: string
+  name: string
+  icon_key: string
+  sort_order: number
+  /** Адреса всередині /servis; група з однієї категорії веде на сторінку категорії. */
+  path: string
+  /** Кількість унікальних видимих бізнесів у групі. */
+  count: number
+  categories: Array<ServiceCategory & { count: number }>
+}
+
 export type DiscoverOffering = {
   id: number
   title: string
@@ -204,4 +218,47 @@ export const LANG_LABELS: Record<string, string> = {
   de: 'Deutsch',
   en: 'English',
   pl: 'Polski',
+}
+
+export type ServiceReviewStatus = 'PENDING' | 'PUBLISHED' | 'REJECTED'
+
+/** Опублікований відгук про бізнес або його послугу. */
+export type ServiceReview = {
+  id: number
+  /** Імʼя та ініціал прізвища. */
+  author_name: string
+  initials: string
+  avatar_url: string
+  rating: number
+  body: string
+  created_at: string
+  provider_id: number
+  service_name: string
+  /** Сторінка бізнесу: /servis/provider/{service_slug}. */
+  service_slug: string
+  /** Порожньо, якщо відгук про бізнес загалом. */
+  offering_title: string
+  /** Місто бізнесу; порожньо, якщо не вказане. */
+  city_name: string
+  city_slug: string
+}
+
+export type ServiceReviewInput = {
+  target_type: 'provider' | 'offering'
+  target_id: number
+  rating: number
+  body: string
+}
+
+/** Власний відгук автора в будь-якому статусі. */
+export type OwnServiceReview = ServiceReviewInput & {
+  id: number
+  provider_id: number
+  service_name: string
+  service_slug: string
+  offering_title: string
+  status: ServiceReviewStatus
+  reject_reason: string
+  created_at: string
+  updated_at: string
 }

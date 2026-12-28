@@ -28,6 +28,43 @@ func (c BusinessContacts) Map() map[string]string {
 	}
 }
 
+// CategoryWithCount — категорія з кількістю видимих бізнесів.
+type CategoryWithCount struct {
+	ServiceCategory
+	Count int `json:"count"`
+}
+
+// CategoryGroup — група категорій на головній /servis/.
+type CategoryGroup struct {
+	ID        int64  `json:"id"`
+	Slug      string `json:"slug"`
+	Name      string `json:"name"`
+	IconKey   string `json:"icon_key"`
+	SortOrder int    `json:"sort_order"`
+	// Path — адреса сторінки всередині /servis.
+	Path string `json:"path"`
+	// Count — кількість унікальних бізнесів: бізнес у двох категоріях групи рахується один раз.
+	Count      int                 `json:"count"`
+	Categories []CategoryWithCount `json:"categories"`
+}
+
+// CategoryGroupPath — адреса групи. Група з однієї категорії веде на чинну сторінку категорії.
+func CategoryGroupPath(slug string, categories []CategoryWithCount) string {
+	if len(categories) == 1 {
+		return "/" + categories[0].Slug
+	}
+	return "/" + slug
+}
+
+// ReservedServiceSlugs — перші сегменти адрес /servis/, зайняті сторінками.
+// Slug категорій і груп не можуть із ними збігатися. Виняток — категорія legal:
+// вона співіснує з адресами документів /legal/<документ>.
+var ReservedServiceSlugs = []string{
+	"provider", "vakansii", "forum", "katalog", "account", "admin", "moderator",
+	"login", "register", "forgot-password", "reset-password", "legal", "discover",
+	"guides", "guide", "search", "map", "journal", "excursion", "downloads", "deploy",
+}
+
 // BusinessCard — картка каталогу: один бізнес, один рядок.
 type BusinessCard struct {
 	ID              int64            `json:"id"`
@@ -38,6 +75,8 @@ type BusinessCard struct {
 	Category        BusinessCategory `json:"category"`
 	CityName        string           `json:"city_name"`
 	CitySlug        string           `json:"city_slug"`
+	CountryName     string           `json:"country_name"`
+	CountrySlug     string           `json:"country_slug"`
 	IsVerified      bool             `json:"is_verified"`
 	IsOnline        bool             `json:"is_online"`
 	JobsCount       int              `json:"jobs_count"`
@@ -59,18 +98,20 @@ const (
 // BusinessMapPoint — точка бізнесу на карті. PointID = 0, коли бізнес не має адреси
 // і показаний у центрі міста.
 type BusinessMapPoint struct {
-	PointID    int64            `json:"point_id"`
-	BusinessID int64            `json:"business_id"`
-	Slug       string           `json:"slug"`
-	Name       string           `json:"name"`
-	Category   BusinessCategory `json:"category"`
-	Label      string           `json:"label"`
-	CityName   string           `json:"city_name"`
-	CitySlug   string           `json:"city_slug"`
-	IsVerified bool             `json:"is_verified"`
-	Lat        float64          `json:"lat"`
-	Lng        float64          `json:"lng"`
-	Precision  string           `json:"precision"`
+	PointID     int64            `json:"point_id"`
+	BusinessID  int64            `json:"business_id"`
+	Slug        string           `json:"slug"`
+	Name        string           `json:"name"`
+	Category    BusinessCategory `json:"category"`
+	Label       string           `json:"label"`
+	CityName    string           `json:"city_name"`
+	CitySlug    string           `json:"city_slug"`
+	CountryName string           `json:"country_name"`
+	CountrySlug string           `json:"country_slug"`
+	IsVerified  bool             `json:"is_verified"`
+	Lat         float64          `json:"lat"`
+	Lng         float64          `json:"lng"`
+	Precision   string           `json:"precision"`
 }
 
 // BusinessProfile — дані бізнесу, яких немає в самому providers.

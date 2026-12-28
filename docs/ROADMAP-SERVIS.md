@@ -47,7 +47,7 @@ ID моделей: `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-haiku-5-5`.
 - **Бизнес виден сразу после отправки** со статусом `moderation`. Модератор ставит `verified` — это бейдж «Перевірено». Бейдж и фильтр оба смотрят на `status = 'verified'`, а не на `has_verified_docs`. Повторная отправка не снимает `blocked`; `verified` при правке сохраняется.
 - Один аккаунт = один бизнес (`providers.user_id` уникален). Публикация требует входа.
 - URL без слеша в конце: `/servis/beauty`, `/servis/beauty/berlin`. Слеш есть только у корня раздела, остальное редиректит `apps/web/middleware.ts`.
-- Slug существующих категорий не меняются. Зарезервированы: `provider`, `vakansii`, `forum`, `account`, `admin`, `moderator`, `login`, `register`, `forgot-password`, `reset-password`, `legal`, `discover`, `guides`, `guide`, `search`, `map`, `journal`, `excursion`, `downloads`, `deploy`.
+- Slug существующих категорий не меняются. Зарезервированы: `provider`, `vakansii`, `forum`, `account`, `admin`, `moderator`, `login`, `register`, `forgot-password`, `reset-password`, `legal`, `discover`, `guides`, `guide`, `search`, `map`, `journal`, `excursion`, `downloads`, `deploy`, `katalog`. Полный список в коде — `domain.ReservedServiceSlugs`; там же slug групп категорий проверяются тестом.
 - Контакты в открытых ответах не отдаются, только `contact_channels`. Значения выдаёт `POST /contacts/reveal` (`handlers/contacts.go`, `useRevealContacts`). Ссылки допускаются только `http(s)`.
 - Антиспам: Cloudflare Turnstile, вход, лимиты. Без ключей проверка пропускается; если это prod — предупреждение в логе.
 - Пустые пары категория+город: `noindex` и вне sitemap.

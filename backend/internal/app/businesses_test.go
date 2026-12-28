@@ -43,6 +43,8 @@ type bizItem struct {
 	Category        map[string]string `json:"category"`
 	CityName        string            `json:"city_name"`
 	CitySlug        string            `json:"city_slug"`
+	CountryName     string            `json:"country_name"`
+	CountrySlug     string            `json:"country_slug"`
 	IsVerified      bool              `json:"is_verified"`
 	IsOnline        bool              `json:"is_online"`
 	JobsCount       int               `json:"jobs_count"`

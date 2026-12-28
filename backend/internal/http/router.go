@@ -75,6 +75,7 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 		api.Get("/businesses", h.ListBusinesses)
 		api.Get("/businesses/map-points", h.ListBusinessMapPoints)
 		api.Get("/categories", h.ListServiceCategories)
+		api.Get("/category-groups", h.ListCategoryGroups)
 		api.Get("/categories/{slug}/services", h.ListCategoryServices)
 
 		optionalAuth := middleware.OptionalAuth(h.JWT, h.Users, h.Guides)
@@ -102,6 +103,7 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 
 		api.Get("/transport/popular-routes", h.ListTransportPopularRoutes)
 		api.Get("/transport/reviews", h.ListTransportReviews)
+		api.Get("/services/reviews", h.ListServiceReviews)
 		api.Get("/transport/search", h.SearchTransportSegments)
 		api.With(optionalAuth).Get("/transport/rides", h.ListTransportRides)
 		api.With(optionalAuth).Get("/transport/rides/{id}", h.GetTransportRide)
@@ -166,7 +168,11 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 			pr.Post("/reviews", h.CreateReview)
 			pr.Post("/reviews/photos", h.UploadReviewPhoto)
 			pr.Post("/reviews/{id}/comments", h.CreateReviewComment)
-			pr.Post("/platform-reviews", h.CreatePlatformReview)
+			pr.With(
+				middleware.UserRateLimit(5, time.Minute, cfg.TrustProxy),
+				middleware.UserRateLimit(20, 24*time.Hour, cfg.TrustProxy),
+			).Post("/platform-reviews", h.CreatePlatformReview)
+			pr.Get("/account/services/reviews", h.ListOwnServiceReviews)
 			pr.Post("/looking-requests", h.CreateLookingRequest)
 			pr.Get("/notifications", h.ListNotifications)
 			pr.Get("/notifications/longpoll", h.Longpoll)
@@ -365,6 +371,9 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 			mr.Get("/moderator/transport/reviews", h.ModListTransportReviews)
 			mr.Post("/moderator/transport/reviews/{id}/publish", h.ModPublishTransportReview)
 			mr.Post("/moderator/transport/reviews/{id}/reject", h.ModRejectTransportReview)
+			mr.Get("/moderator/services/reviews", h.ModListServiceReviews)
+			mr.Post("/moderator/services/reviews/{id}/publish", h.ModPublishServiceReview)
+			mr.Post("/moderator/services/reviews/{id}/reject", h.ModRejectServiceReview)
 			mr.Get("/moderator/carriers", h.ModListCarriers)
 			mr.Post("/moderator/carriers/{id}/approve", h.ModApproveCarrier)
 			mr.Post("/moderator/carriers/{id}/reject", h.ModRejectCarrier)

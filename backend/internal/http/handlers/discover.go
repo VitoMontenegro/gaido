@@ -135,15 +135,21 @@ func (h *Handlers) ListServiceCategories(w http.ResponseWriter, r *http.Request)
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
-	type categoryWithCount struct {
-		domain.ServiceCategory
-		Count int `json:"count"`
-	}
-	out := make([]categoryWithCount, 0, len(items))
+	out := make([]domain.CategoryWithCount, 0, len(items))
 	for _, c := range items {
-		out = append(out, categoryWithCount{c, counts[c.Slug]})
+		out = append(out, domain.CategoryWithCount{ServiceCategory: c, Count: counts[c.Slug]})
 	}
 	response.JSON(w, r, 200, map[string]any{"items": out})
+}
+
+// ListCategoryGroups — GET /category-groups: групи категорій для головної /servis/.
+func (h *Handlers) ListCategoryGroups(w http.ResponseWriter, r *http.Request) {
+	items, err := h.Businesses.ListCategoryGroups(r.Context())
+	if err != nil {
+		h.serverError(w, r, "list category groups failed", err)
+		return
+	}
+	response.JSON(w, r, 200, map[string]any{"items": items})
 }
 
 func (h *Handlers) ListCategoryServices(w http.ResponseWriter, r *http.Request) {

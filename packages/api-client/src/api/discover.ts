@@ -4,9 +4,14 @@ import type {
   DiscoverOffering,
   JobItem,
   LookingRequestItem,
+  OwnServiceReview,
   ProviderAccount,
   PublicProvider,
   ServiceCategory,
+  ServiceCategoryGroup,
+  ServiceReview,
+  ServiceReviewInput,
+  ServiceReviewStatus,
 } from './types/discover'
 import type { City } from './types/catalog'
 import type { BusinessSubmit, BusinessSubmitResult } from './types/businesses'
@@ -27,6 +32,7 @@ export const discoverApi = {
   mapPoints: (params: Record<string, string | number | undefined>) =>
     api<{ items: DiscoverMapPoint[] }>(`/api/v1/discover/map-points${qs(params)}`),
   categories: () => api<{ items: ServiceCategory[] }>('/api/v1/categories'),
+  categoryGroups: () => api<{ items: ServiceCategoryGroup[] }>('/api/v1/category-groups'),
   categoryServices: (slug: string) =>
     api<{ category: ServiceCategory; items: Array<{ id: number; slug: string; name: string }> }>(
       `/api/v1/categories/${slug}/services`,
@@ -112,6 +118,21 @@ export const providerApi = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  createReview: (body: object) =>
-    api('/api/v1/platform-reviews', { method: 'POST', body: JSON.stringify(body) }),
+}
+
+type ServiceReviewsQuery = { provider_id?: number; limit?: number; offset?: number }
+
+export const serviceReviewsApi = {
+  /** Опубліковані відгуки, від нових до старих. */
+  list: (params: ServiceReviewsQuery = {}) =>
+    api<{ items: ServiceReview[]; total: number }>(`/api/v1/services/reviews${qs(params)}`),
+  /** Власні відгуки зі статусом і причиною відхилення. */
+  mine: (params: ServiceReviewsQuery = {}) =>
+    api<{ items: OwnServiceReview[]; total: number }>(`/api/v1/account/services/reviews${qs(params)}`),
+  /** Новий відгук або нова версія неопублікованого; обидва йдуть на модерацію. */
+  save: (body: ServiceReviewInput) =>
+    api<{ id: number; status: ServiceReviewStatus }>('/api/v1/platform-reviews', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 }

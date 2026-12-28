@@ -254,8 +254,7 @@ func ValidComplaintStatus(s string) bool {
 	}
 }
 
-// Статуси platform_reviews. Відвідувачі бачать лише PUBLISHED;
-// PENDING і REJECTED мають тільки відгуки про перевезення.
+// Статуси platform_reviews. Відвідувачі бачать лише PUBLISHED.
 const (
 	PlatformReviewPending   = "PENDING"
 	PlatformReviewPublished = "PUBLISHED"

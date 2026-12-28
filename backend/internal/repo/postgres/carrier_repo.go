@@ -100,7 +100,7 @@ var profileSelectSQL = `
 		cp.hours_text, cp.contact_person, cp.status, cp.created_at, cp.updated_at,
 		COALESCE(NULLIF(cp.display_name, ''), p.display_name), p.business_name,
 		COALESCE(NULLIF(cp.website_slug, ''), p.website_slug), p.avatar_url,
-		p.rating_avg, p.rating_count,
+		cp.rating_avg, cp.rating_count,
 		cp.phone, cp.email, cp.telegram, cp.whatsapp, cp.viber, p.user_id, cp.experience_months, ` + carrierDocumentsCompleteSQL + `
 	FROM carrier_profiles cp
 	JOIN providers p ON p.id = cp.provider_id
@@ -159,7 +159,7 @@ func (r *CarrierRepo) ListPublished(ctx context.Context, p CarrierSearchParams) 
 		return nil, 0, err
 	}
 	q := profileSelectSQL + ` WHERE ` + whereSQL + fmt.Sprintf(`
-		ORDER BY p.rating_avg DESC, cp.updated_at DESC
+		ORDER BY cp.rating_avg DESC, cp.updated_at DESC
 		LIMIT $%d OFFSET $%d`, argN, argN+1)
 	args = append(args, p.Limit, p.Offset)
 	rows, err := r.db.Pool.Query(ctx, q, args...)

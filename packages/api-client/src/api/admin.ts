@@ -5,6 +5,7 @@ import type { CarrierDocument, CarrierDocuments } from './types/carrier'
 import { buildUploadForm, type UploadFile } from './upload'
 import type { SiteContentPayload } from './types/site'
 import type { ClassifiedStatus } from './types/classifieds'
+import type { OwnServiceReview, ServiceReviewStatus } from './types/discover'
 
 export type AdminGuideDocument = {
   id: number
@@ -391,6 +392,12 @@ export type AdminTransportReview = {
   updated_at: string
 }
 
+export type AdminServiceReview = OwnServiceReview & {
+  revision: number
+  author_name: string
+  author_login: string
+}
+
 export const adminApi = {
   analytics: () => api<AdminAnalytics>('/api/v1/admin/analytics'),
   analyticsRankings: (days = 28) => api<AdminAnalyticsRankingsResponse>(`/api/v1/admin/analytics/rankings?days=${days}`),
@@ -597,6 +604,15 @@ export const adminApi = {
     api<AdminTransportReview>(`/api/v1/moderator/transport/reviews/${id}/publish`, { method: 'POST', body: JSON.stringify({ revision }) }),
   rejectTransportReview: (id: number, reason: string) =>
     api<AdminTransportReview>(`/api/v1/moderator/transport/reviews/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  modServiceReviews: (params: { status?: ServiceReviewStatus; limit: number; offset: number }) => {
+    const sp = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) })
+    if (params.status) sp.set('status', params.status)
+    return api<{ items: AdminServiceReview[]; total: number }>(`/api/v1/moderator/services/reviews?${sp}`)
+  },
+  publishServiceReview: (id: number, revision: number) =>
+    api<AdminServiceReview>(`/api/v1/moderator/services/reviews/${id}/publish`, { method: 'POST', body: JSON.stringify({ revision }) }),
+  rejectServiceReview: (id: number, reason: string) =>
+    api<AdminServiceReview>(`/api/v1/moderator/services/reviews/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
   modUpdateComplaint: (id: number, body: { status: string }) =>
     api<{ items: AdminComplaint[] }>(`/api/v1/moderator/complaints/${id}`, {
       method: 'POST',
