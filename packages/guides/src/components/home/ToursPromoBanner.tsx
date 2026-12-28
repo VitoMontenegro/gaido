@@ -1,67 +1,25 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { XMarkIcon } from '@heroicons/react/24/outline'
 import { toursApi } from '@gaido/api-client/api/tours'
 import { resolveMediaUrl } from '@gaido/api-client/api/http'
 import { tourDays, tourPrice } from '../../lib/tours'
 
-const DISMISS_KEY = 'gaido_tours_promo_dismissed_until'
-const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
-
-function isDismissed(): boolean {
-  try {
-    const raw = window.localStorage.getItem(DISMISS_KEY)
-    if (!raw) return false
-    return Number(raw) > Date.now()
-  } catch {
-    return false
-  }
-}
-
-function saveDismissed() {
-  try {
-    window.localStorage.setItem(DISMISS_KEY, String(Date.now() + THIRTY_DAYS_MS))
-  } catch {
-    /* ignore storage errors */
-  }
-}
-
-/** Помітний закриваний банер «Новинка — Тури» на головній /svit. */
+/** Помітний банер «Новинка — Тури» на головній /svit. */
 export default function ToursPromoBanner() {
-  const [hidden, setHidden] = useState(true)
-
-  useEffect(() => {
-    setHidden(isDismissed())
-  }, [])
-
   const { data } = useQuery({
     queryKey: ['tours-home-promo'],
     queryFn: () => toursApi.list({ limit: 3 }),
     staleTime: 5 * 60_000,
-    enabled: !hidden,
   })
 
   const items = data?.items ?? []
-  if (hidden || !data || items.length === 0) return null
+  if (!data || items.length === 0) return null
 
   return (
     <section className="container-site pt-6 md:pt-8" aria-label="Новий розділ Тури">
       <div className="relative overflow-hidden rounded-3xl border border-teal/25 bg-linear-to-br from-teal/10 via-white to-sand-50 p-5 shadow-xs md:p-7">
-        <button
-          type="button"
-          aria-label="Закрити банер"
-          className="absolute top-3 right-3 rounded-full p-1.5 text-stone-500 transition hover:bg-white/80 hover:text-ink"
-          onClick={() => {
-            saveDismissed()
-            setHidden(true)
-          }}
-        >
-          <XMarkIcon className="h-5 w-5" />
-        </button>
-
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-          <div className="min-w-0 pr-6">
+          <div className="min-w-0">
             <span className="inline-flex items-center rounded-full bg-teal px-2.5 py-0.5 text-xs font-semibold text-white">
               Новинка
             </span>
