@@ -720,8 +720,9 @@
     }
 
     .servis-hero__shade {
+      /* До 100px лежить шапка: білі пункти меню мають читатися і поверх світлих місць фото. */
       background:
-        linear-gradient(rgb(9 25 35 / 66%), transparent 32%),
+        linear-gradient(rgb(9 25 35 / 74%), rgb(9 25 35 / 68%) 100px, transparent 220px),
         linear-gradient(90deg, rgb(6 27 35 / 88%), rgb(6 27 35 / 70%) 38%, transparent 66%);
     }
 

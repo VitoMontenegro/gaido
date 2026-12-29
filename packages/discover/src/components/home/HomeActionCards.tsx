@@ -4,7 +4,7 @@ import ServiceIcon, { type ServiceIconName } from './ServiceIcon'
 
 const CARDS: { to: string; icon: ServiceIconName; title: string; text: string }[] = [
   { to: '/vakansii', icon: 'jobs', title: 'Вакансії', text: 'Вакансії від українських роботодавців' },
-  { to: FORUM_PATH, icon: 'forum', title: 'Форум', text: 'Шукаю, подарую, куплю' },
+  { to: FORUM_PATH, icon: 'forum', title: 'Форум', text: 'Шукаю, дарую, продам' },
 ]
 
 export default function HomeActionCards() {
