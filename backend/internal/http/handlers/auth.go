@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/vitomonte/experts-tourister/internal/apperrors"
 	"github.com/vitomonte/experts-tourister/internal/auth"
 	"github.com/vitomonte/experts-tourister/internal/auth/password"
@@ -171,8 +173,13 @@ func (h *Handlers) WriteTokens(w http.ResponseWriter, r *http.Request, userID in
 		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
+	writeAccessToken(w, r, access, userID, roles)
+}
+
+func writeAccessToken(w http.ResponseWriter, r *http.Request, access string, userID int64, roles []string) {
 	response.JSON(w, r, 200, map[string]any{"access_token": access, "user_id": userID, "roles": roles})
 }
+
 func (h *Handlers) clearRefreshCookie(w http.ResponseWriter) {
 	cookie := &http.Cookie{
 		Name:     "refresh_token",
@@ -200,20 +207,55 @@ func (h *Handlers) Refresh(w http.ResponseWriter, r *http.Request) {
 	}
 	hash := auth.HashToken(c.Value)
 	userID, exp, err := h.Users.GetRefreshToken(r.Context(), hash)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		// A database failure is not a logout: keep the cookie.
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
 	if err != nil || time.Now().After(exp) {
 		h.refreshNoSession(w, r)
 		return
 	}
 	u, err := h.Users.GetByID(r.Context(), userID)
-	if err != nil || u == nil {
+	if err != nil {
+		response.Error(w, r, apperrors.ErrInternal)
+		return
+	}
+	if u == nil {
 		h.refreshNoSession(w, r)
+		return
+	}
+	if !refreshRotationDue(exp, h.JWT.RefreshTTL) {
+		access, _, err := h.JWT.GenerateAccessToken(u.ID, u.Roles)
+		if err != nil {
+			response.Error(w, r, apperrors.ErrInternal)
+			return
+		}
+		writeAccessToken(w, r, access, u.ID, u.Roles)
+		return
+	}
+	// The new token is saved before the old one is retired: a failure in between must not end the session.
+	access, err := h.issueSession(w, r, u.ID, u.Roles)
+	if err != nil {
+		response.Error(w, r, apperrors.ErrInternal)
 		return
 	}
 	if err := h.Users.RetireRefreshToken(r.Context(), userID, hash); err != nil {
 		h.Log.Warn("retire refresh token", "err", err)
 	}
-	h.WriteTokens(w, r, u.ID, u.Roles)
+	writeAccessToken(w, r, access, u.ID, u.Roles)
 }
+
+// refreshRotationAge: the cookie is replaced once a day, not on every page load,
+// so a reload that aborts the response normally has no new cookie to lose.
+const refreshRotationAge = 24 * time.Hour
+
+// refreshRotationDue derives the token age from its expiry. A retired token has
+// minutes left, so it always gets a replacement.
+func refreshRotationDue(exp time.Time, ttl time.Duration) bool {
+	return ttl-time.Until(exp) >= min(refreshRotationAge, ttl/2)
+}
+
 func (h *Handlers) Logout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie("refresh_token"); err == nil {
 		_ = h.Users.DeleteRefreshToken(r.Context(), auth.HashToken(c.Value))

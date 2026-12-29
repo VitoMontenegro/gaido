@@ -76,6 +76,50 @@ describe('auth token storage', () => {
   })
 })
 
+describe('temporary refresh failures', () => {
+  afterEach(() => {
+    setAccessToken(null)
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('retries after 429 and a network error, then restores the session', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ error: { code: 'RATE_LIMITED', message: 'x', request_id: '1' } }, 429))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(jsonResponse({ access_token: 'later' }))
+    vi.stubGlobal('fetch', fetchMock)
+    const done = bootstrapAuth()
+    await vi.runAllTimersAsync()
+    expect(await done).toBe(true)
+    expect(getAccessToken()).toBe('later')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps the token and does not report a logout when refresh stays unavailable', async () => {
+    vi.useFakeTimers()
+    setAccessToken('expired')
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      String(url).includes('/auth/refresh')
+        ? jsonResponse(null, 503)
+        : jsonResponse({ error: { code: 'UNAUTHORIZED', message: 'expired', request_id: '1' } }, 401)))
+    const call = expect(api('/api/v1/account/me')).rejects.toMatchObject({ code: 'SESSION_UNAVAILABLE' })
+    await vi.runAllTimersAsync()
+    await call
+    expect(getAccessToken()).toBe('expired')
+  })
+
+  it('ends the session at once when the server says there is none', async () => {
+    setAccessToken('expired')
+    const fetchMock = vi.fn(async () => jsonResponse({ authenticated: false }))
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await bootstrapAuth()).toBe(false)
+    expect(getAccessToken()).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('guest auth requests', () => {
   afterEach(() => {
     setAccessToken(null)

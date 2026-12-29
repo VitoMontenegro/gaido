@@ -39,7 +39,8 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 
 	r.Route("/api/v1", func(api chi.Router) {
 		registerLimit := middleware.AuthRateLimit(5, time.Minute, cfg.TrustProxy)
-		refreshLimit := middleware.AuthRateLimit(30, time.Minute, cfg.TrustProxy)
+		// Every full page load refreshes the session. Guests have no cookie and never reach the database.
+		refreshLimit := middleware.OnlyWithCookie("refresh_token", middleware.AuthRateLimit(120, time.Minute, cfg.TrustProxy))
 		oauthLimit := middleware.AuthRateLimit(30, time.Minute, cfg.TrustProxy)
 		api.With(registerLimit).Post("/auth/register", h.Register)
 		api.With(registerLimit).Post("/auth/register/resend", h.ResendRegister)

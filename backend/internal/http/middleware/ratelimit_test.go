@@ -235,3 +235,32 @@ func TestTargetLimiter_countsDistinctTargets(t *testing.T) {
 		t.Fatal("limit must reset after the window")
 	}
 }
+
+// Guests share an IP with signed-in users and must not use up their limit.
+func TestOnlyWithCookie(t *testing.T) {
+	h := OnlyWithCookie("refresh_token", AuthRateLimit(2, time.Minute, false))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	send := func(cookie string) int {
+		req := httptest.NewRequest(http.MethodPost, "/auth/refresh", nil)
+		if cookie != "" {
+			req.AddCookie(&http.Cookie{Name: "refresh_token", Value: cookie})
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	for i := range 5 {
+		if code := send(""); code != http.StatusOK {
+			t.Fatalf("guest request %d: %d", i, code)
+		}
+	}
+	for i, want := range []int{200, 200, 429} {
+		if code := send("token"); code != want {
+			t.Fatalf("request %d with cookie: %d, want %d", i, code, want)
+		}
+	}
+	if code := send(""); code != http.StatusOK {
+		t.Fatalf("guest blocked by others: %d", code)
+	}
+}

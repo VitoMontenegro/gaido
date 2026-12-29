@@ -57,6 +57,7 @@ const API_ERROR_MESSAGES: Record<string, string> = {
   INVALID_CURRENT_PASSWORD: 'Поточний пароль невірний',
   NO_PASSWORD: 'Встановіть пароль через лист «Забули пароль»',
   LAST_IDENTITY: 'Не можна вимкнути останній спосіб входу',
+  SESSION_UNAVAILABLE: 'Не вдалося оновити сесію. Перевірте зʼєднання й спробуйте ще раз',
   OAUTH_UNAVAILABLE: 'Цей спосіб входу зараз недоступний',
 }
 
@@ -111,7 +112,11 @@ export function getApiErrorCode(error: unknown): string | undefined {
 }
 
 let accessToken: string | null = null
-let refreshPromise: Promise<boolean> | null = null
+/** none — сервер прямо сказав, що сесії немає; unavailable — тимчасовий збій, cookie могла вціліти. */
+type RefreshResult = 'ok' | 'none' | 'unavailable'
+let refreshPromise: Promise<RefreshResult> | null = null
+/** Паузи перед повторами після 429, 5xx чи обриву мережі. */
+const REFRESH_RETRY_MS = [1000, 3000]
 
 export const ACT_AS_GUIDE_HEADER = 'X-Act-As-Guide-Id'
 const ACT_AS_GUIDE_STORAGE_KEY = 'gaido.actAsGuideId'
@@ -197,31 +202,51 @@ async function parseApiError(res: Response): Promise<ApiClientError> {
   return new ApiClientError(code, message, err?.error?.request_id, err?.error?.details)
 }
 
-export async function refreshAccessToken(): Promise<boolean> {
-  if (refreshPromise) return refreshPromise
-
-  refreshPromise = (async () => {
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-      })
-      const data = (await res.json().catch(() => null)) as { access_token?: string; authenticated?: boolean } | null
-      if (!res.ok || !data?.access_token) {
-        setAccessToken(null)
-        return false
-      }
-      setAccessToken(data.access_token)
-      return true
-    } catch {
+async function requestRefresh(): Promise<RefreshResult> {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+    })
+    if (res.status === 401 || res.status === 403) {
       setAccessToken(null)
-      return false
+      return 'none'
+    }
+    const data = (await res.json().catch(() => null)) as { access_token?: string; authenticated?: boolean } | null
+    if (!res.ok || !data) return 'unavailable'
+    setAccessToken(data.access_token || null)
+    return data.access_token ? 'ok' : 'none'
+  } catch {
+    return 'unavailable'
+  }
+}
+
+function refreshSession(): Promise<RefreshResult> {
+  refreshPromise ??= (async () => {
+    try {
+      let result = await requestRefresh()
+      for (const delay of REFRESH_RETRY_MS) {
+        if (result !== 'unavailable') break
+        await new Promise((resolve) => setTimeout(resolve, delay))
+        result = await requestRefresh()
+      }
+      return result
     } finally {
       refreshPromise = null
     }
   })()
-
   return refreshPromise
+}
+
+export async function refreshAccessToken(): Promise<boolean> {
+  return (await refreshSession()) === 'ok'
+}
+
+/** Після 401: true — повторити запит із новим токеном. Тимчасовий збій — не вихід, тож помилка інша. */
+async function refreshAfter401(): Promise<boolean> {
+  const result = await refreshSession()
+  if (result === 'unavailable') throw new ApiClientError('SESSION_UNAVAILABLE', 'Session refresh is unavailable')
+  return result === 'ok'
 }
 
 /** Restore session from HttpOnly refresh cookie on page load. */
@@ -247,7 +272,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res = await doFetch()
 
   if (res.status === 401 && canRetryRefresh(path)) {
-    const refreshed = await refreshAccessToken()
+    const refreshed = await refreshAfter401()
     if (refreshed) {
       if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
       else headers.delete('Authorization')
@@ -274,7 +299,7 @@ export async function apiBlob(path: string): Promise<{ blob: Blob; contentType: 
   let res = await doFetch()
 
   if (res.status === 401 && canRetryRefresh(path)) {
-    const refreshed = await refreshAccessToken()
+    const refreshed = await refreshAfter401()
     if (refreshed) {
       if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
       else headers.delete('Authorization')

@@ -33,11 +33,34 @@ func canRefresh(t *testing.T, res smokeResp) bool {
 	}](t, res.body).AccessToken != ""
 }
 
+// ageRefreshToken makes the token two days old, so the next refresh replaces it.
+func ageRefreshToken(t *testing.T, c *http.Cookie) {
+	t.Helper()
+	smokeExec(t, `UPDATE refresh_tokens SET expires_at = expires_at - INTERVAL '2 days' WHERE token_hash=$1`, auth.HashToken(c.Value))
+}
+
+// A fresh cookie is not replaced: a reload that aborts the response has nothing to lose.
+func TestRefresh_freshTokenIsKept(t *testing.T) {
+	a := newTestApp(t)
+	_, cookies := registerUser(t, a, uniqueLogin("keep"), false)
+	shared := []*http.Cookie{refreshCookie(t, cookies)}
+	for i := range 40 {
+		res := smokeRequest(t, a, http.MethodPost, "/api/v1/auth/refresh", nil, "", shared)
+		if !canRefresh(t, res) {
+			t.Fatalf("refresh %d: %s", i, res.body)
+		}
+		if got := parseSetCookies(res.hdr); len(got) != 0 {
+			t.Fatalf("refresh %d replaced a fresh cookie: %v", i, got)
+		}
+	}
+}
+
 // Tabs opened together send the same cookie: none of them may end the session.
 func TestRefresh_parallelTabsKeepSession(t *testing.T) {
 	a := newTestApp(t)
 	_, cookies := registerUser(t, a, uniqueLogin("tabs"), false)
 	shared := []*http.Cookie{refreshCookie(t, cookies)}
+	ageRefreshToken(t, shared[0])
 
 	results := make([]smokeResp, 6)
 	var wg sync.WaitGroup
@@ -71,6 +94,7 @@ func TestRefresh_rotatedTokenExpires(t *testing.T) {
 	t.Cleanup(db.Close)
 	_, cookies := registerUser(t, a, uniqueLogin("grace"), false)
 	old := refreshCookie(t, cookies)
+	ageRefreshToken(t, old)
 	hash := auth.HashToken(old.Value)
 	expiry := func() (userID int64, exp time.Time) {
 		t.Helper()
@@ -96,6 +120,8 @@ func TestRefresh_rotatedTokenExpires(t *testing.T) {
 	if canRefresh(t, smokeRequest(t, a, http.MethodPost, "/api/v1/auth/refresh", nil, "", []*http.Cookie{old})) {
 		t.Fatal("expired token accepted")
 	}
+	// Expired tokens are removed when the next one is replaced.
+	ageRefreshToken(t, refreshCookie(t, fresh))
 	refreshTokenWithCookies(t, a, []*http.Cookie{refreshCookie(t, fresh)})
 	var expired int
 	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM refresh_tokens WHERE user_id=$1 AND expires_at < NOW()`, userID).Scan(&expired); err != nil {
@@ -113,6 +139,7 @@ func TestRefresh_logoutClosesRotatedTokens(t *testing.T) {
 	_, cookies := registerUser(t, a, login, false)
 	_, device := loginUser(t, a, login+"@test.local", "smokepass12345")
 	old := refreshCookie(t, cookies)
+	ageRefreshToken(t, old)
 	_, next := refreshTokenWithCookies(t, a, []*http.Cookie{old})
 	current := refreshCookie(t, next)
 

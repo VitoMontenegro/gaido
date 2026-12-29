@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
-import { authApi } from '../api/auth'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { authApi, type MeUser } from '../api/auth'
 import { getAccessToken, setAccessToken, ApiClientError, bootstrapAuth } from '../api/http'
 
 export function useMe() {
+  const qc = useQueryClient()
   return useQuery({
     queryKey: ['me'],
     queryFn: async () => {
@@ -12,6 +13,9 @@ export function useMe() {
         if (error instanceof ApiClientError && error.code === 'UNAUTHORIZED') {
           setAccessToken(null)
         }
+        // Сесію не вдалося оновити через збій: людина досі увійшла, показуємо відоме.
+        const known = qc.getQueryData<MeUser>(['me'])
+        if (known && error instanceof ApiClientError && error.code === 'SESSION_UNAVAILABLE') return known
         throw error
       }
     },

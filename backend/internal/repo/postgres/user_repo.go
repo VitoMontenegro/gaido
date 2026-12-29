@@ -179,8 +179,8 @@ func (r *UserRepo) GetRefreshToken(ctx context.Context, hash string) (userID int
 }
 
 // RefreshTokenGrace is how long an already rotated token still works: parallel
-// tabs send the same cookie, and only one of them can be first.
-const RefreshTokenGrace = 30 * time.Second
+// tabs send the same cookie, and a reload can abort the response carrying the new one.
+const RefreshTokenGrace = 5 * time.Minute
 
 // RetireRefreshToken leaves the token valid for RefreshTokenGrace (reuse never
 // extends it) and removes the user's expired tokens.

@@ -5,6 +5,7 @@ import { HelmetProvider } from 'react-helmet-async'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter } from 'react-router-dom'
 import { siteModeFromPath, sectionBasePathForMode, type SiteMode } from '@gaido/site-urls/site'
+import { authApi } from '@gaido/api-client/api/auth'
 import { ApiClientError, bootstrapAuth } from '@gaido/api-client/api/http'
 import { handleDynamicImportRejection } from '@gaido/ui-primitives/lazyImport'
 import ErrorBoundary from '@gaido/ui-primitives/ErrorBoundary'
@@ -83,12 +84,17 @@ export function ClientShell({
       .catch(() => undefined)
 
     let cancelled = false
-    const auth = bootstrapAuth().catch(() => undefined)
+    let shown = false
+    const auth = bootstrapAuth().then((ok) => {
+      // Сторінку вже показали як гостю: дані користувача оновлять шапку без перезавантаження.
+      if (ok && shown && !cancelled) void queryClient.prefetchQuery({ queryKey: ['me'], queryFn: authApi.me })
+    }).catch(() => undefined)
     const timeout = new Promise<void>((resolve) => {
       window.setTimeout(resolve, 1500)
     })
     void Promise.race([auth, timeout]).finally(() => {
       if (cancelled) return
+      shown = true
       applyBodyFont('rubik')
       setReady(true)
     })
@@ -97,7 +103,7 @@ export function ClientShell({
       cancelled = true
       window.removeEventListener('unhandledrejection', onRejection)
     }
-  }, [])
+  }, [queryClient])
 
   if (!ready) {
     return (

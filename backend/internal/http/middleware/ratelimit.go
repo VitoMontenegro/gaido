@@ -195,6 +195,20 @@ func AuthRateLimit(max int, window time.Duration, trustProxy bool) func(http.Han
 	}
 }
 
+// OnlyWithCookie applies mw only to requests that carry the cookie.
+func OnlyWithCookie(name string, mw func(http.Handler) http.Handler) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		wrapped := mw(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if c, err := r.Cookie(name); err != nil || c.Value == "" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			wrapped.ServeHTTP(w, r)
+		})
+	}
+}
+
 // UserRateLimit limits requests per authenticated user (falls back to client IP).
 // Use after Auth middleware. In-memory, single instance.
 func UserRateLimit(max int, window time.Duration, trustProxy bool) func(http.Handler) http.Handler {
