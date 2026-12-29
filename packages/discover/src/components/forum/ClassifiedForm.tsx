@@ -123,7 +123,7 @@ export default function ClassifiedForm({ initial, item, categories, onSaved }: P
         <legend className="form-field-label">Рубрика *</legend>
         <div className="flex flex-wrap gap-x-6 gap-y-1">
           {RUBRICS.map((rubric) => (
-            <label key={rubric} className="flex min-h-10 items-center gap-2">
+            <label key={rubric} className="flex min-h-11 items-center gap-2">
               <input type="radio" name="rubric" className="h-5 w-5 accent-ink" checked={values.rubric === rubric} onChange={() => set('rubric', rubric)} />
               {CLASSIFIED_RUBRIC_LABELS[rubric]}
             </label>

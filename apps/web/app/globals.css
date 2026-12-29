@@ -777,6 +777,48 @@
     @apply font-display text-[clamp(15px,4.5vw,22px)] font-bold leading-[1.13] tracking-[-0.035em] min-[651px]:text-[clamp(18px,1.85vw,29px)];
   }
 
+  /*
+   * Доступність розділу /servis: спільні кнопки й поля мають 40 px, блідий фокус
+   * і слабкий контраст. Правила діють лише всередині .servis-ui, тож /svit і /vezu не змінюються.
+   */
+  .servis-ui {
+    /* #c95a2b на білому — 4.2:1, менше за норму AA. */
+    --color-brand-700: #b44f24;
+  }
+
+  .servis-ui main :is(a, button, input, select, textarea, summary) {
+    /* Елемент у фокусі не ховається під закріпленою шапкою. */
+    scroll-margin-top: 6rem;
+  }
+
+  .servis-ui :is(.btn-primary, .btn-accent, .btn-secondary, .btn-ghost) {
+    @apply min-h-11;
+  }
+
+  .servis-ui .btn-accent {
+    @apply bg-teal-deep hover:bg-[#006963];
+  }
+
+  .servis-ui .input {
+    @apply placeholder:text-[#5b676b];
+  }
+
+  .servis-ui label:has(> :is(input[type="checkbox"], input[type="radio"])) {
+    @apply min-h-11 items-center;
+  }
+
+  /* !important — стилі Leaflet підключені поза шарами. */
+  .servis-ui .leaflet-bar a {
+    width: 44px !important;
+    height: 44px !important;
+    line-height: 44px !important;
+  }
+
+  .servis-ui :is(a, button, input, select, textarea, summary):not(.vezu-focus, .vezu-btn):focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
   .home-hero-v2__copy > :is(h1, p),
   .home-hero-v2__copy > p :is(a, span, strong, em, b, i) {
     color: #fff;

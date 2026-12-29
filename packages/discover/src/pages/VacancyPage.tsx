@@ -104,13 +104,13 @@ export default function VacancyPage() {
       <article className="container-site space-y-6 py-6 md:py-8">
         <header className="space-y-3">
           {job.category && (
-            <Link to={jobListHref({ category: job.category.slug })} className={cn('link-accent rounded text-sm', FOCUS_RING)}>
+            <Link to={jobListHref({ category: job.category.slug })} className={cn('link-accent inline-flex min-h-11 items-center rounded text-sm', FOCUS_RING)}>
               {job.category.name}
             </Link>
           )}
           <h1 className="section-title wrap-anywhere">{job.title}</h1>
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-ink">
-            <Link to={`/provider/${job.business.slug}`} className={cn('link-accent rounded wrap-anywhere', FOCUS_RING)}>
+            <Link to={`/provider/${job.business.slug}`} className={cn('link-accent inline-flex min-h-11 items-center rounded wrap-anywhere', FOCUS_RING)}>
               {job.company}
             </Link>
             {job.business.is_verified && (

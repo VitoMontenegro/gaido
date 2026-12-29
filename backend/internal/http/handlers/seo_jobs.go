@@ -74,10 +74,10 @@ func (h *Handlers) vacanciesMeta(ctx context.Context, base, defaultImage string)
 	}
 	pageURL := absURL(base, "/vakansii")
 	crumbs := serviceCrumbs(base,
-		[2]string{seoServicesHomeHeading, absURL(base, "/")},
+		[2]string{seoServicesCrumb, absURL(base, "/")},
 		[2]string{"Вакансії", pageURL})
 	body := newCrawlBody(seoVacanciesHeading, seoVacanciesIntro).
-		withSection("", nil, []CrawlLink{crawlLink(seoServicesHomeHeading, absURL(base, "/"))}).
+		withSection("", nil, []CrawlLink{crawlLink(seoServicesCrumb, absURL(base, "/"))}).
 		withSection("Вакансії", nil, links)
 	return (&SpaPageMeta{
 		Title:       pageTitleSuffix(seoVacanciesHeading),
@@ -124,7 +124,7 @@ func (h *Handlers) vacancyMeta(ctx context.Context, base, defaultImage, ref stri
 	businessURL := absURL(base, "/provider/"+j.Business.Slug)
 	listURL := absURL(base, "/vakansii")
 	crumbs := serviceCrumbs(base,
-		[2]string{seoServicesHomeHeading, absURL(base, "/")},
+		[2]string{seoServicesCrumb, absURL(base, "/")},
 		[2]string{"Вакансії", listURL},
 		[2]string{j.Title, pageURL})
 	body := newCrawlBody(j.Title, paragraphs...).withSection("", nil, []CrawlLink{

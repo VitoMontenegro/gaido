@@ -7,9 +7,11 @@ const MARK = 'data-gaido-jsonld'
  * Server <script type="application/ld+json"> stays a React child (often inside
  * the layout div). Detaching it here makes the next App Router navigation
  * throw removeChild, because React still owns that node. Clear it in place.
+ * The type must stay a data type: without it the script becomes executable, and when
+ * React later writes new JSON into the node the browser runs it ("Unexpected token ':'").
  */
 function retireServerJsonLd(node: Element) {
-  node.removeAttribute('type')
+  node.setAttribute('type', 'text/plain')
   node.textContent = ''
 }
 

@@ -44,7 +44,7 @@ export default function CatalogMapDialog({ title, query, onClose }: Props) {
     >
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between gap-4 border-b border-divider bg-surface px-5 py-3">
-          <h2 id="catalog-map-title" className="min-w-0 truncate text-base md:text-lg">{title}</h2>
+          <h2 id="catalog-map-title" className="min-w-0 text-base leading-tight md:text-lg">{title}</h2>
           <button type="button" className={cn('btn-primary shrink-0 gap-2 px-4', FOCUS_RING)} onClick={onClose}>
             <XMarkIcon className="h-5 w-5" aria-hidden />
             Сховати мапу

@@ -116,8 +116,8 @@ function Forum({ state }: { state: ForumState }) {
             {intro.map((text) => (
               <p key={text} className="mt-3 text-base text-muted">{text}</p>
             ))}
-            <p className="mt-2">
-              <Link to={FORUM_RULES_PATH} className={cn('link-accent rounded', FOCUS_RING)}>Правила форуму</Link>
+            <p>
+              <Link to={FORUM_RULES_PATH} className={cn('link-accent inline-flex min-h-11 items-center rounded', FOCUS_RING)}>Правила форуму</Link>
             </p>
           </div>
           <Link to={addHref} className={cn('btn-primary min-h-12 shrink-0 px-5 max-sm:w-full', FOCUS_RING)}>Додати оголошення</Link>

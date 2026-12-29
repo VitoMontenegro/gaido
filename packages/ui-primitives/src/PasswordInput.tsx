@@ -4,6 +4,8 @@ type Props = {
   value: string
   onChange: (value: string) => void
   placeholder?: string
+  /** Назва для екранних дикторів, якщо поле не загорнуте в label. */
+  label?: string
   autoComplete?: string
   name?: string
   disabled?: boolean
@@ -28,7 +30,7 @@ function EyeIcon({ open }: { open: boolean }) {
   )
 }
 
-export default function PasswordInput({ value, onChange, placeholder, autoComplete, name, disabled }: Props) {
+export default function PasswordInput({ value, onChange, placeholder, label, autoComplete, name, disabled }: Props) {
   const [visible, setVisible] = useState(false)
 
   return (
@@ -39,6 +41,7 @@ export default function PasswordInput({ value, onChange, placeholder, autoComple
         name={name}
         autoComplete={autoComplete}
         placeholder={placeholder}
+        aria-label={label}
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}

@@ -92,7 +92,7 @@ export default function ClassifiedPage() {
 
       <article className="container-site space-y-6 py-6 md:py-8">
         <header className="space-y-3">
-          <Link to={forumHref({ rubric: item.rubric, category: item.category.slug })} className={cn('link-accent rounded text-sm', FOCUS_RING)}>
+          <Link to={forumHref({ rubric: item.rubric, category: item.category.slug })} className={cn('link-accent inline-flex min-h-11 items-center rounded text-sm', FOCUS_RING)}>
             {item.category.name}
           </Link>
           <h1 className="section-title wrap-anywhere">{item.title}</h1>

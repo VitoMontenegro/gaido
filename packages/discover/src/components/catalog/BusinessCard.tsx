@@ -84,7 +84,8 @@ export default function BusinessCard({ item, icon }: { item: BusinessListItem; i
               <Link
                 to={`${href}?tab=vakansii`}
                 aria-label={`Є вакансії: ${item.jobs_count}, ${item.name}`}
-                className={cn('rounded-md no-underline', FOCUS_RING)}
+                /* Позначка невелика, тож зону натискання розширює ::after. */
+                className={cn('relative rounded-md no-underline after:absolute after:-inset-x-1 after:-inset-y-2.5', FOCUS_RING)}
               >
                 <Badge>
                   <BriefcaseIcon className="h-4 w-4 text-teal" aria-hidden />

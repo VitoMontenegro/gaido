@@ -1,8 +1,8 @@
-import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { seoApi } from '@gaido/api-client/api/seo'
 import { pageTitle } from '@gaido/site-urls/brand'
 import { servicesUrl } from '@gaido/site-urls/site'
+import Breadcrumbs from '../components/Breadcrumbs'
 import ServiceReviewCard from '../components/reviews/ServiceReviewCard'
 import { useServiceReviews } from '../hooks/useServiceReviews'
 import { parseJsonLd, Seo } from '../lib/seo'
@@ -30,11 +30,9 @@ export default function ReviewsPage() {
         noIndex={meta?.no_index || (Boolean(data) && total === 0)}
         jsonLd={parseJsonLd(meta?.json_ld)}
       />
+      <Breadcrumbs schema={false} items={[{ label: 'Відгуки спільноти' }]} />
       <div className="container-site py-6 min-[651px]:py-8">
-        <Link to="/" className="vezu-focus inline-flex min-h-11 items-center gap-1.5 rounded-md font-medium text-teal-deep hover:underline">
-          <span aria-hidden>←</span> Сервіси
-        </Link>
-        <h1 className="section-title mt-2">Відгуки спільноти</h1>
+        <h1 className="section-title">Відгуки спільноти</h1>
 
         {isPending ? (
           <div className="mt-5 h-60 animate-pulse rounded-[18px] bg-sand-100" role="status" aria-label="Завантаження" />

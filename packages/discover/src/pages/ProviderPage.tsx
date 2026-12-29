@@ -112,7 +112,7 @@ export default function ProviderPage() {
   if (!data) {
     const missing = getApiErrorCode(business.error) === 'NOT_FOUND'
     return (
-      <div className="container-site space-y-4 py-16 text-center">
+      <div className="container-site space-y-4 py-16 text-center" role="alert">
         {missing && <Seo title={pageTitle('Бізнес не знайдено')} noIndex />}
         <h1 className="section-title">{missing ? 'Бізнес не знайдено' : 'Не вдалося завантажити сторінку'}</h1>
         <div className="flex flex-wrap justify-center gap-3">

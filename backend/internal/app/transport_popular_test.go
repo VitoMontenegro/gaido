@@ -48,7 +48,9 @@ func newRideEnv(t *testing.T) *rideEnv {
 	})
 	country = e.id(`INSERT INTO countries (slug, name) VALUES ($1, 'Тест') RETURNING id`, tag)
 	region := e.id(`INSERT INTO regions (country_id, slug, name) VALUES ($1, $2, 'Тест') RETURNING id`, country, tag)
-	city := `INSERT INTO cities (country_id, region_id, slug, name) VALUES ($1, $2, $3, $4) RETURNING id`
+	// Пояс явно: без нього місто живе за UTC, і в перші години київської доби
+	// «вчорашній» рейс о 23:59 ще не відправився.
+	city := `INSERT INTO cities (country_id, region_id, slug, name, timezone) VALUES ($1, $2, $3, $4, 'Europe/Kyiv') RETURNING id`
 	e.cityA = e.id(city, country, region, tag+"-a", "Місто А")
 	e.cityB = e.id(city, country, region, tag+"-b", "Місто Б")
 	e.pairAB = domain.TransportRoutePair{From: tag + "-a", To: tag + "-b"}

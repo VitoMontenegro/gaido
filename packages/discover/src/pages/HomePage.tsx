@@ -40,7 +40,6 @@ export default function HomePage() {
     queryFn: () => seoApi.pageMeta(metaPath, window.location.hostname),
     staleTime: 300_000,
   })
-  const paragraphs = meta?.crawl_body?.paragraphs ?? []
 
   useScrollMemory({ ready: !groups.isPending && !popular.isPending && !reviews.isPending })
 
@@ -52,7 +51,7 @@ export default function HomePage() {
   return (
     <>
       <Seo
-        title={meta?.title ?? pageTitle('Сервіси')}
+        title={meta?.title ?? pageTitle('Свої люди та корисні сервіси — у будь-якому місті світу')}
         description={meta?.description ?? SUBTITLE}
         path={meta?.canonical || '/'}
         image={meta?.og_image}
@@ -79,15 +78,7 @@ export default function HomePage() {
           onRetry={() => void popular.refetch()}
         />
         <CommunityReviews items={reviews.data?.items ?? []} />
-        {/* Крок 8: новий CTA замість AddBusinessCta. */}
         <AddBusinessCta />
-        {paragraphs.length > 0 && (
-          <section className="max-w-3xl space-y-3 text-base text-muted">
-            {paragraphs.map((p) => (
-              <p key={p}>{p}</p>
-            ))}
-          </section>
-        )}
         <CatalogFaq items={meta?.crawl_body?.faq ?? []} />
       </div>
     </>

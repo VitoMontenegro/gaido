@@ -17,13 +17,16 @@ type Props = {
   homeTo?: string
   /** Компактний розмір на мобільних, повний — від md (для хедера). */
   compactOnMobile?: boolean
+  /** Логотип під згином (футер) вантажимо ліниво. */
+  lazy?: boolean
 }
 
-function BrandMark({ className, dark = false }: { className?: string; dark?: boolean }) {
+function BrandMark({ className, dark = false, lazy = false }: { className?: string; dark?: boolean; lazy?: boolean }) {
   return (
     <img
       src={dark ? LOGO.light : LOGO.dark}
       alt=""
+      loading={lazy ? 'lazy' : undefined}
       className={cn('shrink-0 object-contain', className)}
       aria-hidden
     />
@@ -37,6 +40,7 @@ export default function BrandLogo({
   asLink = true,
   compact = false,
   compactOnMobile = false,
+  lazy = false,
   homeTo = '/',
 }: Props) {
   const dark = variant === 'inverse' || variant === 'hero'
@@ -68,7 +72,7 @@ export default function BrandLogo({
 
   const body = (
     <>
-      <BrandMark className={markSize} dark={dark} />
+      <BrandMark className={markSize} dark={dark} lazy={lazy} />
       <span className="min-w-0">
         <span className={nameClass}>{SITE_NAME}</span>
         {showTagline && (

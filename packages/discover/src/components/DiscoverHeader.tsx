@@ -135,10 +135,16 @@ export default function DiscoverHeader() {
     // На широкому екрані меню сховане стилями: закриваємо, щоб не лишити сторінку без прокручування.
     const wide = window.matchMedia('(min-width: 851px)')
     const onWide = () => wide.matches && setMenuOpen(false)
+    // Фокус пішов із меню на сторінку під ним — закриваємо, щоб він не зникав за накладкою.
+    const onFocusIn = (e: FocusEvent) => {
+      if (e.target instanceof Element && e.target.closest('main, footer, #cookie-banner')) setMenuOpen(false)
+    }
     window.addEventListener('keydown', onKeyDown)
+    document.addEventListener('focusin', onFocusIn)
     wide.addEventListener('change', onWide)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('focusin', onFocusIn)
       wide.removeEventListener('change', onWide)
     }
   }, [menuOpen])

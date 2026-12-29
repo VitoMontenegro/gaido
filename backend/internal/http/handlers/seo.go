@@ -225,7 +225,8 @@ func (h *Handlers) SitemapXML(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(b.String()))
 }
 
-// writeServicesSitemap — категорії, вакансії, оголошення, непорожні пари з містом і бізнеси каталогу.
+// writeServicesSitemap — категорії, вакансії, оголошення, відгуки, каталог, непорожні групи
+// й пари з містом та бізнеси.
 func (h *Handlers) writeServicesSitemap(ctx context.Context, base, today string, writeURL func(loc, lastmod string)) {
 	if h.Providers != nil {
 		if cats, err := h.Providers.ListCategories(ctx); err == nil {
@@ -261,8 +262,22 @@ func (h *Handlers) writeServicesSitemap(ctx context.Context, base, today string,
 			}
 		}
 	}
+	if h.ServiceReviews != nil {
+		if _, total, err := h.ServiceReviews.ListPublished(ctx, 0, 1, 0); err != nil {
+			h.Log.Error("sitemap: service reviews", "error", err)
+		} else if total > 0 {
+			writeURL(base+"/vidhuky", today)
+		}
+	}
 	if h.Businesses == nil {
 		return
+	}
+	writeURL(base+"/katalog", today)
+	// Порожня група має noindex, тому її тут немає.
+	for _, g := range h.serviceGroupPages(ctx) {
+		if g.Count > 0 {
+			writeURL(base+g.Path, today)
+		}
 	}
 	if pairs, err := h.Businesses.ListCategoryCities(ctx, "", 10000); err != nil {
 		h.Log.Error("sitemap: service cities", "error", err)

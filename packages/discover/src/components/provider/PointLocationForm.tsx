@@ -136,7 +136,7 @@ export default function PointLocationForm({ onSaved }: { onSaved: () => void }) 
       <fieldset className="space-y-1">
         <legend className="text-sm font-medium">Що бачать відвідувачі</legend>
         {(Object.keys(VISIBILITY_LABELS) as AddressVisibility[]).map((value) => (
-          <label key={value} className="flex min-h-10 items-start gap-3 py-1">
+          <label key={value} className="flex min-h-11 items-start gap-3 py-1">
             <input
               type="radio"
               name="address_visibility"

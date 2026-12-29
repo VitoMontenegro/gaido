@@ -33,7 +33,7 @@ function AccountNavLink({ to, children, end }: { to: string; children: React.Rea
       to={to}
       end={end}
       className={({ isActive }) =>
-        `block rounded-xl px-3 py-2 text-sm transition ${isActive ? 'bg-sand-100 font-medium text-ink' : 'text-ink hover:bg-sand-100'}`
+        `flex min-h-11 items-center rounded-xl px-3 py-2 text-sm transition ${isActive ? 'bg-sand-100 font-medium text-ink' : 'text-ink hover:bg-sand-100'}`
       }
     >
       {children}
@@ -47,7 +47,7 @@ export function DiscoverPublicLayout() {
   useSyncGuestFavorites()
   return (
     <LocationProvider>
-      <div className="flex min-h-screen flex-col">
+      <div className="servis-ui flex min-h-screen flex-col">
         <DiscoverHeader />
         <main className="flex-1">
           <ErrorBoundary>
@@ -88,11 +88,11 @@ export function DiscoverAccountLayout() {
 
   return (
     <LocationProvider>
-      <div className="min-h-screen">
+      <div className="servis-ui min-h-screen">
         <DiscoverHeader />
         <div className="container-site grid gap-6 py-8 md:grid-cols-[240px_1fr]">
           <aside className="card h-fit space-y-1 p-4">
-            <Link to="/" className="mb-3 block font-display text-lg font-medium text-ink transition hover:opacity-75">
+            <Link to="/" className="mb-1 flex min-h-11 items-center font-display text-lg font-medium text-ink transition hover:opacity-75">
               ← На головну
             </Link>
             <p className="section-title-sm mb-4">Кабінет</p>
@@ -112,8 +112,8 @@ export function DiscoverAccountLayout() {
                 )}
               </>
             )}
-            <p className="px-3 pt-3 text-xs text-muted-light">{userDisplayName(me)}</p>
-            <button type="button" onClick={logout} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-red-600 transition hover:bg-red-50">
+            <p className="px-3 pt-3 text-xs text-muted">{userDisplayName(me)}</p>
+            <button type="button" onClick={logout} className="mt-3 min-h-11 w-full rounded-xl px-3 py-2 text-left text-red-600 transition hover:bg-red-50">
               Вийти
             </button>
           </aside>
@@ -173,8 +173,8 @@ export function DiscoverAdminLayout() {
               <AccountNavLink to="/downloads?app=web-prod-2026">Деплой</AccountNavLink>
             </>
           )}
-          <p className="px-3 pt-3 text-xs text-muted-light">{userDisplayName(me)}</p>
-          <button type="button" onClick={logout} className="mt-3 w-full rounded-xl px-3 py-2 text-left text-red-600 transition hover:bg-red-50">
+          <p className="px-3 pt-3 text-xs text-muted">{userDisplayName(me)}</p>
+          <button type="button" onClick={logout} className="mt-3 min-h-11 w-full rounded-xl px-3 py-2 text-left text-red-600 transition hover:bg-red-50">
             Вийти
           </button>
         </aside>

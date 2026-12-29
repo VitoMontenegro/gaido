@@ -48,7 +48,7 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
       type="button"
       onClick={onRemove}
       aria-label={`Прибрати: ${label}`}
-      className={cn('inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-xl bg-brand-50 px-3 text-sm text-ink transition hover:bg-brand-100', FOCUS_RING)}
+      className={cn('inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-xl bg-brand-50 px-3 text-sm text-ink transition hover:bg-brand-100', FOCUS_RING)}
     >
       <span className="truncate">{label}</span>
       <XMarkIcon className="h-4 w-4 shrink-0" aria-hidden />

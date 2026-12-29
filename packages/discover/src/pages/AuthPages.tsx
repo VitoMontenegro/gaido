@@ -45,12 +45,12 @@ export default function LoginPage() {
             navigate(pendingReturn() ?? servicesPostLoginUrl(fromPath, roles))
           }}
         />
-        <p className="mt-3 text-center text-sm">
-          <Link to="/forgot-password" className="text-brand-700 hover:underline">Забули пароль?</Link>
+        <p className="mt-1 text-center text-sm">
+          <Link to="/forgot-password" className="inline-flex min-h-11 items-center text-teal-deep hover:underline">Забули пароль?</Link>
         </p>
-        <p className="mt-4 text-center text-sm text-muted">
+        <p className="text-center text-sm text-muted">
           Немає акаунта?{' '}
-          <Link to="/register" className="text-brand-700 hover:underline">Реєстрація</Link>
+          <Link to="/register" className="inline-flex min-h-11 items-center text-teal-deep hover:underline">Реєстрація</Link>
         </p>
       </div>
     </>

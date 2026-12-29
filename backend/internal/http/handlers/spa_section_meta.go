@@ -342,18 +342,34 @@ func (h *Handlers) serviceBusinessLinks(ctx context.Context, base string, params
 	return links, entries, total, err
 }
 
+// serviceReviewsCrawlLimit — перша порція, як у ReviewsPage.
+const serviceReviewsCrawlLimit = 24
+
 // servicesReviewsMeta — усі відгуки /servis/vidhuky; без опублікованих відгуків сторінка noindex.
 func (h *Handlers) servicesReviewsMeta(ctx context.Context, base, defaultImage string) *SpaPageMeta {
 	if h.ServiceReviews == nil {
 		return nil
 	}
-	_, total, err := h.ServiceReviews.ListPublished(ctx, 0, 1, 0)
+	items, total, err := h.ServiceReviews.ListPublished(ctx, 0, serviceReviewsCrawlLimit, 0)
 	if err != nil {
 		h.Log.Error("service reviews meta failed", "error", err)
 	}
 	pageURL := absURL(base, "/vidhuky")
+	reviews := make([]string, 0, len(items))
+	var services []CrawlLink
+	linked := map[string]bool{}
+	for _, rv := range items {
+		author, _ := identity.AuthorName(rv.AuthorFirstName, rv.AuthorLastName)
+		reviews = append(reviews, author+" про «"+rv.ServiceName+"»: "+rv.Body)
+		if !linked[rv.ServiceSlug] {
+			linked[rv.ServiceSlug] = true
+			services = append(services, crawlLink(rv.ServiceName, absURL(base, "/provider/"+rv.ServiceSlug)))
+		}
+	}
 	body := newCrawlBody(seoServicesReviewsHeading, seoServicesReviewsDescription).
-		withSection("", nil, []CrawlLink{crawlLink(seoServicesHomeHeading, absURL(base, "/"))})
+		withSection("", nil, []CrawlLink{crawlLink(seoServicesCrumb, absURL(base, "/"))}).
+		withSection("Відгуки", reviews, nil).
+		withSection("Сервіси з відгуками", nil, services)
 	return (&SpaPageMeta{
 		Title:       pageTitleSuffix(seoServicesReviewsTitle),
 		Description: seoServicesReviewsDescription,
@@ -361,7 +377,7 @@ func (h *Handlers) servicesReviewsMeta(ctx context.Context, base, defaultImage s
 		OgImage:     defaultImage,
 		NoIndex:     err == nil && total == 0,
 		JsonLd: appendJsonLd(nil,
-			buildBreadcrumbJSON(base, serviceCrumbs(base, [2]string{seoServicesHomeHeading, absURL(base, "/")}, [2]string{seoServicesReviewsHeading, pageURL})),
+			buildBreadcrumbJSON(base, serviceCrumbs(base, [2]string{seoServicesCrumb, absURL(base, "/")}, [2]string{seoServicesReviewsHeading, pageURL})),
 		),
 	}).withBody(body)
 }
@@ -375,7 +391,7 @@ func (h *Handlers) servicesCatalogMeta(ctx context.Context, base, defaultImage s
 	categories, _ := h.serviceCategoryLinks(ctx, base)
 	links, entries, _, _ := h.serviceBusinessLinks(ctx, base, postgres.BusinessParams{})
 	body := newCrawlBody(seoServicesCatalogHeading, seoServicesCatalogDescription).
-		withSection("", nil, []CrawlLink{crawlLink(seoServicesHomeHeading, absURL(base, "/"))}).
+		withSection("", nil, []CrawlLink{crawlLink(seoServicesCrumb, absURL(base, "/"))}).
 		withSection("Категорії", nil, categories).
 		withSection("Бізнеси", nil, links)
 	return (&SpaPageMeta{
@@ -384,7 +400,7 @@ func (h *Handlers) servicesCatalogMeta(ctx context.Context, base, defaultImage s
 		Canonical:   pageURL,
 		OgImage:     defaultImage,
 		JsonLd: appendJsonLd(nil,
-			buildBreadcrumbJSON(base, serviceCrumbs(base, [2]string{seoServicesHomeHeading, absURL(base, "/")}, [2]string{seoServicesCatalogHeading, pageURL})),
+			buildBreadcrumbJSON(base, serviceCrumbs(base, [2]string{seoServicesCrumb, absURL(base, "/")}, [2]string{seoServicesCatalogHeading, pageURL})),
 			buildLinkItemListJSON(seoServicesCatalogHeading, entries),
 		),
 	}).withBody(body)
@@ -397,7 +413,12 @@ func (h *Handlers) servicesHomeMeta(ctx context.Context, base, defaultImage stri
 		paidContacts, _ = h.Settings.GetBool(ctx, "guide_placement_payments_enabled", false)
 	}
 	faq := servicesHomeFAQ(paidContacts)
-	body := newCrawlBody(seoServicesHomeHeading, splitParagraphs(portalHubServicesText)...).
+	catalogLinks := []CrawlLink{crawlLink("Усі сервіси", absURL(base, "/katalog"))}
+	for _, g := range h.serviceGroupPages(ctx) {
+		catalogLinks = append(catalogLinks, crawlLink(g.Name, absURL(base, g.Path)))
+	}
+	body := newCrawlBody(seoServicesHomeHeading, seoServicesHomeDescription).
+		withSection("Каталог", nil, catalogLinks).
 		withSection("Категорії", nil, links).
 		withSection("Вакансії та оголошення", nil, []CrawlLink{
 			crawlLink(seoVacanciesHeading, absURL(base, "/vakansii")),
@@ -410,11 +431,25 @@ func (h *Handlers) servicesHomeMeta(ctx context.Context, base, defaultImage stri
 		Canonical:   absURL(base, "/"),
 		OgImage:     defaultImage,
 		JsonLd: appendJsonLd(nil,
-			buildBreadcrumbJSON(base, serviceCrumbs(base, [2]string{seoServicesHomeHeading, absURL(base, "/")})),
+			buildBreadcrumbJSON(base, serviceCrumbs(base, [2]string{seoServicesCrumb, absURL(base, "/")})),
 			buildLinkItemListJSON("Категорії", entries),
 			buildFaqPageJSON(faq),
 		),
 	}).withBody(body)
+}
+
+// serviceGroupPages — групи з власною сторінкою. Група з однієї категорії живе на
+// сторінці категорії.
+func (h *Handlers) serviceGroupPages(ctx context.Context) []domain.CategoryGroup {
+	if h.Businesses == nil {
+		return nil
+	}
+	groups, err := h.Businesses.ListCategoryGroups(ctx)
+	if err != nil {
+		h.Log.Error("services meta: category groups", "error", err)
+		return nil
+	}
+	return slices.DeleteFunc(groups, func(g domain.CategoryGroup) bool { return g.Path != "/"+g.Slug })
 }
 
 // serviceCrumbs — крихти розділу: головна сайту й далі переданий шлях.
@@ -452,8 +487,8 @@ func (h *Handlers) serviceCategoryMeta(ctx context.Context, base, defaultImage, 
 	heading, desc, paragraphs := serviceCategoryPageCopy(cat.Slug, cat.Name, cityName)
 	catURL := absURL(base, "/"+cat.Slug)
 	pageURL := catURL
-	crumbs := serviceCrumbs(base, [2]string{seoServicesHomeHeading, absURL(base, "/")}, [2]string{cat.Name, catURL})
-	navigation := []CrawlLink{crawlLink(seoServicesHomeHeading, absURL(base, "/"))}
+	crumbs := serviceCrumbs(base, [2]string{seoServicesCrumb, absURL(base, "/")}, [2]string{cat.Name, catURL})
+	navigation := []CrawlLink{crawlLink(seoServicesCrumb, absURL(base, "/"))}
 	if citySlug != "" {
 		pageURL = catURL + "/" + citySlug
 		crumbs = append(crumbs, [2]string{cityName, pageURL})
@@ -517,10 +552,13 @@ func (h *Handlers) serviceGroupMeta(ctx context.Context, base, defaultImage, gro
 	}
 
 	heading, desc, paragraphs := serviceCategoryPageCopy(group.Slug, group.Name, cityName)
+	if citySlug == "" {
+		heading, desc, paragraphs = serviceGroupPageCopy(group.Name)
+	}
 	groupURL := absURL(base, "/"+group.Slug)
 	pageURL := groupURL
-	crumbs := serviceCrumbs(base, [2]string{seoServicesHomeHeading, absURL(base, "/")}, [2]string{group.Name, groupURL})
-	navigation := []CrawlLink{crawlLink(seoServicesHomeHeading, absURL(base, "/"))}
+	crumbs := serviceCrumbs(base, [2]string{seoServicesCrumb, absURL(base, "/")}, [2]string{group.Name, groupURL})
+	navigation := []CrawlLink{crawlLink(seoServicesCrumb, absURL(base, "/"))}
 	if citySlug != "" {
 		pageURL = groupURL + "/" + citySlug
 		crumbs = append(crumbs, [2]string{cityName, pageURL})
@@ -611,8 +649,8 @@ func (h *Handlers) businessPageMeta(ctx context.Context, base, defaultImage, slu
 		ogImage = images[0]
 	}
 
-	crumbs := serviceCrumbs(base, [2]string{seoServicesHomeHeading, absURL(base, "/")})
-	navigation := []CrawlLink{crawlLink(seoServicesHomeHeading, absURL(base, "/"))}
+	crumbs := serviceCrumbs(base, [2]string{seoServicesCrumb, absURL(base, "/")})
+	navigation := []CrawlLink{crawlLink(seoServicesCrumb, absURL(base, "/"))}
 	if c := profile.Category; c != nil {
 		catURL := absURL(base, "/"+c.Slug)
 		crumbs = append(crumbs, [2]string{c.Name, catURL})

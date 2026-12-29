@@ -144,7 +144,7 @@ export default function BusinessForm({ initial, categories, isNew, sharedWithCar
         <legend className="form-field-label">Як ви працюєте</legend>
         <div className="flex flex-wrap gap-x-6 gap-y-1">
           {Object.entries(FORMAT_LABELS).map(([format, label]) => (
-            <label key={format} className="flex min-h-10 items-center gap-2">
+            <label key={format} className="flex min-h-11 items-center gap-2">
               <input
                 type="checkbox"
                 className="h-5 w-5 accent-ink"

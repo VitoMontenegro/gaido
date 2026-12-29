@@ -334,7 +334,7 @@ function Catalog({ state }: { state: CatalogState }) {
                 <li key={link.href}>
                   <Link
                     to={sectionPath(link)}
-                    className={cn('inline-flex min-h-10 items-center rounded-xl border border-border bg-surface px-3 text-base text-ink no-underline transition hover:bg-sand-100', FOCUS_RING)}
+                    className={cn('inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 text-base text-ink no-underline transition hover:bg-sand-100', FOCUS_RING)}
                   >
                     {link.label}
                   </Link>

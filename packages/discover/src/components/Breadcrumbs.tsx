@@ -45,13 +45,13 @@ export default function Breadcrumbs({ items, schema: withSchema = true }: Props)
   return (
     <>
       <div className="border-b border-divider">
-        <nav className="container-site py-4 text-sm text-stone-500" aria-label="Навігаційний ланцюжок">
+        <nav className="container-site py-1 text-sm text-stone-500" aria-label="Навігаційний ланцюжок">
           <ol className="flex flex-wrap items-center">
             {trail.map((item, index) => (
-              <li key={`${item.to ?? 'current'}-${item.label}`} className="flex items-center">
+              <li key={`${item.to ?? 'current'}-${item.label}`} className="flex min-h-11 items-center">
                 {index > 0 && <span className="mx-2 text-stone-400" aria-hidden="true">/</span>}
                 {item.to ? (
-                  <Link to={item.to} className="hover:text-brand-700">
+                  <Link to={item.to} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded hover:text-brand-700">
                     {item.label}
                   </Link>
                 ) : (

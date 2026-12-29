@@ -142,7 +142,7 @@ func (h *Handlers) forumMeta(ctx context.Context, base, defaultImage string, par
 
 func forumCrumbs(base string, tail ...[2]string) [][2]string {
 	return serviceCrumbs(base, append([][2]string{
-		{seoServicesHomeHeading, absURL(base, "/")},
+		{seoServicesCrumb, absURL(base, "/")},
 		{forumLabel, absURL(base, forumHome.path)},
 	}, tail...)...)
 }
@@ -173,7 +173,7 @@ func (h *Handlers) forumListMeta(ctx context.Context, base, defaultImage string,
 	var nav []CrawlLink
 	crumbs := forumCrumbs(base)
 	if page.rubric == "" {
-		nav = append(nav, crawlLink(seoServicesHomeHeading, absURL(base, "/")))
+		nav = append(nav, crawlLink(seoServicesCrumb, absURL(base, "/")))
 	} else {
 		nav = append(nav, crawlLink(forumHome.heading, absURL(base, forumHome.path)))
 		crumbs = forumCrumbs(base, [2]string{page.label, pageURL})

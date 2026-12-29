@@ -48,12 +48,13 @@ export default function ForgotPasswordForm() {
         className="input"
         type="email"
         autoComplete="email"
+        aria-label="Email"
         placeholder="Email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         required
       />
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <button type="submit" className="btn-accent w-full" disabled={pending}>
         Надіслати посилання
       </button>

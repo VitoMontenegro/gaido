@@ -50,17 +50,19 @@ export default function ResetPasswordForm({ onSuccess }: { onSuccess: (accessTok
     <form onSubmit={submit} className="card space-y-4">
       <PasswordInput
         autoComplete="new-password"
+        label="Новий пароль"
         placeholder="Новий пароль (мін. 8 символів)"
         value={password}
         onChange={setPassword}
       />
       <PasswordInput
         autoComplete="off"
+        label="Повторіть пароль"
         placeholder="Повторіть пароль"
         value={passwordConfirm}
         onChange={setPasswordConfirm}
       />
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <button type="submit" className="btn-accent w-full" disabled={pending}>
         Зберегти пароль
       </button>
@@ -156,7 +158,7 @@ export function ChangePasswordForm() {
           disabled={pending}
         />
       </label>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       {saved && !error && (
         <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800" role="status">
           Пароль змінено.

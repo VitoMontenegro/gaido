@@ -59,6 +59,17 @@ func (e *bizEnv) hostPage(host, path string) (seoPage, string) {
 	return decodeJSON[seoPage](e.t, res.body), string(res.body)
 }
 
+func hasLink(p seoPage, href string) bool {
+	for _, s := range p.CrawlBody.Sections {
+		for _, l := range s.Links {
+			if l.Href == href {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // jsonLD повертає блоки розмітки за @type.
 func jsonLD(t *testing.T, p seoPage) map[string]map[string]any {
 	t.Helper()
@@ -79,12 +90,36 @@ func TestServicesSEO_catalogPages(t *testing.T) {
 
 	root, _ := e.page("/servis")
 	ld := jsonLD(t, root)
-	if root.CrawlBody.H1 != "Українські бізнеси та послуги" || root.Canonical != seoBase+"/" ||
-		ld["BreadcrumbList"] == nil || ld["ItemList"] == nil || ld["FAQPage"] == nil || len(root.CrawlBody.FAQ) != 4 {
+	const heading = "Свої люди та корисні сервіси — у будь-якому місті світу"
+	if root.CrawlBody.H1 != heading || root.Title != heading+" | Gaido UA" || root.Canonical != seoBase+"/" ||
+		ld["BreadcrumbList"] == nil || ld["ItemList"] == nil || ld["FAQPage"] == nil || len(root.CrawlBody.FAQ) != 8 {
 		t.Fatalf("root: %+v", root)
 	}
-	if !strings.Contains(strings.Join(root.JsonLd, ""), "Як розмістити вакансію?") {
-		t.Error("root FAQ must explain how to post a vacancy")
+	// Розмітка FAQPage і видимий текст — з одного джерела.
+	questions, _ := ld["FAQPage"]["mainEntity"].([]any)
+	if len(questions) != len(root.CrawlBody.FAQ) {
+		t.Fatalf("faq json-ld: %d", len(questions))
+	}
+	for i, q := range questions {
+		if q.(map[string]any)["name"] != root.CrawlBody.FAQ[i].Question {
+			t.Errorf("faq %d: %v", i, q)
+		}
+	}
+	for _, question := range []string{"Як знайти потрібний сервіс?", "Як звʼязатися з власником сервісу?",
+		"Як додати свій бізнес у каталог?", "Як залишити відгук?", "Як розмістити вакансію?", "Як розмістити оголошення?"} {
+		if !strings.Contains(strings.Join(root.JsonLd, ""), question) {
+			t.Errorf("root FAQ misses %q", question)
+		}
+	}
+	for _, path := range []string{"/katalog", "/vakansii", "/forum", "/transport"} {
+		if !hasLink(root, seoBase+path) {
+			t.Errorf("home page misses a link to %s", path)
+		}
+	}
+	// Крихти не гублять префікс розділу.
+	items, _ := ld["BreadcrumbList"]["itemListElement"].([]any)
+	if last := items[len(items)-1].(map[string]any); last["name"] != "Сервіси" || last["item"] != seoBase+"/" {
+		t.Errorf("home crumb: %v", last)
 	}
 
 	var categories []string
@@ -258,5 +293,52 @@ func TestServicesSEO_catalogAndGroups(t *testing.T) {
 		if p, _ := e.page(path); p.Found {
 			t.Errorf("%s must be unknown: %+v", path, p)
 		}
+	}
+}
+
+func TestServicesSEO_sitemapCatalogGroupsReviews(t *testing.T) {
+	e := newSEOEnv(t)
+	e.add(bizSpec{"Авто", "moderation", "auto", e.cityA, false})
+	provider, _ := e.add(bizSpec{"Салон", "moderation", "beauty", e.cityA, false})
+
+	sitemap := func() string {
+		return string(smokeRequest(t, e.a, http.MethodGet, "/sitemap.xml", nil, "", nil).body)
+	}
+	has := func(body, path string) bool { return strings.Contains(body, "<loc>"+seoBase+path+"</loc>") }
+
+	// Спершу прибираємо чужі відгуки, інакше «без відгуків» не перевірити.
+	e.exec(`UPDATE platform_reviews SET status = 'REJECTED', reject_reason = $1
+		WHERE target_type IN ('provider','offering') AND status = 'PUBLISHED'`, e.tag)
+	t.Cleanup(func() {
+		e.exec(`UPDATE platform_reviews SET status = 'PUBLISHED', reject_reason = '' WHERE reject_reason = $1`, e.tag)
+	})
+	body := sitemap()
+	if !has(body, "/katalog") || !has(body, "/transport") || has(body, "/vidhuky") {
+		t.Errorf("sitemap without reviews: %s", body)
+	}
+	// Група з однієї категорії не має окремої адреси.
+	for _, path := range []string{"/orenda-zhytla", "/krasa-ta-kosmetolohiia", "/yurydychni-posluhy"} {
+		if has(body, path) {
+			t.Errorf("sitemap has %s", path)
+		}
+	}
+	// Інші host, ніж в інших тестах, — щоб не отримати відповідь із кешу.
+	if p, _ := e.hostPage("www.gaido-ua.com", "/servis/vidhuky"); !p.Found || !p.NoIndex {
+		t.Errorf("empty reviews page: %+v", p)
+	}
+
+	author := e.id(`INSERT INTO users (email, login, password_hash) VALUES ($1 || '@test.local', $1, 'x') RETURNING id`, e.tag+"_reviewer")
+	t.Cleanup(func() {
+		e.exec(`DELETE FROM platform_reviews WHERE author_id = $1`, author)
+		e.exec(`DELETE FROM users WHERE id = $1`, author)
+	})
+	e.exec(`INSERT INTO platform_reviews (author_id, target_type, target_id, rating, body, status)
+		VALUES ($1, 'provider', $2, 5, 'Чудовий салон, дякую', 'PUBLISHED')`, author, provider)
+	if body = sitemap(); !has(body, "/vidhuky") {
+		t.Errorf("sitemap misses /vidhuky: %s", body)
+	}
+	p, raw := e.hostPage("staging.gaido-ua.com", "/servis/vidhuky")
+	if p.NoIndex || !strings.Contains(raw, "Чудовий салон") || jsonLD(t, p)["BreadcrumbList"] == nil {
+		t.Errorf("reviews page: %s", raw)
 	}
 }

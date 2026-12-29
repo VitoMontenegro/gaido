@@ -73,12 +73,12 @@ export function RegisterForm({ asGuide = false }: { asGuide?: boolean } = {}) {
   return (
     <form onSubmit={submit} className="card space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <input className="input" autoComplete="given-name" placeholder="Імʼя" value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} />
-        <input className="input" autoComplete="family-name" placeholder="Прізвище" value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} />
+        <input className="input" autoComplete="given-name" aria-label="Імʼя" placeholder="Імʼя" value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} />
+        <input className="input" autoComplete="family-name" aria-label="Прізвище" placeholder="Прізвище" value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} />
       </div>
-      <input className="input" type="email" name="email" autoComplete="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-      <PasswordInput name="password" autoComplete="new-password" placeholder="Пароль (мін. 8 символів)" value={form.password} onChange={(password) => setForm({ ...form, password })} />
-      <PasswordInput name="password_confirm" autoComplete="off" placeholder="Повторіть пароль" value={form.password_confirm} onChange={(password_confirm) => setForm({ ...form, password_confirm })} />
+      <input className="input" type="email" name="email" autoComplete="email" aria-label="Email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+      <PasswordInput name="password" autoComplete="new-password" label="Пароль" placeholder="Пароль (мін. 8 символів)" value={form.password} onChange={(password) => setForm({ ...form, password })} />
+      <PasswordInput name="password_confirm" autoComplete="off" label="Повторіть пароль" placeholder="Повторіть пароль" value={form.password_confirm} onChange={(password_confirm) => setForm({ ...form, password_confirm })} />
       <div className="space-y-3 border-t border-divider pt-4">
         <ConsentCheckbox checked={form.accept_privacy} onChange={(accept_privacy) => setForm({ ...form, accept_privacy })}>
           Ознайомлений(-на) з{' '}
@@ -101,7 +101,7 @@ export function RegisterForm({ asGuide = false }: { asGuide?: boolean } = {}) {
           </ConsentCheckbox>
         )}
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <button type="submit" className="btn-accent w-full" disabled={!canSubmit}>
         Створити акаунт
       </button>
@@ -169,7 +169,7 @@ export function LoginForm({ onSuccess }: { onSuccess?: (token: string, roles: st
       {oauthHint === 'email' && (
         <form onSubmit={sendOAuthEmail} className="space-y-3 rounded-xl bg-sand-50 p-3">
           <p className="text-sm">Підтвердіть email, щоб завершити реєстрацію.</p>
-          <input className="input" type="email" required placeholder="Email" value={oauthEmail} onChange={(e) => setOauthEmail(e.target.value)} />
+          <input className="input" type="email" required aria-label="Email" placeholder="Email" value={oauthEmail} onChange={(e) => setOauthEmail(e.target.value)} />
           <ConsentCheckbox checked={privacy} onChange={setPrivacy}>
             Політика конфіденційності
           </ConsentCheckbox>
@@ -184,10 +184,10 @@ export function LoginForm({ onSuccess }: { onSuccess?: (token: string, roles: st
       {oauthHint === 'rate' && <p className="text-sm text-red-600">Забагато спроб входу. Зачекайте хвилину і натисніть «Продовжити з Google» ще раз.</p>}
       {oauthHint === 'link' && <p className="text-sm text-stone-600">Цей email уже є в Gaido. Увійдіть через Google або з паролем.</p>}
       <form onSubmit={submit} className="space-y-4" autoComplete="off">
-        <input className="input" name="login" autoComplete="off" placeholder="Логін або email" value={login} onChange={(e) => setLogin(e.target.value)} />
-        <PasswordInput name="password" autoComplete="current-password" placeholder="Пароль" value={password} onChange={setPassword} />
+        <input className="input" name="login" autoComplete="off" aria-label="Логін або email" placeholder="Логін або email" value={login} onChange={(e) => setLogin(e.target.value)} />
+        <PasswordInput name="password" autoComplete="current-password" label="Пароль" placeholder="Пароль" value={password} onChange={setPassword} />
         {confirmHint && <p className="text-sm text-red-600">{confirmHint}</p>}
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
         <button type="submit" className="btn-accent w-full">Увійти</button>
       </form>
       {/* Вхід через Google/Facebook може створити новий акаунт — згода показується текстом біля кнопок. */}
@@ -226,7 +226,7 @@ export function IdentitiesCard() {
         <button type="button" className="btn-secondary" onClick={() => unlink('facebook')}>Відключити Facebook</button>
       ) : null}
       <OAuthButtons acceptPrivacy={privacy} acceptSiteRules={site} intent="link" />
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
     </div>
   )
 }
