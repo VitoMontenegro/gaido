@@ -3,7 +3,7 @@ import type { ServiceCategoryGroup } from '@gaido/api-client/api/types/discover'
 import { catalogHref } from '../../lib/catalogUrl'
 import ServiceIcon from './ServiceIcon'
 
-const GRID = 'grid grid-cols-2 gap-2.5 min-[640px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-7'
+const GRID = 'grid grid-cols-2 gap-2.5 min-[640px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 min-[1440px]:grid-cols-7'
 const SKELETON_COUNT = 14
 
 type Props = {
@@ -50,7 +50,7 @@ export default function CategoryGroupGrid({ groups, loading, failed, onRetry }: 
                 to={group.path}
                 className="vezu-focus card-flat clickable flex h-full min-h-18 items-center gap-2 px-2.5 py-3 text-ink no-underline shadow-[0_6px_24px_rgba(19,58,73,0.06)] sm:gap-3 sm:px-3.5 xl:gap-2 xl:px-2.5"
               >
-                <ServiceIcon name={group.icon_key} className="h-7 w-7 text-[#009d95]" />
+                <ServiceIcon name={group.icon_key} className="h-7 w-7 shrink-0 text-[#009d95]" />
                 <span className="min-w-0 text-sm font-medium leading-snug wrap-break-word">{group.name}</span>
               </Link>
             </li>

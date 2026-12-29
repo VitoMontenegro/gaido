@@ -708,13 +708,13 @@
    * На телефоні вертикальний кадр лежить під меню, текст — нижче обличчя.
    */
   .servis-hero {
-    @apply relative isolate z-10 text-white;
+    /* Підказки пошуку мають бути вище карток під банером. */
+    @apply relative text-white;
     background: #0b252e;
   }
 
   .servis-hero__img {
     position: absolute;
-    z-index: -20;
     top: 88px;
     left: 0;
     width: 100%;
@@ -727,11 +727,11 @@
   .servis-hero__shade {
     position: absolute;
     inset: 0;
-    z-index: -10;
     background: linear-gradient(#0b252e 88px, transparent 150px, transparent calc(60px + 36vw), #0b252e calc(88px + 56vw));
   }
 
   .servis-hero__content {
+    position: relative;
     padding-top: calc(88px + 46vw);
     padding-bottom: calc(24px + 4vw);
   }

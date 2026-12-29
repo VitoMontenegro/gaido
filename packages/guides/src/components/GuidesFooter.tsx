@@ -70,7 +70,7 @@ export default function GuidesFooter() {
                 links: [
                   { label: 'Стати організатором туру', url: '/register/organizer' },
                   { label: 'Кабінет організатора', url: '/account/tours' },
-                  { label: 'Правила користування платформою', url: '/legal/terms' },
+                  { label: 'Правила користування платформою', url: '/legal/site-rules' },
                   { label: 'Політика конфіденційності', url: '/legal/privacy' },
                 ],
               }

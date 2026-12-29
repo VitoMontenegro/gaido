@@ -86,7 +86,7 @@ function Forum({ state }: { state: ForumState }) {
   // Тексти готує Go. Фільтри не мають власних адрес для пошуковиків: canonical веде на весь список.
   const metaQuery = usePageMeta(rubricPath(state.rubric))
   const meta = metaQuery.data
-  const heading = meta?.crawl_body?.h1 ?? (metaQuery.isError ? label : '')
+  const heading = meta?.crawl_body?.h1?.trim() || label
   const intro = meta?.crawl_body?.paragraphs ?? []
   const addHref = state.rubric ? `${NEW_CLASSIFIED_PATH}?rubric=${state.rubric}` : NEW_CLASSIFIED_PATH
 
