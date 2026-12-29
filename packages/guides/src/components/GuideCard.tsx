@@ -121,7 +121,11 @@ export default function GuideCard({
   )
   if (!linked) return <div className={className}>{body}</div>
   return (
-    <Link to={`/guide/${guide.slug}`} className={className}>
+    <Link
+      to={`/guide/${guide.slug}`}
+      className={className}
+      onClick={() => void trackCatalogEvent({ event_type: 'guide_card_click', guide_id: guide.id })}
+    >
       {body}
     </Link>
   )
