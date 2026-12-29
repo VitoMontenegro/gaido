@@ -24,7 +24,7 @@ function TourReviewQuote({ review }: { review: Review }) {
   const logo = review.organizer_logo_url || review.guide_avatar_url
 
   return (
-    <article className="flex h-full flex-col rounded-[20px] bg-white p-[18px] shadow-[0_3px_24px_rgba(0,0,0,0.07)] md:p-5">
+    <article className="card-flat flex h-full flex-col p-[18px] shadow-[0_3px_24px_rgba(0,0,0,0.07)] md:p-5">
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="font-bold text-stone-900">{review.author_name?.trim() || 'Мандрівник'}</span>
@@ -132,7 +132,7 @@ export default function TourReviewsBlock() {
         </div>
         <Link
           to="/reviews?type=tours"
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-teal px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-dark md:w-auto"
+          className="btn-primary min-h-11 w-full rounded-full px-5 py-3 text-sm font-semibold md:w-auto"
         >
           Усі відгуки про тури →
         </Link>

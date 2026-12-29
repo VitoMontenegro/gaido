@@ -104,58 +104,6 @@ func isPortalHome(host, path string) bool {
 	}
 }
 
-func (h *Handlers) portalHomePageMeta(ctx context.Context) *SpaPageMeta {
-	apex := h.publicBaseURL()
-	defaultImage := apex + "/api/v1/media/public/d2b27d81f09874a08b4dc3293fe67f2e.webp"
-	hub := h.LoadPortalHubContent(ctx)
-	title := strings.TrimSpace(hub.Title)
-	if title == "" {
-		title = seoPortalHomeTitle
-	}
-	lead := strings.TrimSpace(hub.Lead)
-	if lead == "" {
-		lead = seoPortalHomeLead
-	}
-	body := newCrawlBody(title, lead)
-	for _, card := range hub.Cards {
-		href := ""
-		switch card.ID {
-		case "guides":
-			href = absURL(apex, "/svit/")
-		case "transport":
-			href = absURL(apex, "/vezu/")
-		case "services":
-			href = absURL(apex, "/servis/")
-		}
-		body = body.withSection(card.Title, splitParagraphs(card.Text), []CrawlLink{crawlLink(card.Title, href)})
-	}
-	if h.Reviews != nil {
-		if reviews, err := h.Reviews.ListRecentPublished(ctx, 3, 0); err == nil && len(reviews) > 0 {
-			var paragraphs []string
-			for _, review := range reviews {
-				name := strings.TrimSpace(review.AuthorName)
-				if name == "" {
-					name = "Мандрівник"
-				}
-				text := strings.TrimSpace(review.Text)
-				if text == "" {
-					text = "Без коментаря"
-				}
-				paragraphs = append(paragraphs, fmt.Sprintf("%s · %d з 5: %s", name, review.Rating, text))
-			}
-			body = body.withSection("Відгуки про гідів та екскурсії", paragraphs, []CrawlLink{crawlLink("Усі відгуки", apex+"/svit/reviews")})
-		}
-	}
-	body = body.withFAQ(portalHomeFAQ())
-	return (&SpaPageMeta{
-		Title:       pageTitleSuffix(title),
-		Description: seoPortalHomeDescription,
-		Canonical:   strings.TrimRight(apex, "/") + "/",
-		OgImage:     defaultImage,
-		JsonLd:      h.portalHomePageJsonLd(ctx, apex, apex+"/svit"),
-	}).withBody(body)
-}
-
 func isPortalNewsHost(host string) bool {
 	switch normalizeHost(host) {
 	case "gaido-ua.com", "www.gaido-ua.com", "staging.gaido-ua.com", "localhost", "127.0.0.1":
@@ -214,6 +162,15 @@ func (h *Handlers) resolveNewsMeta(ctx context.Context, path, base string) *SpaP
 		OgImage:     img,
 		JsonLd:      h.newsArticleJsonLd(a, base),
 	}).withBody(newCrawlBody(a.Title, append([]string{a.Excerpt}, htmlParagraphs(a.BodyHTML)...)...))
+}
+
+// svitAboutVisible — той самий перемикач, що ховає блок «Про нас» на сторінці /svit.
+func (h *Handlers) svitAboutVisible(ctx context.Context) bool {
+	if h.Settings == nil {
+		return false
+	}
+	visible, err := h.Settings.GetBool(ctx, keySvitAboutVisible, false)
+	return err == nil && visible
 }
 
 func (h *Handlers) ResolveSpaPageMeta(ctx context.Context, host, path string) *SpaPageMeta {
@@ -307,7 +264,7 @@ func (h *Handlers) resolveSpaPageMeta(ctx context.Context, host, path string) *S
 		}
 		body = body.withSection("Фаворити мандрівників", nil, guideCrawlLinks(base, guides))
 		body = body.withSection("Популярні напрямки", nil, destinationCrawlLinks(base, destinations))
-		if content.AboutText != "" || content.AboutTitle != "" {
+		if h.svitAboutVisible(ctx) && (content.AboutText != "" || content.AboutTitle != "") {
 			aboutTitle := content.AboutTitle
 			if aboutTitle == "" {
 				aboutTitle = "Про нас"
@@ -390,30 +347,6 @@ func (h *Handlers) resolveSpaPageMeta(ctx context.Context, host, path string) *S
 			OgImage:     defaultImage,
 			JsonLd:      h.simpleBreadcrumbJsonLd(base, "Форуми", "/forums"),
 		}).withBody(newCrawlBody(seoForumsHeading, seoForumsDescription).withSection("", nil, links))
-	case path == "/about":
-		about := h.LoadAboutContent(ctx)
-		title := about.HeroEyebrow
-		if title == "" {
-			title = "Про Gaido"
-		}
-		desc := about.HeroLead
-		if desc == "" {
-			desc = seoAboutFallbackDescription
-		}
-		body := newCrawlBody(title, append([]string{about.HeroTitle, desc}, about.Story...)...)
-		if about.Belief != "" {
-			body = body.withSection("", []string{about.Belief}, nil)
-		}
-		audienceParas := compactParagraphs(append([]string{about.AudienceLead}, audienceParagraphs(about.Audience)...))
-		body = body.withSection(about.AudienceTitle, audienceParas, nil)
-		body = body.withSection("", compactParagraphs([]string{about.Mission, about.Tagline, about.Closing, about.Disclaimer}), nil)
-		return (&SpaPageMeta{
-			Title:       pageTitleSuffix(title),
-			Description: desc,
-			Canonical:   base + "/about",
-			OgImage:     defaultImage,
-			JsonLd:      h.simpleBreadcrumbJsonLd(base, title, "/about"),
-		}).withBody(body)
 	case path == "/favorites":
 		return &SpaPageMeta{
 			Title:       pageTitleSuffix("Обране"),

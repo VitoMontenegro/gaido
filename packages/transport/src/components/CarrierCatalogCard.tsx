@@ -34,7 +34,7 @@ export default function CarrierCatalogCard({ carrier }: { carrier: CarrierProfil
   const [nearest, ...others] = carrier.trips ?? []
 
   return (
-    <article className="min-w-0 space-y-3 rounded-2xl bg-surface p-4 shadow-[0_4px_24px_rgba(0,0,0,0.05)]">
+    <article className="card-flat min-w-0 space-y-3 p-4 shadow-[0_4px_24px_rgba(0,0,0,0.05)]">
       <div className="flex gap-3">
         <CarrierAvatar carrier={carrier} className="h-16 w-16 shrink-0 rounded-2xl object-cover" />
         <div className="min-w-0 [overflow-wrap:anywhere]">

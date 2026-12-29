@@ -618,17 +618,18 @@ func (r *ExcursionRepo) CountPublicEnriched(ctx context.Context, cityID *int64, 
 	return total, err
 }
 
-func (r *ExcursionRepo) ListPublicEnrichedNewest(ctx context.Context, limit int) ([]domain.ExcursionView, error) {
+// ListPublicEnrichedNewest — від нових до старих. Порожній countrySlug — усі країни.
+func (r *ExcursionRepo) ListPublicEnrichedNewest(ctx context.Context, countrySlug string, limit int) ([]domain.ExcursionView, error) {
 	sql := `SELECT ` + excursionSelectColsAliased + `,
 			` + excursionCityCols + `,
 			` + PublicGuideIdentityCols("g") + excursionReviewRatingCols + `
 		FROM excursions e
 		JOIN guide_profiles g ON g.id=e.guide_id
 		` + excursionCityJoins + `
-		WHERE e.status=$1 AND g.status=$2
+		WHERE e.status=$1 AND g.status=$2 AND ($4 = '' OR co.slug=$4)
 		ORDER BY e.created_at DESC, e.id DESC
 		LIMIT $3`
-	rows, err := r.db.Pool.Query(ctx, sql, domain.ExcursionPublished, domain.GuideStatusActive, limit)
+	rows, err := r.db.Pool.Query(ctx, sql, domain.ExcursionPublished, domain.GuideStatusActive, limit, countrySlug)
 	if err != nil {
 		return nil, err
 	}

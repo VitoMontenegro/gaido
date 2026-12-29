@@ -81,7 +81,7 @@ function BookingsList({ incoming }: { incoming?: boolean }) {
               <p role="alert" className="text-sm text-red-700">{formatApiError(updateStatus.error)}</p>
             )}
             {!incoming && (
-              <Link to={ridePath(b)} className="text-sm text-teal hover:underline">Переглянути рейс →</Link>
+              <Link to={ridePath(b)} className="text-sm text-teal-deep hover:underline">Переглянути рейс →</Link>
             )}
             {!incoming && <BookingReview booking={b} />}
           </li>

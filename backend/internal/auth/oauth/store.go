@@ -31,6 +31,9 @@ type Transaction struct {
 	UserID       int64  `json:"user_id,omitempty"`
 	AcceptPriv   bool   `json:"accept_privacy"`
 	AcceptSite   bool   `json:"accept_site_rules"`
+	AcceptPlace  bool   `json:"accept_placement_rules,omitempty"`
+	// Role — роль зі сторінки реєстрації; порожня під час звичайного входу.
+	Role string `json:"role,omitempty"`
 }
 
 type Onboarding struct {
@@ -43,6 +46,8 @@ type Onboarding struct {
 	ReturnURL string `json:"return_url"`
 	AcceptPriv bool  `json:"accept_privacy"`
 	AcceptSite bool  `json:"accept_site_rules"`
+	AcceptPlace bool `json:"accept_placement_rules,omitempty"`
+	Role string `json:"role,omitempty"`
 }
 
 type Store struct {

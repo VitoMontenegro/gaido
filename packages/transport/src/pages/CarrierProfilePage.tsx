@@ -64,7 +64,7 @@ export default function CarrierProfilePage() {
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="section-title-sm">{title}</h1>
-              <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-800">{typeName}</span>
+              <span className="badge-teal">{typeName}</span>
               {carrier.verified_ukrainian && (
                 <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-800">🇺🇦 верифікований</span>
               )}
@@ -97,7 +97,7 @@ export default function CarrierProfilePage() {
             <h2 className="font-medium text-ink">Транспорт</h2>
             <ul className="grid gap-3 sm:grid-cols-2">
               {carrier.vehicles.map((v) => (
-                <li key={v.id} className="rounded-lg border border-sand-200 p-3 text-sm">
+                <li key={v.id} className="card-flat p-3 text-sm">
                   {v.photo_url && <img src={resolveMediaUrl(v.photo_url)} alt="" className="mb-2 h-32 w-full rounded-lg object-cover" />}
                   <p className="font-medium">{v.brand} {v.model}{v.year ? ` (${v.year})` : ''}</p>
                   <p className="text-muted">{plural(v.seats, 'місце', 'місця', 'місць')} · {vehicleTypeNames[v.vehicle_type] ?? v.vehicle_type}</p>

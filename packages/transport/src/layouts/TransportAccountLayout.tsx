@@ -19,7 +19,7 @@ function AccountNavLink({ to, children, end }: { to: string; children: React.Rea
       to={to}
       end={end}
       className={({ isActive }) =>
-        `block min-h-11 rounded-xl px-3 py-3 text-sm transition ${isActive ? 'bg-sand-100 font-medium text-ink' : 'text-ink hover:bg-sand-100'}`
+        `block min-h-11 rounded-xl px-3 py-3 text-sm transition ${isActive ? 'bg-teal-deep font-medium text-white' : 'text-ink hover:bg-tint'}`
       }
     >
       {children}
@@ -91,7 +91,7 @@ export function TransportAccountLayout() {
                   <AccountNavLink to="/account/documents">Документи</AccountNavLink>
                   <AccountNavLink to="/account/rides">Мої рейси</AccountNavLink>
                   {carrier?.provider_id && (
-                    <Link to={`/reviews?provider_id=${carrier.provider_id}`} className="block min-h-11 rounded-xl px-3 py-3 text-sm text-ink hover:bg-sand-100">
+                    <Link to={`/reviews?provider_id=${carrier.provider_id}`} className="block min-h-11 rounded-xl px-3 py-3 text-sm text-ink hover:bg-tint">
                       Відгуки
                     </Link>
                   )}
@@ -106,10 +106,10 @@ export function TransportAccountLayout() {
                   <AccountNavLink to="/account/settings">Налаштування</AccountNavLink>
                 </>
               )}
-              <Link to="/" className="block min-h-11 rounded-xl px-3 py-3 text-sm text-ink hover:bg-sand-100">
+              <Link to="/" className="block min-h-11 rounded-xl px-3 py-3 text-sm text-ink hover:bg-tint">
                 Пошук рейсів
               </Link>
-              <button type="button" className="mt-2 min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm text-muted hover:bg-sand-100" onClick={() => logout()}>
+              <button type="button" className="mt-2 min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm text-muted hover:bg-tint" onClick={() => logout()}>
                 Вийти
               </button>
             </aside>

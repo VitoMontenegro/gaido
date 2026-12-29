@@ -22,8 +22,8 @@ export default function AccountNavLink({
         const blocked = exceptPrefixes?.some((p) => pathname === p || pathname.startsWith(`${p}/`))
         const extra = alsoPrefixes?.some((p) => pathname === p || pathname.startsWith(`${p}/`))
         return (isActive || extra) && !blocked
-          ? 'block rounded-xl bg-ink px-3 py-2 text-sm font-medium text-white'
-          : 'block rounded-xl px-3 py-2 text-sm text-ink transition hover:bg-sand-100'
+          ? 'block rounded-xl bg-teal-deep px-3 py-2 text-sm font-medium text-white'
+          : 'block rounded-xl px-3 py-2 text-sm text-ink transition hover:bg-tint'
       }}
     >
       {children}

@@ -37,7 +37,7 @@ export function RegisterTouristPage() {
       <div className="container-site max-w-md py-12">
         <h1 className="section-title-sm mb-2">Реєстрація мандрівника</h1>
         <p className="mb-6 text-sm text-muted">Створіть акаунт, щоб зберігати обране та залишати відгуки.</p>
-        <RegisterForm />
+        <RegisterForm role="traveler" />
         <p className="mt-4 text-center text-sm text-muted">
           Хочете проводити екскурсії?{' '}
           <Link to="/register/guide" className="text-brand-700 hover:underline">Реєстрація гіда</Link>
@@ -54,7 +54,7 @@ export function RegisterGuidePage() {
       <div className="container-site max-w-md py-12">
         <h1 className="section-title-sm mb-2">Реєстрація гіда</h1>
         <p className="mb-6 text-sm text-muted">Після підтвердження email акаунт отримає роль гіда, і ви одразу перейдете до заповнення профілю.</p>
-        <RegisterForm asGuide />
+        <RegisterForm role="guide" />
         <p className="mt-4 text-center text-sm text-muted">
           Шукаєте екскурсію?{' '}
           <Link to="/register" className="text-brand-700 hover:underline">Реєстрація мандрівника</Link>

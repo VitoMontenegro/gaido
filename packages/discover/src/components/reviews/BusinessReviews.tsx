@@ -13,7 +13,7 @@ import { FOCUS_RING } from '../catalog/focusRing'
 import ServiceReviewCard from './ServiceReviewCard'
 import ServiceReviewForm from './ServiceReviewForm'
 
-const PANEL = 'rounded-[28px] border border-divider bg-surface p-5 md:p-6'
+const PANEL = 'card-flat p-5 md:p-6'
 const PAGE_SIZE = 6
 
 const STATUS_TEXT: Record<ServiceReviewStatus, string> = {
@@ -28,7 +28,7 @@ function PublishedReviews({ businessId }: { businessId: number }) {
   const { items, data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError, refetch } =
     useServiceReviews(PAGE_SIZE, businessId)
 
-  if (isPending) return <div className="h-40 animate-pulse rounded-[18px] bg-sand-100" role="status" aria-label="Завантаження відгуків" />
+  if (isPending) return <div className="h-40 animate-pulse rounded-3xl bg-sand-100" role="status" aria-label="Завантаження відгуків" />
   if (isError && !data) {
     return (
       <div className={cn(PANEL, 'space-y-3')} role="alert">
@@ -105,7 +105,7 @@ function MemberReview({ businessId, userId }: { businessId: number; userId: numb
   })
 
   if (account.isPending || mine.isPending) {
-    return <div className="h-40 animate-pulse rounded-[28px] bg-sand-100" role="status" aria-label="Завантаження" />
+    return <div className="h-40 animate-pulse rounded-3xl bg-sand-100" role="status" aria-label="Завантаження" />
   }
   // Якщо кабінет не відповів, власника однаково зупинить сервер.
   const ownId = account.data?.profile?.id ?? account.data?.draft?.profile.id

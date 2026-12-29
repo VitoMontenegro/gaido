@@ -262,7 +262,7 @@ export default function CountriesDirectory({
                 aria-pressed={!activeLetter}
                 className={cn(
                   'min-h-8 rounded-lg px-2.5 text-sm font-medium transition',
-                  !activeLetter ? 'bg-teal text-white' : 'text-ink hover:bg-sand-100',
+                  !activeLetter ? 'bg-teal-deep text-white' : 'text-ink hover:bg-tint',
                 )}
                 onClick={() => setLetter(null)}
               >
@@ -280,8 +280,8 @@ export default function CountriesDirectory({
                     aria-pressed={pressed}
                     className={cn(
                       'min-h-8 min-w-7 rounded-md px-1 text-sm font-medium transition',
-                      pressed && 'bg-teal/10 text-teal',
-                      enabled && !pressed && 'text-ink hover:text-teal',
+                      pressed && 'bg-teal-deep text-white',
+                      enabled && !pressed && 'text-ink hover:bg-tint',
                       !enabled && 'cursor-default text-muted-light',
                     )}
                     onClick={() => setLetter((current) => (current === char ? null : char))}
@@ -326,7 +326,7 @@ export default function CountriesDirectory({
             <li key={`${city.countrySlug}-${city.slug}`}>
               <Link
                 to={`/city/${city.slug}`}
-                className="flex items-center gap-3 px-4 py-3 transition hover:bg-sand-50"
+                className="flex items-center gap-3 px-4 py-3 transition hover:bg-tint"
               >
                 <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sand-100">
                   {city.cover_image_url ? (
@@ -341,7 +341,7 @@ export default function CountriesDirectory({
                   )}
                 </span>
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">{city.name}</span>
-                <ChevronRightIcon className="h-4 w-4 shrink-0 text-muted-light" aria-hidden />
+                <ChevronRightIcon className="h-4 w-4 shrink-0 text-teal-deep" aria-hidden />
               </Link>
             </li>
           ))}
@@ -367,7 +367,7 @@ export default function CountriesDirectory({
                   aria-checked={active}
                   className={cn(
                     'inline-flex min-h-9 items-center rounded-full px-3.5 text-sm font-medium transition',
-                    active ? 'bg-teal text-white' : 'bg-surface text-ink hover:bg-sand-100',
+                    active ? 'bg-teal-deep text-white' : 'bg-surface text-ink hover:bg-tint',
                   )}
                   onClick={() => setRegion(option.id)}
                 >
@@ -416,7 +416,7 @@ export default function CountriesDirectory({
             <section className="mt-8 lg:hidden" aria-label="Популярні напрямки">
               <div className="mb-4 flex items-baseline justify-between gap-3">
                 <h2 className="section-title-sm">Популярні напрямки</h2>
-                <button type="button" className="link-accent text-sm normal-case" onClick={scrollToCountries}>
+                <button type="button" className="link-more text-sm normal-case" onClick={scrollToCountries}>
                   Дивитись усі
                 </button>
               </div>
@@ -533,7 +533,7 @@ export default function CountriesDirectory({
           )}
 
           {!isHome && (
-          <section className="mt-12 overflow-hidden rounded-3xl bg-surface px-6 py-8 md:flex md:items-center md:justify-between md:gap-8 md:px-10">
+          <section className="card-flat mt-12 overflow-hidden px-6 py-8 md:flex md:items-center md:justify-between md:gap-8 md:px-10">
             <div>
               <h2 className="section-title-sm">Шукаєте україномовного гіда?</h2>
               <p className="mt-2 max-w-xl text-base text-muted">
@@ -555,7 +555,7 @@ function CountryRow({ country }: { country: CountryCatalogItem }) {
   return (
     <Link
       to={`/countries/${country.slug}`}
-      className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-sand-50"
+      className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-tint"
     >
       <CountryFlag slug={country.slug} name={country.name} />
       <span className="min-w-0 flex-1">
@@ -564,21 +564,21 @@ function CountryRow({ country }: { country: CountryCatalogItem }) {
           {placeStats(country.city_count, country.excursion_count)}
         </span>
       </span>
-      <ChevronRightIcon className="h-4 w-4 shrink-0 text-muted-light" aria-hidden />
+      <ChevronRightIcon className="h-4 w-4 shrink-0 text-teal-deep" aria-hidden />
     </Link>
   )
 }
 
 function CountryCard({ country, cities }: { country: CountryCatalogItem; cities: CountryCatalogCity[] }) {
   return (
-    <article className="h-full overflow-hidden rounded-2xl border border-divider bg-white shadow-[0_1px_3px_rgba(15,26,40,0.06)]">
+    <article className="card-flat h-full overflow-hidden shadow-[0_1px_3px_rgba(15,26,40,0.06)]">
       <Link
         to={`/countries/${country.slug}`}
-        className="flex items-center gap-3 px-4 py-3 transition hover:bg-sand-50"
+        className="flex items-center gap-3 px-4 py-3 transition hover:bg-tint"
       >
         <CountryFlag slug={country.slug} name={country.name} />
         <span className="min-w-0 flex-1 truncate font-medium text-ink">{country.name}</span>
-        <ChevronRightIcon className="h-4 w-4 shrink-0 text-muted-light" aria-hidden />
+        <ChevronRightIcon className="h-4 w-4 shrink-0 text-teal-deep" aria-hidden />
       </Link>
       {cities.length > 0 && (
         <ul className="flex flex-wrap gap-x-3 gap-y-1 px-4 pb-3">

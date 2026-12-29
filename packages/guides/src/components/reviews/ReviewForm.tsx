@@ -168,7 +168,7 @@ export default function ReviewForm({
         {photos.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {photos.map((key) => (
-              <div key={key} className="relative h-16 w-16 overflow-hidden rounded-lg border border-stone-200">
+              <div key={key} className="relative h-16 w-16 overflow-hidden rounded-lg border border-frame">
                 <img src={resolveMediaUrl(key)} alt="" className="h-full w-full object-cover" />
                 <button
                   type="button"

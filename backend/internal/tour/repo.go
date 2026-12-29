@@ -40,6 +40,9 @@ const publicDepartureSQL = `d.status = 'approved' AND d.start_date >= ` + todayS
 const publicTourSQL = `t.status = 'PUBLISHED' AND o.status = 'active' AND EXISTS (
 	SELECT 1 FROM tour_departures d WHERE d.tour_id = t.id AND ` + publicDepartureSQL + `)`
 
+// PublicTourSQL — та сама умова для запитів інших пакетів (аліаси t — tours, o — tour_organizers).
+const PublicTourSQL = publicTourSQL
+
 type Repo struct{ pool *pgxpool.Pool }
 
 func NewRepo(pool *pgxpool.Pool) *Repo { return &Repo{pool: pool} }
@@ -721,6 +724,8 @@ type PublicQuery struct {
 	DaysMin     *int
 	DaysMax     *int
 	OrganizerID int64
+	// ActiveOwner прибирає тури організаторів, які видалили акаунт.
+	ActiveOwner bool
 	Sort        string
 	Limit       int
 	Offset      int
@@ -780,6 +785,9 @@ func (r *Repo) ListPublic(ctx context.Context, q PublicQuery) ([]*Tour, int, err
 	}
 	if q.OrganizerID > 0 {
 		where = append(where, `t.organizer_id = `+arg(q.OrganizerID))
+	}
+	if q.ActiveOwner {
+		where = append(where, `EXISTS (SELECT 1 FROM users u WHERE u.id = o.user_id AND u.deleted_at IS NULL)`)
 	}
 	whereSQL := " WHERE " + strings.Join(where, " AND ")
 

@@ -275,7 +275,7 @@ export default function OrganizerTourEditPage() {
 
   return (
     <div className="space-y-4">
-      <Link to="/account/tours/list" className="text-sm text-teal hover:underline">
+      <Link to="/account/tours/list" className="text-sm text-teal-deep hover:underline">
         ← Мої тури
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -576,7 +576,7 @@ export default function OrganizerTourEditPage() {
                         aria-pressed={on}
                         disabled={locked}
                         className={`cursor-pointer select-none rounded-full border px-3 py-1.5 text-sm font-medium transition ${
-                          on ? 'border-teal bg-teal text-white shadow-xs' : 'border-border bg-surface text-ink hover:border-teal/60'
+                          on ? 'border-teal-deep bg-teal-deep text-white shadow-xs' : 'border-border bg-surface text-ink hover:bg-tint'
                         }`}
                         onClick={() => toggleCategory(c.id)}
                       >

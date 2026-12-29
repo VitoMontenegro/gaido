@@ -95,7 +95,7 @@ export default function VacanciesPage() {
           ))}
         </header>
 
-        <div className="space-y-4 rounded-[28px] border border-divider bg-surface p-4 shadow-[0_2px_10px_rgba(0,0,0,0.04)] md:p-5">
+        <div className="space-y-4 card-flat p-4 shadow-[0_2px_10px_rgba(0,0,0,0.04)] md:p-5">
           <label className="block space-y-1.5 sm:max-w-md">
             <span className="block text-sm font-medium text-ink">Категорія</span>
             <select className="input" value={knownCategory ? state.category : ''} onChange={(e) => update({ category: e.target.value })}>
@@ -128,11 +128,11 @@ export default function VacanciesPage() {
           {list.isPending ? (
             <div className={GRID} aria-hidden>
               {Array.from({ length: 6 }, (_, i) => (
-                <div key={i} className="h-56 animate-pulse rounded-[28px] bg-sand-100" />
+                <div key={i} className="h-56 animate-pulse rounded-3xl bg-sand-100" />
               ))}
             </div>
           ) : list.isError && items.length === 0 ? (
-            <div className="rounded-[28px] border border-divider bg-surface px-5 py-12 text-center" role="alert">
+            <div className="card-flat px-5 py-12 text-center" role="alert">
               <p className="text-lg font-medium text-ink">Не вдалося завантажити вакансії</p>
               <p className="mt-2 text-muted">Перевірте зʼєднання з інтернетом і спробуйте ще раз.</p>
               <button type="button" className={cn('btn-primary mt-6 px-5', FOCUS_RING)} onClick={() => void list.refetch()}>
@@ -140,7 +140,7 @@ export default function VacanciesPage() {
               </button>
             </div>
           ) : items.length === 0 ? (
-            <div className="rounded-[28px] border border-divider bg-surface px-5 py-12 text-center">
+            <div className="card-flat px-5 py-12 text-center">
               <p className="mx-auto max-w-md text-lg font-medium text-ink">
                 {filtered ? 'За цими умовами вакансій немає' : 'Поки що вакансій немає'}
               </p>

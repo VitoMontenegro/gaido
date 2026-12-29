@@ -78,6 +78,7 @@ const VALIDATION_MESSAGE_UA: Record<string, string> = {
   'privacy policy must be accepted': 'Потрібна згода з політикою конфіденційності',
   'site rules must be accepted': 'Потрібна згода з правилами сайту',
   'placement rules must be accepted': 'Потрібна згода з правилами розміщення',
+  'unknown role': 'Невідома роль. Поверніться до вибору ролі й спробуйте ще раз',
   'upload failed': 'Не вдалося завантажити файл',
   'unsupported image format': 'Формат зображення не підтримується',
   'file too large': 'Файл занадто великий',

@@ -70,7 +70,7 @@ export default function StopRow({ stop, index, count, base, errors, onChange, on
   const label = 'text-sm font-medium xl:sr-only'
 
   return (
-    <li className="space-y-3 rounded-2xl border border-border p-3" aria-label={name}>
+    <li className="card-flat space-y-3 p-3" aria-label={name}>
       <p className="font-medium xl:hidden">{name}</p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_9.5rem_7.5rem_4.5rem_4.5rem] xl:items-start">
         <div className="space-y-1">
@@ -192,7 +192,7 @@ export default function StopRow({ stop, index, count, base, errors, onChange, on
         <button type="button" className={small} disabled={first} onClick={() => onMove(-1)} aria-label={`${name}: вище`}>↑</button>
         <button type="button" className={small} disabled={last} onClick={() => onMove(1)} aria-label={`${name}: нижче`}>↓</button>
         {count > 2 && onRemove && (
-          <button type="button" className={small} onClick={onRemove} aria-label={`${name}: видалити`}>Видалити</button>
+          <button type="button" className={`${small} text-red-700`} onClick={onRemove} aria-label={`${name}: видалити`}>Видалити</button>
         )}
       </div>}
     </li>

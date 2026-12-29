@@ -11,7 +11,7 @@ function AccountNavLink({ to, children }: { to: string; children: React.ReactNod
     <NavLink
       to={to}
       className={({ isActive }) =>
-        `block rounded-xl px-3 py-2 text-sm transition ${isActive ? 'bg-sand-100 font-medium text-ink' : 'text-ink hover:bg-sand-100'}`
+        `block rounded-xl px-3 py-2 text-sm transition ${isActive ? 'bg-teal-deep font-medium text-white' : 'text-ink hover:bg-tint'}`
       }
     >
       {children}
@@ -59,7 +59,7 @@ export function TransportAdminLayout() {
       <TransportHeader />
       <div className="container-site grid gap-6 py-8 md:grid-cols-[240px_1fr]">
         <aside className="card h-fit space-y-1 p-4">
-          <Link to="/" className="mb-3 block font-display text-lg font-medium text-ink transition hover:opacity-75">
+          <Link to="/" className="mb-3 block font-display text-lg font-medium text-teal-deep transition hover:opacity-75">
             ← На головну Vezu
           </Link>
           {isModerator && <AccountNavLink to="/moderator">Модератор</AccountNavLink>}

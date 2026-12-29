@@ -41,8 +41,8 @@ export default function ReviewPhotosGallery({ excursionId, guideId, tourId, type
   return <section className="mb-8 min-w-0" aria-label="Фотографії мандрівників">
     <h3 className={compact ? "mb-3 text-base font-semibold text-stone-900" : "mb-3 text-xl font-bold text-stone-900"}>{title || (compact ? "Фотографії мандрівників" : "Галерея фото мандрівників")}</h3>
     <div className={toursLayout ? "grid grid-cols-4 gap-2 min-[900px]:grid-cols-11" : compact ? "grid grid-cols-4 gap-2 sm:grid-cols-8 lg:grid-cols-11" : "grid grid-cols-4 gap-2 sm:grid-cols-8"}>
-      {preview.map((item, i) => <button key={`${item.review_id}-${item.public_key}-${i}`} type="button" onClick={() => openImageGallery(urls, i)} aria-label={`Відкрити фото ${i + 1}`} className={`${!toursLayout && compact && i >= 3 ? i >= 7 ? "hidden lg:block" : "hidden sm:block" : toursLayout && i >= 7 ? "hidden min-[900px]:block" : ""} aspect-square overflow-hidden rounded-2xl bg-stone-100`}>
-        <img src={urls[i]} alt="" loading="lazy" className="h-full w-full object-cover transition duration-200 hover:scale-105" />
+      {preview.map((item, i) => <button key={`${item.review_id}-${item.public_key}-${i}`} type="button" onClick={() => openImageGallery(urls, i)} aria-label={`Відкрити фото ${i + 1}`} className={`${!toursLayout && compact && i >= 3 ? i >= 7 ? "hidden lg:block" : "hidden sm:block" : toursLayout && i >= 7 ? "hidden min-[900px]:block" : ""} clickable-photo aspect-square overflow-hidden rounded-2xl bg-stone-100`}>
+        <img src={urls[i]} alt="" loading="lazy" className="h-full w-full object-cover" />
       </button>)}
       {showAllTile && <button type="button" onClick={() => setOpen(true)} aria-label={`Усі фото: ${total}`} className={`${!toursLayout && compact && total <= 7 ? "sm:hidden" : toursLayout && total <= 10 ? "min-[900px]:hidden" : compact && total <= 10 ? "lg:hidden" : ""} relative aspect-square overflow-hidden rounded-2xl bg-stone-800 text-white`}>
         <img src={urls[compact ? Math.min(10, urls.length - 1) : 7]} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-40" />

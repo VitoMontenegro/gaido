@@ -65,7 +65,7 @@ export function InfoHubPage() {
                 key={c.slug}
                 to={on ? '/info' : `/info/${c.slug}`}
                 className={`rounded-2xl border p-3.5 transition ${
-                  on ? 'border-teal bg-teal text-white' : 'border-border bg-surface text-ink hover:border-teal'
+                  on ? 'border-teal-deep bg-teal-deep text-white' : 'border-border bg-surface text-ink hover:bg-tint'
                 }`}
               >
                 <p className="font-semibold">{c.title}</p>
@@ -122,11 +122,11 @@ export function InfoHubPage() {
                 <Link
                   key={it.id}
                   to={`/info/${catSlug}/${it.slug}`}
-                  className="group card flex h-full flex-col overflow-hidden p-0 transition hover:shadow-md"
+                  className="card clickable flex h-full flex-col overflow-hidden p-0"
                 >
                   {cover && (
                     <div className="aspect-16/9 w-full overflow-hidden bg-sand-100">
-                      <img src={cover} alt={it.title} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
+                      <img src={cover} alt={it.title} loading="lazy" className="h-full w-full object-cover" />
                     </div>
                   )}
                   <div className="flex flex-1 flex-col p-4">
@@ -134,7 +134,7 @@ export function InfoHubPage() {
                       {it.country_name && <span className="font-medium text-teal">{it.country_name}</span>}
                       {it.verified_at && <span>Перевірено: {fmtDate(it.verified_at)}</span>}
                     </div>
-                    <h2 className="mt-1.5 font-display text-lg font-bold text-ink group-hover:text-teal">{it.title}</h2>
+                    <h2 className="mt-1.5 font-display text-lg font-bold text-ink">{it.title}</h2>
                     {it.excerpt && <p className="mt-1.5 line-clamp-3 text-sm text-muted">{it.excerpt}</p>}
                     {it.source_name && <p className="mt-auto pt-3 text-xs text-muted-light">Джерело: {it.source_name}</p>}
                   </div>
@@ -169,7 +169,7 @@ export function InfoArticlePage() {
     return (
       <div className="container-site py-10">
         <p className="text-red-600">Матеріал не знайдено.</p>
-        <Link to="/info" className="mt-3 inline-block text-teal hover:underline">
+        <Link to="/info" className="mt-3 inline-block text-teal-deep hover:underline">
           ← До розділу «Корисна інформація»
         </Link>
       </div>
@@ -242,7 +242,7 @@ export function InfoArticlePage() {
         )}
 
         {article.source_url && (
-          <div className="mt-8 rounded-2xl border border-border bg-sand-50 p-4 text-sm">
+          <div className="mt-8 card text-sm">
             <p className="font-medium text-ink">Офіційне джерело</p>
             <a
               href={article.source_url}

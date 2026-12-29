@@ -31,7 +31,7 @@ export default function DiscoverFooter() {
   return (
     <footer className="pb-5 pt-8">
       <div className="container-site">
-        <div className="grid gap-x-7 gap-y-4 rounded-[26px] bg-surface px-4.5 pb-3 pt-5 min-[651px]:grid-cols-2 min-[651px]:px-7.5 min-[651px]:pt-6 min-[961px]:grid-cols-[1.45fr_1fr_1fr_1fr]">
+        <div className="grid gap-x-7 gap-y-4 rounded-[26px] border border-frame bg-surface px-4.5 pb-3 pt-5 min-[651px]:grid-cols-2 min-[651px]:px-7.5 min-[651px]:pt-6 min-[961px]:grid-cols-[1.45fr_1fr_1fr_1fr]">
           <div className="min-w-0">
             <BrandLogo showTagline lazy className="vezu-focus rounded-md" />
             {/* Типовий опис повторює гасло під логотипом. */}

@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { catalogApi } from '@gaido/api-client/api/catalog'
+import { useMe } from '@gaido/api-client/hooks/useAuth'
 import { formatApiError } from '@gaido/api-client/api/http'
+
+/** Хто може додати місто: так само вирішує сервер (POST /account/geo/cities). */
+const CITY_AUTHORS = ['ROLE_GUIDE', 'ROLE_PROVIDER', 'ROLE_CARRIER', 'ROLE_ADMIN']
 
 type Props = {
   value?: number
@@ -23,6 +27,8 @@ export default function GeoCityPicker({
   onPendingChange,
 }: Props) {
   const qc = useQueryClient()
+  const { data: me } = useMe()
+  const canAddCity = me?.roles.some((role) => CITY_AUTHORS.includes(role)) ?? false
   const [countrySlug, setCountrySlug] = useState(defaultCountrySlug)
   const [customName, setCustomName] = useState('')
   const [showCustom, setShowCustom] = useState(false)
@@ -115,7 +121,10 @@ export default function GeoCityPicker({
         </select>
       </div>
 
-      {countrySlug && (
+      {countrySlug && !canAddCity && (
+        <p className="text-sm text-muted">Немає потрібного міста? Оберіть найближче зі списку.</p>
+      )}
+      {countrySlug && canAddCity && (
         <div className="space-y-2">
           {!showCustom ? (
             <button

@@ -21,8 +21,8 @@ export default function FavoriteBusinessCard({ item, to, href }: Props) {
   const link = 'rounded text-ink no-underline after:absolute after:inset-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#e99f07]'
 
   return (
-    <article className="card relative flex items-start gap-3 transition hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
-      {cover && <img src={cover} alt="" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-2xl object-cover" />}
+    <article className="card relative flex items-start gap-3 transition-colors hover:bg-tint">
+      {cover && <img src={cover} alt="" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-2xl border border-frame object-cover" />}
       <div className="min-w-0 flex-1">
         <p className="text-xs text-stone-500">{item.category_name ?? 'Сервіс'}</p>
         <h3 className="font-display font-semibold wrap-anywhere">

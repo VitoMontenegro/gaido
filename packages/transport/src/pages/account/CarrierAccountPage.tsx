@@ -98,7 +98,7 @@ export default function CarrierAccountPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="section-title-sm">Мій профіль</h1>
         {slug && profile && (
-          <Link to={`/carriers/${slug}`} className="text-sm text-brand-700 hover:underline">
+          <Link to={`/carriers/${slug}`} className="text-sm text-teal-deep hover:underline">
             Публічний профіль →
           </Link>
         )}
@@ -131,7 +131,7 @@ export default function CarrierAccountPage() {
             {types.map((type) => (
               <label
                 key={type}
-                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm ${form.carrier_type === type ? 'border-brand-500 bg-brand-50' : 'border-sand-200'}`}
+                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm ${form.carrier_type === type ? 'border-teal-deep bg-tint' : 'border-border transition-colors hover:bg-tint'}`}
               >
                 <input type="radio" name="carrier_type" checked={form.carrier_type === type} onChange={() => patch({ carrier_type: type })} />
                 {carrierTypeNames[type]}

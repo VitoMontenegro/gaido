@@ -27,7 +27,7 @@ export default function StatCard({ label, value, hint, tone = 'default', onClick
       <p className="text-sm text-stone-600">{label}</p>
       <p className="font-display mt-1 text-2xl font-bold md:text-3xl">{value ?? '—'}</p>
       {hint && <p className="mt-1 text-xs opacity-80">{hint}</p>}
-      {interactive && <p className="mt-2 text-xs font-medium opacity-70">Відкрити список →</p>}
+      {interactive && <p className="mt-2 text-xs font-medium text-teal-deep">Відкрити список →</p>}
     </div>
   )
 }

@@ -58,7 +58,7 @@ function DocumentField({ doc, maxBytes }: { doc: CarrierDocument; maxBytes: numb
         <div className="space-y-2 rounded-lg bg-sand-100 p-3 text-sm">
           <p>Видалити файл? Відновити його не можна.{doc.required && ' Без нього значок не показується.'}</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-accent min-h-11" disabled={busy} onClick={() => remove.mutate()}>Видалити</button>
+            <button type="button" className="btn-primary btn-danger min-h-11" disabled={busy} onClick={() => remove.mutate()}>Видалити</button>
             <button type="button" className="btn-secondary min-h-11" disabled={busy} onClick={() => setConfirming(false)}>Скасувати</button>
           </div>
         </div>

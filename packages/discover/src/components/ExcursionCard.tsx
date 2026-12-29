@@ -30,7 +30,7 @@ export default function ExcursionCard({ e, compact }: { e: ExcursionItem; compac
     return (
       <Link
         to={`/excursion/${e.slug}`}
-        className="group flex h-full flex-col overflow-hidden rounded-2xl bg-surface transition hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]"
+        className="card-flat clickable flex h-full flex-col overflow-hidden"
       >
         <ExcursionCover
           cover={e.cover_image_url}
@@ -43,7 +43,7 @@ export default function ExcursionCard({ e, compact }: { e: ExcursionItem; compac
           {e.city_name && (
             <p className="line-clamp-1 text-xs text-muted-light">{e.city_name}</p>
           )}
-          <p className="mt-0.5 line-clamp-2 font-semibold normal-case leading-snug text-ink group-hover:text-blue-600">
+          <p className="mt-0.5 line-clamp-2 font-semibold normal-case leading-snug text-ink">
             {e.title}
           </p>
           <ExcursionPreviewDescription text={previewText} className="mt-1.5" />
@@ -59,7 +59,7 @@ export default function ExcursionCard({ e, compact }: { e: ExcursionItem; compac
   return (
     <Link
       to={`/excursion/${e.slug}`}
-      className="group card flex h-full flex-col overflow-hidden p-0 transition hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)]"
+      className="card clickable flex h-full flex-col overflow-hidden p-0"
     >
       <ExcursionCover
         cover={e.cover_image_url}
@@ -74,7 +74,7 @@ export default function ExcursionCard({ e, compact }: { e: ExcursionItem; compac
             {e.city_name && (
               <p className="text-sm text-muted-light">{e.city_name}</p>
             )}
-            <h3 className="mt-1 font-display text-base font-medium uppercase leading-snug text-ink group-hover:text-brand-700">
+            <h3 className="mt-1 font-display text-base font-medium uppercase leading-snug text-ink">
               {e.title}
             </h3>
           </div>

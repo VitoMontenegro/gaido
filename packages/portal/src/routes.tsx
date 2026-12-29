@@ -3,6 +3,7 @@ import { Navigate, Route, useLocation, useParams } from 'react-router-dom'
 import { RoleGate } from '@gaido/ui-primitives/RoleGate'
 import ExternalRedirect from '@gaido/ui-primitives/ExternalRedirect'
 import { lazyImport } from '@gaido/ui-primitives/lazyImport'
+import HomeSkeleton from '@gaido/portal-shell/components/home/HomeSkeleton'
 import { guidesUrl, redirectToGuides, servicesUrl } from '@gaido/site-urls/site'
 
 export function PageFallback() {
@@ -44,7 +45,7 @@ const DeployPage = lazyImport(() => import('@gaido/portal-shell/pages/DeployPage
 export function portalPublicRoutes() {
   return (
     <>
-      <Route index element={<Lazy><PortalHomePage /></Lazy>} />
+      <Route index element={<Suspense fallback={<HomeSkeleton />}><PortalHomePage /></Suspense>} />
       <Route path="guides" element={<GuidesCanonicalRedirect />} />
       <Route path="guides/*" element={<GuidesCanonicalRedirect />} />
       <Route path="guide/:slug" element={<GuidesCanonicalRedirect />} />
@@ -68,7 +69,7 @@ export function portalPublicRoutes() {
       <Route path="places" element={<PortalHomeRedirect />} />
       <Route path="help" element={<PortalHomeRedirect />} />
       <Route path="looking" element={<PortalHomeRedirect />} />
-      <Route path="about" element={<PortalHomeRedirect />} />
+      <Route path="about" element={<Navigate to="/#about" replace />} />
       <Route path="login" element={<Lazy><LoginPage /></Lazy>} />
       <Route path="forgot-password" element={<Lazy><ForgotPasswordPage /></Lazy>} />
       <Route path="reset-password" element={<Lazy><ResetPasswordPage /></Lazy>} />

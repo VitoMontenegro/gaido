@@ -22,7 +22,7 @@ export default function CarrierPanel({ ride, name }: { ride: TransportListing; n
   const hasTerms = Boolean(trip?.trip_type || trip?.takes_parcels != null || trip?.extra_info || ride.description)
 
   return (
-    <section aria-labelledby="carrier-name" className="space-y-5 rounded-3xl bg-surface p-5 shadow-[0_4px_24px_rgba(0,0,0,0.05)] [overflow-wrap:anywhere] md:p-6">
+    <section aria-labelledby="carrier-name" className="card-flat space-y-5 p-5 shadow-[0_4px_24px_rgba(0,0,0,0.05)] [overflow-wrap:anywhere] md:p-6">
       <div className="space-y-1">
         <h2 id="carrier-name" className="font-display text-2xl font-bold uppercase text-ink">{name}</h2>
         {about && <p className="text-muted">{about}</p>}

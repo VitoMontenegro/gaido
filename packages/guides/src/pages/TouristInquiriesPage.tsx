@@ -25,7 +25,7 @@ export default function TouristInquiriesPage() {
         <ul className="space-y-2">
           {items.map((inq) => (
             <li key={inq.id}>
-              <Link to={`/account/inquiries/${inq.id}`} className="card flex justify-between gap-3 hover:bg-sand-50">
+              <Link to={`/account/inquiries/${inq.id}`} className="card flex justify-between gap-3 hover:bg-tint">
                 <div>
                   <p className="font-medium">{inq.guide_name}</p>
                   <p className="text-sm text-stone-600">{inq.excursion_title || 'Заявка'}</p>

@@ -316,6 +316,27 @@ paths:
     post:
       tags: [auth]
       summary: Start registration and send confirmation email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, first_name, last_name, accept_privacy]
+              properties:
+                email: { type: string }
+                password: { type: string, minLength: 8 }
+                first_name: { type: string }
+                last_name: { type: string }
+                role:
+                  type: string
+                  enum: [traveler, guide, organizer, carrier, provider]
+                  description: Chosen on the registration page; decides which cabinet opens after confirmation. Grants no carrier or provider rights.
+                as_guide: { type: boolean, deprecated: true, description: Same as role guide }
+                accept_privacy: { type: boolean }
+                accept_site_rules: { type: boolean, description: Required unless the role is guide }
+                accept_placement_rules: { type: boolean, description: Required for role guide }
+                return_origin: { type: string }
       responses:
         '400':
           description: Validation error
@@ -335,7 +356,7 @@ paths:
             type: string
       responses:
         '302':
-          description: Redirect to site home with session cookie
+          description: Redirect with session cookie to the cabinet of the chosen role, or to site home when no role was sent
   /api/v1/auth/register/resend:
     post:
       tags: [auth]
@@ -416,6 +437,13 @@ paths:
           schema: { type: string, enum: [google, facebook] }
         - in: query
           name: return_origin
+          schema: { type: string }
+        - in: query
+          name: role
+          schema: { type: string, enum: [traveler, guide, organizer, carrier, provider] }
+        - in: query
+          name: accept_placement_rules
+          description: Required for role guide
           schema: { type: string }
         - in: query
           name: accept_privacy

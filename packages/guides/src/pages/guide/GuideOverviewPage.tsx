@@ -60,7 +60,7 @@ export function GuideOverviewPage() {
             Статус: {data.status === 'ACTIVE' ? 'Активний' : data.status} · Каталог: {catalogStatusText(data.catalog_status)}
           </p>
           {data.website_slug && (
-            <Link to={`/guide/${data.website_slug}`} className="mt-1 inline-block text-sm text-teal hover:underline">
+            <Link to={`/guide/${data.website_slug}`} className="mt-1 inline-block text-sm text-teal-deep hover:underline">
               Переглянути публічний профіль →
             </Link>
           )}
@@ -89,7 +89,7 @@ export function GuideOverviewPage() {
           <ul className="space-y-2">
             {pending.slice(0, 5).map((inq) => (
               <li key={inq.id}>
-                <Link to={`/account/guide/inquiries/${inq.id}`} className="flex justify-between rounded-xl bg-sand-50 px-3 py-2 text-sm hover:bg-sand-100">
+                <Link to={`/account/guide/inquiries/${inq.id}`} className="flex justify-between rounded-xl bg-sand-50 px-3 py-2 text-sm hover:bg-tint">
                   <span>{inq.tourist_name} · {inq.excursion_title || 'заявка'}</span>
                   <span className="text-stone-500">{inquiryWhenLabel(inq)}</span>
                 </Link>
@@ -110,7 +110,7 @@ export function GuideOverviewPage() {
           <ul className="space-y-2">
             {meetings.slice(0, 6).map((inq) => (
               <li key={inq.id}>
-                <Link to={`/account/guide/inquiries/${inq.id}`} className="flex justify-between rounded-xl bg-sand-50 px-3 py-2 text-sm hover:bg-sand-100">
+                <Link to={`/account/guide/inquiries/${inq.id}`} className="flex justify-between rounded-xl bg-sand-50 px-3 py-2 text-sm hover:bg-tint">
                   <span>{inquiryWhenLabel(inq)} · {inq.tourist_name}</span>
                   <span className="text-stone-500">{inq.party_size} ос.</span>
                 </Link>
@@ -145,7 +145,7 @@ export function GuideOverviewPage() {
           <ul className="space-y-2">
             {checklist.map((item) => (
               <li key={item.label}>
-                <Link to={item.link} className="flex items-center justify-between rounded-xl bg-sand-50 px-4 py-3 text-sm transition hover:bg-sand-100">
+                <Link to={item.link} className="flex items-center justify-between rounded-xl bg-sand-50 px-4 py-3 text-sm transition hover:bg-tint">
                   <span>{item.label}</span>
                   <span className={item.done ? 'text-emerald-600' : 'text-amber-600'}>
                     {item.done ? '✓ Готово' : '→ Зробити'}

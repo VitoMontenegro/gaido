@@ -9,6 +9,30 @@ export type ProcessImageOptions = {
   maxBytes?: number
   maxDimension?: number
   filename?: string
+  /** Не зменшувати розмір у пікселях заради maxBytes: стискати лише до помітної втрати якості. */
+  keepSize?: boolean
+}
+
+/** Вимоги до великого фото: ширину від minWidth зберігаємо, ширше за maxWidth зменшуємо. */
+export type PhotoSize = { minWidth: number; maxWidth: number }
+
+/** Більше за це браузер може не розкодувати. */
+const MAX_SOURCE_BYTES = 40 * 1024 * 1024
+/** Кадр ріжемо з майже повного оригіналу, щоб масштаб в обрізці не зʼїдав різкість. */
+export const FULL_SOURCE_DIMENSION = 8000
+
+/** Чому файл не можна взяти; порожньо — можна. */
+export function photoFileProblem(file: Pick<File, 'name' | 'type' | 'size'>): string {
+  const known = file.type ? /^image\/(jpeg|jpg|png|webp|avif|heic|heif)$/i.test(file.type) : /\.(jpe?g|png|webp|avif|heic|heif)$/i.test(file.name)
+  if (!known) return 'Підходять лише фото JPEG, PNG або WebP'
+  if (file.size > MAX_SOURCE_BYTES) return `Файл завеликий: ${formatBytes(file.size)}. Можна до ${formatBytes(MAX_SOURCE_BYTES)}`
+  return ''
+}
+
+/** Попередження, коли фото вужче за потрібне; порожньо — розміру досить. */
+export function photoWidthWarning(width: number, height: number, minWidth: number): string {
+  if (!width || width >= minWidth) return ''
+  return `Кадр ${width}×${height} px, а потрібно від ${minWidth} px завширшки. Фото може бути нечітким.`
 }
 
 export type CropImageSource = {
@@ -103,6 +127,15 @@ export async function createCropImageSource(
 async function encodeCanvas(canvas: HTMLCanvasElement, opts: ProcessImageOptions): Promise<ProcessedImage> {
   const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES
   const picked = pickMime(opts.format)
+  if (opts.keepSize) {
+    let last: Blob | null = null
+    for (const q of [0.94, 0.9, 0.86]) {
+      last = await canvasToBlob(canvas, picked.mime, q)
+      if (!last) throw new Error('Не вдалося закодувати зображення')
+      if (last.size <= maxBytes) break
+    }
+    return processedFromBlob(last!, opts.filename ?? 'photo', picked)
+  }
   let quality = 0.9
   let scale = 1
   const baseName = opts.filename ?? 'photo'
@@ -161,6 +194,7 @@ export async function processCroppedImage(
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas недоступний')
+  if (opts.keepSize) ctx.imageSmoothingQuality = 'high'
 
   ctx.drawImage(
     image,

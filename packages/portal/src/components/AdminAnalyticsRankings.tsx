@@ -157,31 +157,31 @@ export default function AdminAnalyticsRankings() {
           <button
             type="button"
             onClick={() => focusTab('countries')}
-            className={`rounded-xl border p-3 text-left transition hover:border-teal hover:shadow-sm ${
+            className={`rounded-xl border p-3 text-left transition-colors hover:bg-tint ${
               rankTab === 'countries' ? 'border-teal bg-teal/5 ring-1 ring-teal/30' : 'border-border bg-sand-50/60'
             }`}
           >
             <p className="text-xs text-stone-500">Перегляди країн</p>
             <p className="mt-1 font-display text-2xl font-bold text-ink">{data.summary.country_views}</p>
-            <p className="mt-1 text-[11px] font-medium text-teal">Відкрити рейтинг →</p>
+            <p className="mt-1 text-[11px] font-medium text-teal-deep">Відкрити рейтинг →</p>
           </button>
 
           <button
             type="button"
             onClick={() => focusTab('cities')}
-            className={`rounded-xl border p-3 text-left transition hover:border-teal hover:shadow-sm ${
+            className={`rounded-xl border p-3 text-left transition-colors hover:bg-tint ${
               rankTab === 'cities' ? 'border-teal bg-teal/5 ring-1 ring-teal/30' : 'border-border bg-sand-50/60'
             }`}
           >
             <p className="text-xs text-stone-500">Перегляди міст</p>
             <p className="mt-1 font-display text-2xl font-bold text-ink">{data.summary.city_views}</p>
-            <p className="mt-1 text-[11px] font-medium text-teal">Відкрити рейтинг →</p>
+            <p className="mt-1 text-[11px] font-medium text-teal-deep">Відкрити рейтинг →</p>
           </button>
 
           <button
             type="button"
             onClick={() => focusTab('guides', 'views')}
-            className={`rounded-xl border p-3 text-left transition hover:border-teal hover:shadow-sm ${
+            className={`rounded-xl border p-3 text-left transition-colors hover:bg-tint ${
               rankTab === 'guides' && guideSort === 'views' ? 'border-teal bg-teal/5 ring-1 ring-teal/30' : 'border-border bg-sand-50/60'
             }`}
           >
@@ -193,7 +193,7 @@ export default function AdminAnalyticsRankings() {
           <button
             type="button"
             onClick={() => focusTab('guides', 'clicks')}
-            className={`rounded-xl border p-3 text-left transition hover:border-teal hover:shadow-sm ${
+            className={`rounded-xl border p-3 text-left transition-colors hover:bg-tint ${
               rankTab === 'guides' && guideSort === 'clicks' ? 'border-teal bg-teal/15 ring-1 ring-teal/40' : 'border-border bg-teal/10'
             }`}
           >
@@ -217,7 +217,7 @@ export default function AdminAnalyticsRankings() {
             <button
               key={id}
               type="button"
-              className={rankTab === id ? 'rounded-xl bg-ink px-3 py-1.5 text-sm font-medium text-white' : 'rounded-xl border border-border px-3 py-1.5 text-sm text-ink hover:bg-sand-50'}
+              className={rankTab === id ? 'rounded-xl bg-teal-deep px-3 py-1.5 text-sm font-medium text-white' : 'rounded-xl border border-border px-3 py-1.5 text-sm text-ink hover:bg-tint'}
               onClick={() => {
                 setRankTab(id)
                 if (id !== 'events') setDrillFilter(null)
@@ -234,14 +234,14 @@ export default function AdminAnalyticsRankings() {
             <button
               type="button"
               onClick={() => setGuideSort('clicks')}
-              className={guideSort === 'clicks' ? 'rounded-lg bg-teal px-2.5 py-1 font-medium text-white' : 'rounded-lg border border-border px-2.5 py-1 text-stone-600'}
+              className={guideSort === 'clicks' ? 'rounded-lg bg-teal-deep px-2.5 py-1 font-medium text-white' : 'rounded-lg border border-border px-2.5 py-1 text-stone-600'}
             >
               За кліками
             </button>
             <button
               type="button"
               onClick={() => setGuideSort('views')}
-              className={guideSort === 'views' ? 'rounded-lg bg-teal px-2.5 py-1 font-medium text-white' : 'rounded-lg border border-border px-2.5 py-1 text-stone-600'}
+              className={guideSort === 'views' ? 'rounded-lg bg-teal-deep px-2.5 py-1 font-medium text-white' : 'rounded-lg border border-border px-2.5 py-1 text-stone-600'}
             >
               За переглядами
             </button>
@@ -271,7 +271,7 @@ export default function AdminAnalyticsRankings() {
               </thead>
               <tbody className="divide-y divide-divider/60">
                 {data.countries.map((c, idx) => (
-                  <tr key={c.country_id} className="hover:bg-sand-50/50">
+                  <tr key={c.country_id} className="hover:bg-tint">
                     <td className="py-2 pr-3 text-stone-400">{idx + 1}</td>
                     <td className="py-2 pr-3 font-medium">
                       <a href={guidesUrl(`/countries/${c.country_slug}`)} target="_blank" rel="noreferrer" className="text-teal hover:underline">
@@ -286,7 +286,7 @@ export default function AdminAnalyticsRankings() {
                       <button
                         type="button"
                         onClick={() => openDrillDown({ label: `Країна: ${c.country_name}`, country_id: c.country_id })}
-                        className="rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-teal hover:border-teal hover:bg-teal/5"
+                        className="rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-teal-deep hover:bg-tint"
                       >
                         Детальніше
                       </button>
@@ -318,7 +318,7 @@ export default function AdminAnalyticsRankings() {
               </thead>
               <tbody className="divide-y divide-divider/60">
                 {data.cities.map((c, idx) => (
-                  <tr key={c.city_id} className="hover:bg-sand-50/50">
+                  <tr key={c.city_id} className="hover:bg-tint">
                     <td className="py-2 pr-3 text-stone-400">{idx + 1}</td>
                     <td className="py-2 pr-3 font-medium">
                       <a href={guidesUrl(`/city/${c.city_slug}`)} target="_blank" rel="noreferrer" className="text-teal hover:underline">
@@ -333,7 +333,7 @@ export default function AdminAnalyticsRankings() {
                       <button
                         type="button"
                         onClick={() => openDrillDown({ label: `Місто: ${c.city_name}`, city_id: c.city_id })}
-                        className="rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-teal hover:border-teal hover:bg-teal/5"
+                        className="rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-teal-deep hover:bg-tint"
                       >
                         Детальніше
                       </button>
@@ -367,7 +367,7 @@ export default function AdminAnalyticsRankings() {
               </thead>
               <tbody className="divide-y divide-divider/60">
                 {sortedGuides.map((g, idx) => (
-                  <tr key={g.guide_id} className="hover:bg-sand-50/50">
+                  <tr key={g.guide_id} className="hover:bg-tint">
                     <td className="py-2 pr-3 text-stone-400">{idx + 1}</td>
                     <td className="py-2 pr-3 font-medium">
                       <a href={guidesUrl(`/guide/${g.slug}`)} target="_blank" rel="noreferrer" className="text-teal hover:underline">
@@ -386,7 +386,7 @@ export default function AdminAnalyticsRankings() {
                       <button
                         type="button"
                         onClick={() => openDrillDown({ label: `Гід: ${g.display_name}`, guide_id: g.guide_id })}
-                        className="rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-teal hover:border-teal hover:bg-teal/5"
+                        className="rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-teal-deep hover:bg-tint"
                       >
                         Детальніше
                       </button>
@@ -408,7 +408,7 @@ export default function AdminAnalyticsRankings() {
                 <button
                   type="button"
                   onClick={() => setDrillFilter(null)}
-                  className="rounded-md bg-white px-2 py-0.5 text-[11px] text-ink shadow-sm hover:bg-stone-100"
+                  className="rounded-md bg-white px-2 py-0.5 text-[11px] text-ink shadow-sm hover:bg-tint"
                 >
                   Скинути ✕
                 </button>
@@ -428,7 +428,7 @@ export default function AdminAnalyticsRankings() {
                     key={id}
                     type="button"
                     onClick={() => setEventScope(id)}
-                    className={eventScope === id ? 'rounded-lg bg-teal px-2.5 py-1 text-xs font-medium text-white' : 'rounded-lg border border-border px-2.5 py-1 text-xs text-stone-600'}
+                    className={eventScope === id ? 'rounded-lg bg-teal-deep px-2.5 py-1 text-xs font-medium text-white' : 'rounded-lg border border-border px-2.5 py-1 text-xs text-stone-600'}
                   >
                     {label}
                   </button>
@@ -460,7 +460,7 @@ export default function AdminAnalyticsRankings() {
                   </thead>
                   <tbody className="divide-y divide-divider/60">
                     {eventsQuery.data.items.map((ev) => (
-                      <tr key={`${ev.source}-${ev.id}`} className="hover:bg-sand-50/50">
+                      <tr key={`${ev.source}-${ev.id}`} className="hover:bg-tint">
                         <td className="whitespace-nowrap py-2 pr-3 text-xs tabular-nums text-stone-500">
                           {formatEventTime(ev.created_at)}
                         </td>

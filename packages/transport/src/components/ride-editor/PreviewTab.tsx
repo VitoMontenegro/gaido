@@ -77,7 +77,7 @@ export default function PreviewTab({ form, account, today, errors, onFix }: Prop
 
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">Сторінка рейсу</h2>
-        <div className="card-flat space-y-5 border-border p-4 [overflow-wrap:anywhere] sm:p-6">
+        <div className="card-flat space-y-5 p-4 [overflow-wrap:anywhere] sm:p-6">
           <h3 className="text-xl font-bold">{first.city_name} → {end.city_name}</h3>
           <TripTimeline trip={trip} />
           {vehicle.photos.length > 0 && (

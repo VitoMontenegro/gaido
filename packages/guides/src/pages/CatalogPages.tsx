@@ -31,8 +31,8 @@ function CountryChip({ slug, name, guideCount, active }: { slug: string; name: s
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] font-medium transition sm:text-sm',
         active
-          ? 'border-teal bg-teal text-white'
-          : 'border-border bg-surface text-ink hover:border-teal hover:text-teal',
+          ? 'border-teal-deep bg-teal-deep text-white'
+          : 'border-border bg-surface text-ink hover:bg-tint',
       )}
     >
       {code && (
@@ -248,7 +248,7 @@ export function GuidesByCountryPage() {
         ]}
       />
       <div className="container-site py-5 md:py-8">
-        <Link to="/guides" className="mb-4 inline-block text-sm text-teal hover:underline md:hidden">
+        <Link to="/guides" className="mb-4 inline-block text-sm text-teal-deep hover:underline md:hidden">
           ← Усі країни
         </Link>
         <h1 className={cn('section-title mb-1 text-2xl md:text-[28px]', !country && 'capitalize')}>

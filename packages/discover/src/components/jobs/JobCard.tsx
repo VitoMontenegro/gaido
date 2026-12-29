@@ -14,7 +14,7 @@ type Props = {
 
 export default function JobCard({ job, showCompany = true, heading: Heading = 'h3' }: Props) {
   return (
-    <article className="flex h-full flex-col gap-2 rounded-[28px] border border-divider bg-surface p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)]">
+    <article className="card-flat flex h-full flex-col gap-2 p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
       {job.category && <p className="text-sm text-muted">{job.category.name}</p>}
       <Heading className="text-base leading-snug wrap-anywhere">
         <Link to={jobPath(job)} className={cn('rounded text-ink no-underline transition hover:text-muted', FOCUS_RING)}>

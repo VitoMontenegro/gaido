@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -123,7 +124,17 @@ func (h *Handlers) GetSpaPageMetaJSON(w http.ResponseWriter, r *http.Request) {
 	key := host + "\n" + path
 
 	live := isVacancyPath(path) || isForumPath(path)
-	if live {
+	// Головну кешуємо за номером опублікованої версії: публікацію видно одразу,
+	// а Next і браузер не тримають стару копію.
+	home := isPortalHome(host, path)
+	if home && h.HomePage != nil {
+		if v, err := h.HomePage.Published(r.Context()); err != nil {
+			live = true
+		} else if v != nil {
+			key += "\n" + strconv.FormatInt(v.ID, 10) + ":" + strconv.Itoa(v.Revision)
+		}
+	}
+	if live || home {
 		w.Header().Set("Cache-Control", "no-store")
 	} else {
 		w.Header().Set("Cache-Control", "public, max-age=60")

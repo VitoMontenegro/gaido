@@ -14,7 +14,7 @@ export default function CarrierBadge({ show, className = '' }: { show?: boolean;
       }}
     >
       <button type="button" className="inline-flex min-h-11 items-center text-left" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        <span className="rounded-full bg-teal/10 px-2.5 py-1 text-xs font-medium text-teal-dark">✓ Перевірений перевізник</span>
+        <span className="badge-teal">✓ Перевірений перевізник</span>
       </button>
       <p id={id} hidden={!open} role="status" className="mb-2 rounded-lg bg-sand-100 p-3 text-sm font-normal normal-case text-ink">
         Перевізник завантажив усі потрібні документи. Система не перевіряє їхню справжність

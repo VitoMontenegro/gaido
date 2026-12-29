@@ -28,12 +28,12 @@ export default function CarrierCard({ carrier, compact }: { carrier: CarrierProf
   if (compact) {
     return (
       <article
-        className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-surface transition hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]"
+        className="card-flat clickable flex h-full flex-col overflow-hidden"
       >
         <CarrierAvatar carrier={carrier} className="aspect-[4/3] w-full object-cover" />
         <div className="flex flex-1 flex-col p-3">
-          <h3 className="line-clamp-2 font-semibold leading-snug text-ink group-hover:text-teal"><Link to={`/carriers/${slug}`} className="after:absolute after:inset-0">{title}</Link></h3>
-          <span className="mt-1 inline-flex w-fit rounded-md bg-teal/10 px-1.5 py-0.5 text-[10px] font-medium text-teal-dark">
+          <h3 className="line-clamp-2 font-semibold leading-snug text-ink"><Link to={`/carriers/${slug}`} className="clickable-link">{title}</Link></h3>
+          <span className="badge-teal mt-1">
             {typeName}
           </span>
           <CarrierBadge show={carrier.documents_complete} />
@@ -51,11 +51,11 @@ export default function CarrierCard({ carrier, compact }: { carrier: CarrierProf
 
   return (
     <article
-      className="group card relative flex gap-4 transition hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)]"
+      className="card clickable flex gap-4"
     >
       <CarrierAvatar carrier={carrier} className="h-20 w-20 shrink-0 rounded-2xl object-cover" />
       <div className="min-w-0">
-        <h3 className="font-display font-medium uppercase text-ink group-hover:text-brand-700"><Link to={`/carriers/${slug}`} className="after:absolute after:inset-0">{title}</Link></h3>
+        <h3 className="font-display font-medium uppercase text-ink"><Link to={`/carriers/${slug}`} className="clickable-link">{title}</Link></h3>
         <span className="badge-teal mt-2">{typeName}</span>
         <CarrierBadge show={carrier.documents_complete} />
         <p className="mt-2 line-clamp-2 text-sm text-muted">

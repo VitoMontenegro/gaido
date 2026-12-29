@@ -81,7 +81,7 @@ function FavoriteCard({ item }: { item: FavoriteItem }) {
   }
   if (item.target_type === 'GUIDE' && item.slug && item.title) {
     return (
-      <Link to={`/guide/${item.slug}`} className="card flex items-center gap-3 transition hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+      <Link to={`/guide/${item.slug}`} className="card clickable flex items-center gap-3">
         <GuideAvatar avatar={item.avatar_url} name={item.title} className="h-14 w-14 rounded-2xl" />
         <div>
           <p className="text-xs text-stone-500">Гід</p>

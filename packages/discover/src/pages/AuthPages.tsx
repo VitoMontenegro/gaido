@@ -4,7 +4,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { setAccessToken } from '@gaido/api-client/api/http'
 import ForgotPasswordForm from '@gaido/ui-primitives/ForgotPasswordForm'
 import ResetPasswordForm from '@gaido/ui-primitives/ResetPasswordForm'
-import { LoginForm, RegisterForm } from '@gaido/ui-primitives/AuthForms'
+import { LoginForm } from '@gaido/ui-primitives/AuthForms'
+import RegisterRoleChoice from '@gaido/ui-primitives/RegisterRoleChoice'
+import RegisterRolePage, { RegisterGuestOnly } from '@gaido/ui-primitives/RegisterRolePage'
 import { pageTitle } from '@gaido/site-urls/brand'
 import { servicesPostLoginUrl } from '@gaido/site-urls/site'
 import { BUSINESS_FORM_PATH, pendingReturn, REVIEW_PARAM } from '../lib/returnTo'
@@ -50,33 +52,76 @@ export default function LoginPage() {
         </p>
         <p className="text-center text-sm text-muted">
           Немає акаунта?{' '}
-          <Link to="/register" className="inline-flex min-h-11 items-center text-teal-deep hover:underline">Реєстрація</Link>
+          <Link to="/register" state={location.state} className="inline-flex min-h-11 items-center text-teal-deep hover:underline">Реєстрація</Link>
         </p>
       </div>
     </>
   )
 }
 
-export function RegisterTouristPage() {
+const providerCabinet = (roles: string[]) => (roles.includes('ROLE_PROVIDER') ? BUSINESS_FORM_PATH : '/account')
+
+/** Крок 0: вибір ролі перед формою реєстрації. */
+export function RegisterChoicePage() {
+  return (
+    <RegisterGuestOnly cabinet={providerCabinet}>
+      <Helmet><title>{pageTitle('Реєстрація')}</title></Helmet>
+      <RegisterRoleChoice
+        section="Сервіси"
+        options={[
+          {
+            to: '/register/user',
+            title: 'Я користувач',
+            description: 'Шукаю послуги у своєму місті та обираю фахівця.',
+            bullets: ['Пошук за містом', 'Вибір послуги', 'Звʼязок із фахівцем'],
+          },
+          {
+            to: '/register/provider',
+            title: 'Я надавач послуг',
+            description: 'Розповідаю про свої послуги та знаходжу клієнтів.',
+            bullets: ['Профіль надавача послуг', 'Опис послуг і фото', 'Запити клієнтів'],
+            professional: true,
+          },
+        ]}
+      >
+        <ReturnHint />
+      </RegisterRoleChoice>
+    </RegisterGuestOnly>
+  )
+}
+
+export function RegisterUserPage() {
   return (
     <>
-      <Helmet><title>{pageTitle('Реєстрація')}</title></Helmet>
-      <div className="container-site max-w-md py-12">
-        <h1 className="section-title-sm mb-2">Реєстрація</h1>
-        <p className="mb-6 text-sm text-muted">Створіть акаунт, щоб зберігати обране та залишати відгуки.</p>
+      <Helmet><title>{pageTitle('Реєстрація користувача')}</title></Helmet>
+      <RegisterRolePage
+        role="traveler"
+        label="користувач"
+        title="Реєстрація користувача"
+        text="Створіть акаунт, щоб зберігати обране та залишати відгуки."
+        cabinet={() => '/account'}
+      >
         <ReturnHint />
-        <RegisterForm />
-      </div>
+      </RegisterRolePage>
     </>
   )
 }
 
-export function RegisterGuidePage() {
-  return <RegisterTouristPage />
-}
-
-export function RegisterPage() {
-  return <RegisterTouristPage />
+export function RegisterProviderPage() {
+  return (
+    <>
+      <Helmet><title>{pageTitle('Реєстрація надавача послуг')}</title></Helmet>
+      <RegisterRolePage
+        role="provider"
+        label="надавач послуг"
+        title="Реєстрація надавача послуг"
+        step="Крок 1 з 2: акаунт → профіль надавача послуг"
+        text="Після підтвердження email ви одразу перейдете до форми, де можна описати послуги, додати фото й контакти."
+        cabinet={() => BUSINESS_FORM_PATH}
+        loginFrom={BUSINESS_FORM_PATH}
+      />
+    </>
+  )
 }
 
 export function ForgotPasswordPage() {

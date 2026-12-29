@@ -61,12 +61,12 @@ export default function PopularDestinationsRow({ countries, limit = 6 }: Props) 
             <li key={country.slug} className="w-[168px] shrink-0 sm:w-[200px] lg:w-[calc((100%-5rem)/6)] lg:min-w-[160px] lg:shrink">
               <Link
                 to={`/countries/${country.slug}`}
-                className="guides-home-dest-card group relative block overflow-hidden rounded-2xl bg-sand-100"
+                className="guides-home-dest-card clickable-photo group block overflow-hidden rounded-2xl border border-frame bg-sand-100"
               >
                 {cover ? (
                   <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
                 ) : (
-                  <span className="absolute inset-0 flex items-center justify-center bg-sand-200">
+                  <span className="absolute inset-0 flex items-center justify-center bg-sand-100">
                     <CountryFlag slug={country.slug} name={country.name} />
                   </span>
                 )}
@@ -79,7 +79,7 @@ export default function PopularDestinationsRow({ countries, limit = 6 }: Props) 
                     </span>
                   </span>
                   <span
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/95 text-ink shadow-sm transition group-hover:bg-white"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/95 text-teal-deep shadow-sm transition group-hover:bg-white"
                     aria-hidden
                   >
                     <ArrowRightIcon className="h-4 w-4" />

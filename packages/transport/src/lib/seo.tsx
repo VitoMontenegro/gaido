@@ -4,6 +4,7 @@ import { clipMetaDescription, DEFAULT_OG_IMAGE_KEY, SITE_NAME } from '@gaido/sit
 import { absoluteUrl } from '@gaido/site-urls/site'
 import { useDocumentTitle } from '@gaido/ui-primitives/useDocumentTitle'
 import { useJsonLd } from '@gaido/ui-primitives/useJsonLd'
+import { useRetireServerHead } from '@gaido/ui-primitives/useRetireServerHead'
 
 export { absoluteUrl }
 
@@ -40,6 +41,7 @@ export function Seo({ title, description, path, image, noIndex, jsonLd }: SeoPro
   const ogImage = resolveOgImage(image)
   const scripts = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : []
   useDocumentTitle(title)
+  useRetireServerHead(Boolean(url), Boolean(desc), Boolean(ogImage))
   useJsonLd(scripts)
 
   return (

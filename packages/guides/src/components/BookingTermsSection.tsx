@@ -40,7 +40,7 @@ export default function BookingTermsSection({ included, excluded, notesHtml, mee
       {(inc.length > 0 || exc.length > 0) && (
         <div className="grid gap-4 md:grid-cols-2">
           {inc.length > 0 && (
-            <div className="rounded-2xl border border-stone-100 bg-stone-50/50 p-4">
+            <div className="rounded-2xl bg-stone-50 p-4">
               <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Що входить</h3>
               <ul className="mt-3 space-y-2.5">
                 {inc.map((item) => (
@@ -69,14 +69,14 @@ export default function BookingTermsSection({ included, excluded, notesHtml, mee
       )}
 
       {meeting && (
-        <div className="mt-5 rounded-2xl border border-stone-100 bg-stone-50/50 p-4">
+        <div className="mt-5 rounded-2xl bg-stone-50 p-4">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Місце зустрічі</h3>
           <p className="mt-2 whitespace-pre-wrap text-base leading-relaxed text-stone-800">{linkifyText(meeting)}</p>
         </div>
       )}
 
       {notes && (
-        <div className="mt-5 rounded-2xl border border-stone-100 bg-stone-50/50 p-4">
+        <div className="mt-5 rounded-2xl bg-stone-50 p-4">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Додатково</h3>
           <div className="excursion-body mt-2 text-stone-800" dangerouslySetInnerHTML={{ __html: notes }} />
         </div>

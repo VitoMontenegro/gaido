@@ -5,6 +5,9 @@ import { useQuery } from '@tanstack/react-query'
 import { MapIcon, MapPinIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { catalogApi, articlesApi, resolveMediaUrl, type PublicGuide } from '@gaido/api-client/api/client'
 import { reviewsApi } from '@gaido/api-client/api/reviews'
+import { homeApi } from '@gaido/api-client/api/home'
+import { queryKeys } from '@gaido/api-client/api/queryKeys'
+import { portalUrl } from '@gaido/site-urls/site'
 import JournalArticleCard from '../components/JournalArticleCard'
 import ExcursionCard, { excursionCardPropsFromPartial } from '../components/ExcursionCard'
 import GuideCard from '../components/GuideCard'
@@ -71,11 +74,11 @@ function RecentCard({ item }: { item: RecentView }) {
   return (
     <Link
       to={`/guide/${item.slug}`}
-      className="group card overflow-hidden p-0 shadow-[0_2px_10px_rgba(0,0,0,0.06)] transition hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)]"
+      className="card clickable overflow-hidden p-0"
     >
       <div className="p-4">
         <p className="text-sm text-muted-light">Гід</p>
-        <h3 className="mt-1 line-clamp-2 font-display font-medium uppercase text-ink group-hover:text-brand-700">
+        <h3 className="mt-1 line-clamp-2 font-display font-medium uppercase text-ink">
           {item.title}
         </h3>
         {item.subtitle && <p className="mt-1 line-clamp-1 text-sm text-muted">{item.subtitle}</p>}
@@ -89,7 +92,7 @@ function HomePageLoading() {
     <>
       <Seo title={homeSeoTitle()} path="/" />
       <div
-        className="home-hero-v2 relative h-[min(24rem,calc(100dvh-4.75rem))] max-h-[24rem] animate-pulse bg-sky-100"
+        className="home-hero-v2 relative h-[40rem] animate-pulse min-[1023.02px]:h-[clamp(31.5rem,29vw,36rem)]"
         aria-busy="true"
         aria-label="Завантаження головної сторінки"
       />
@@ -102,6 +105,13 @@ export default function GuidesHomePage() {
     queryKey: ['site'],
     queryFn: () => catalogApi.site(),
     staleTime: 60_000,
+  })
+  // Власний блок «Про нас» за замовчуванням прихований: він живе на головній порталу.
+  const { data: svitAboutVisible = false } = useQuery({
+    queryKey: queryKeys.home,
+    queryFn: homeApi.page,
+    staleTime: 60_000,
+    select: (home) => home.svit_about_visible,
   })
   const { data: pointsData, isLoading: pointsLoading } = useQuery({
     queryKey: ['map-points'],
@@ -195,9 +205,11 @@ export default function GuidesHomePage() {
   const cta = content.cta
   const aboutImage = resolveMediaUrl(content.about_image_url)
   const aboutParagraphs = (content.about_text ?? '').split(/\n\n+/).map((p) => p.trim()).filter(Boolean)
-  const showAbout = aboutParagraphs.length > 0 || Boolean(content.about_image_url)
+  const showAbout = svitAboutVisible && (aboutParagraphs.length > 0 || Boolean(content.about_image_url))
   const aboutButtonLabel = content.about_button_label || 'Дізнатися більше'
-  const aboutButtonUrl = content.about_button_url || '/about'
+  // Окрема сторінка «Про нас» переїхала на головну: стару адресу з налаштувань ведемо туди ж.
+  const rawAboutUrl = content.about_button_url || '/about'
+  const aboutButtonUrl = /^(\/svit)?\/about\/?$/.test(rawAboutUrl) ? portalUrl('/#about') : rawAboutUrl
 
   return (
     <div className="guides-home">
@@ -220,7 +232,7 @@ export default function GuidesHomePage() {
               { value: excursionStats.cities, label: 'міст', icon: MapPinIcon },
               { value: directoryLoading ? '—' : countries.length >= 5 ? `${Math.floor(countries.length / 5) * 5}+` : String(countries.length), label: 'країн', icon: MapIcon },
             ].map(({ value, label, icon: Icon }) => (
-              <div key={label} className="min-w-0 rounded-2xl bg-white px-2 py-2 sm:py-4 text-center sm:px-4 sm:py-3">
+              <div key={label} className="min-w-0 rounded-2xl border border-frame bg-white px-2 py-2 sm:py-4 text-center sm:px-4 sm:py-3">
                 <div className="flex items-center justify-center gap-2">
                   <Icon className="h-5 w-5 shrink-0 text-teal sm:h-6 sm:w-6" aria-hidden />
                   <span className="text-2xl font-semibold leading-tight tabular-nums text-ink sm:text-3xl">{typeof value === 'number' ? roundedCount(value) : value}</span>
@@ -256,7 +268,7 @@ export default function GuidesHomePage() {
             <SectionTitle
               title="Нові екскурсії"
               action={
-                <Link to="/search" className="link-accent text-sm normal-case">
+                <Link to="/search" className="link-more text-sm normal-case">
                   Усі екскурсії →
                 </Link>
               }
@@ -297,7 +309,7 @@ export default function GuidesHomePage() {
             <SectionTitle
               title="Фаворити мандрівників"
               action={
-                <Link to="/guides" className="link-accent text-sm normal-case">
+                <Link to="/guides" className="link-more text-sm normal-case">
                   Усі гіди →
                 </Link>
               }
@@ -317,7 +329,7 @@ export default function GuidesHomePage() {
             <SectionTitle
               title="Журнал"
               action={
-                <Link to="/journal" className="link-accent text-sm normal-case">
+                <Link to="/journal" className="link-more text-sm normal-case">
                   Усі статті →
                 </Link>
               }
@@ -352,15 +364,21 @@ export default function GuidesHomePage() {
                   {paragraph}
                 </p>
               ))}
-              <Link to={aboutButtonUrl.startsWith('http') ? '/about' : aboutButtonUrl} className="btn-accent mt-5">
-                {aboutButtonLabel || 'Дізнатися більше'}
-              </Link>
+              {aboutButtonUrl === portalUrl('/#about') || aboutButtonUrl.startsWith('http') ? (
+                <a href={aboutButtonUrl} className="btn-accent mt-5">
+                  {aboutButtonLabel}
+                </a>
+              ) : (
+                <Link to={aboutButtonUrl} className="btn-accent mt-5">
+                  {aboutButtonLabel}
+                </Link>
+              )}
             </div>
             {aboutImage ? (
               <img
                 src={aboutImage}
                 alt={content.about_title || 'Про нас'}
-                className="aspect-4/3 w-full rounded-[28px] object-cover"
+                className="aspect-4/3 w-full rounded-3xl border border-frame object-cover"
                 loading="lazy"
               />
             ) : (

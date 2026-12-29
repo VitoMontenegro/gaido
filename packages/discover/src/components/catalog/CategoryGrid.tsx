@@ -34,7 +34,7 @@ export default function CategoryGrid({ categories, loading, hrefFor }: Props) {
                 <Link
                   to={hrefFor(c.slug)}
                   className={cn(
-                    'flex h-full min-h-18 flex-col gap-2 rounded-3xl border border-divider bg-surface p-3.5 text-ink no-underline shadow-[0_2px_10px_rgba(0,0,0,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)] md:flex-row md:items-center md:gap-3 md:px-4',
+                    'card-flat clickable flex h-full min-h-18 flex-col gap-2 p-3.5 text-ink shadow-[0_2px_10px_rgba(0,0,0,0.04)] md:flex-row md:items-center md:gap-3 md:px-4',
                     FOCUS_RING,
                   )}
                 >

@@ -1,71 +1,71 @@
-import { Link } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { portalUrl } from '@gaido/site-urls/site'
+import { cn } from './cn'
 
 export type RegisterRoleOption = {
   to: string
   title: string
   description: string
-  bullets?: string[]
-  cta: string
-  /** Акцентна картка (наприклад, «Я гід») */
-  highlight?: boolean
+  bullets: string[]
+  /** Фахівець: кнопка залита. Мандрівник, пасажир, користувач — контурна. */
+  professional?: boolean
 }
 
 /**
  * Попередній крок реєстрації: користувач явно обирає роль,
  * а вже потім бачить відповідну форму.
  */
-export default function RegisterRoleChoice({
-  title = 'Реєстрація',
-  subtitle = 'Оберіть, як ви будете користуватися сайтом',
-  options,
-  note,
-}: {
-  title?: string
-  subtitle?: string
+export default function RegisterRoleChoice({ section, options, children }: {
+  section: string
   options: RegisterRoleOption[]
-  note?: React.ReactNode
+  /** Підказка над картками */
+  children?: ReactNode
 }) {
+  // Адреса, з якої людину відправили входити, має пережити вибір ролі.
+  const { state } = useLocation()
+  const three = options.length > 2
   return (
-    <div className="container-site max-w-3xl py-12">
-      <h1 className="section-title-sm mb-2">{title}</h1>
-      <p className="mb-6 text-sm text-muted">{subtitle}</p>
-      <div className="grid gap-4 sm:grid-cols-2">
+    <div className={cn('container-site py-10 sm:py-12', !three && 'max-w-4xl')}>
+      <nav aria-label="Розділ" className="mb-2 flex items-center gap-3 text-sm font-medium text-teal-deep">
+        <a href={portalUrl('/')} className="hover:underline">Gaido UA</a>
+        <span aria-hidden="true">/</span>
+        <Link to="/" className="hover:underline">{section}</Link>
+      </nav>
+      <h1 className="section-title mb-2 max-sm:text-[22px]">Реєстрація на Gaido</h1>
+      <p className="mb-6 text-base text-muted">Оберіть, як ви будете користуватися сайтом</p>
+      {children}
+      <div className={cn('grid gap-4', three ? 'lg:grid-cols-3' : 'sm:grid-cols-2')}>
         {options.map((option) => (
-          <Link
-            key={option.to}
-            to={option.to}
-            className={`card flex flex-col gap-3 transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${option.highlight ? 'ring-2 ring-brand-500' : ''}`}
-          >
+          <div key={option.to} className="card clickable flex flex-col gap-3 sm:p-5">
             <h2 className="font-display text-lg font-bold text-ink">{option.title}</h2>
-            <p className="text-sm text-stone-600">{option.description}</p>
-            {option.bullets?.length ? (
-              <ul className="list-disc space-y-1 pl-5 text-sm text-stone-600">
-                {option.bullets.map((bullet) => (
-                  <li key={bullet}>{bullet}</li>
-                ))}
-              </ul>
-            ) : null}
-            <span className={`mt-auto w-full text-center ${option.highlight ? 'btn-accent' : 'btn-secondary'}`}>{option.cta}</span>
-          </Link>
+            <p className="text-base text-muted lg:min-h-12">{option.description}</p>
+            <ul className="mb-3 list-disc space-y-1.5 pl-5 text-base text-muted">
+              {option.bullets.map((bullet) => (
+                <li key={bullet}>{bullet}</li>
+              ))}
+            </ul>
+            <Link
+              to={option.to}
+              state={state}
+              className={cn('clickable-link mt-auto min-h-12 w-full', option.professional ? 'btn-primary' : 'btn-secondary')}
+            >
+              {option.title}
+            </Link>
+          </div>
         ))}
       </div>
-      <p className="mt-6 text-center text-sm text-muted">
-        Уже маєте акаунт?{' '}
-        <Link to="/login" className="text-brand-700 hover:underline">Увійти</Link>
-        {note ? <> · {note}</> : null}
-      </p>
+      <RegisterLoginLink state={state} />
     </div>
   )
 }
 
-/** Плашка над формою: яку роль обрано + повернення до вибору. */
-export function RegisterRoleBadge({ label, changeTo = '/register' }: { label: string; changeTo?: string }) {
+/** «Уже маєте акаунт? Увійти»: state.from — куди повернути після входу. */
+export function RegisterLoginLink({ state }: { state?: unknown }) {
   return (
-    <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-sand-50 px-4 py-2 text-sm">
-      <span>
-        Реєстрація як: <span className="font-semibold text-ink">{label}</span>
-      </span>
-      <Link to={changeTo} className="text-brand-700 hover:underline">Змінити</Link>
-    </div>
+    <p className="mt-6 text-center text-base text-muted">
+      Уже маєте акаунт?{' '}
+      <Link to="/login" state={state} className="inline-flex min-h-11 items-center font-medium text-teal-deep hover:underline">Увійти</Link>
+    </p>
   )
 }

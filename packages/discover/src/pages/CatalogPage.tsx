@@ -280,11 +280,11 @@ function Catalog({ state }: { state: CatalogState }) {
           {loading ? (
             <div className={GRID} aria-hidden>
               {Array.from({ length: 8 }, (_, i) => (
-                <div key={i} className="h-96 animate-pulse rounded-[28px] bg-sand-100" />
+                <div key={i} className="h-96 animate-pulse rounded-3xl bg-sand-100" />
               ))}
             </div>
           ) : list.isError && items.length === 0 ? (
-            <div className="rounded-[28px] border border-divider bg-surface px-5 py-12 text-center" role="alert">
+            <div className="card-flat px-5 py-12 text-center" role="alert">
               <p className="text-lg font-medium text-ink">Не вдалося завантажити каталог</p>
               <p className="mt-2 text-muted">Перевірте зʼєднання з інтернетом і спробуйте ще раз.</p>
               <button type="button" className={cn('btn-primary mt-6 px-5', FOCUS_RING)} onClick={() => void list.refetch()}>
@@ -334,7 +334,7 @@ function Catalog({ state }: { state: CatalogState }) {
                 <li key={link.href}>
                   <Link
                     to={sectionPath(link)}
-                    className={cn('inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 text-base text-ink no-underline transition hover:bg-sand-100', FOCUS_RING)}
+                    className={cn('inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 text-base text-ink no-underline transition hover:bg-tint', FOCUS_RING)}
                   >
                     {link.label}
                   </Link>

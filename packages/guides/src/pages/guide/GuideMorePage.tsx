@@ -18,7 +18,7 @@ export function GuideMorePage() {
     <ul className="space-y-2">
       {LINKS.map((item) => (
         <li key={item.to}>
-          <Link to={item.to} className="card flex items-center justify-between gap-3 hover:bg-sand-50">
+          <Link to={item.to} className="card flex items-center justify-between gap-3 hover:bg-tint">
             <div>
               <p className="font-medium">{item.label}</p>
               <p className="text-sm text-stone-500">{item.hint}</p>

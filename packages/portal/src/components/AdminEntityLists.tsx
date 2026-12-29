@@ -331,8 +331,8 @@ export function AdminUsersList() {
                       title={active ? `Зняти роль «${label}»` : `Видати роль «${label}»`}
                       className={`rounded-full border px-2 py-0.5 text-xs font-medium transition disabled:opacity-50 ${
                         active
-                          ? 'border-brand-500 bg-brand-50 text-brand-700 hover:bg-brand-100'
-                          : 'border-dashed border-divider text-stone-400 hover:border-stone-400 hover:text-stone-600'
+                          ? 'border-teal-deep bg-tint text-teal-deep hover:bg-tint-active'
+                          : 'border-dashed border-divider text-stone-400 hover:bg-tint'
                       }`}
                       onClick={() => {
                         const name = userDisplayName(u)
@@ -359,7 +359,7 @@ export function AdminUsersList() {
                 {(u.roles.includes('ROLE_GUIDE') || u.roles.includes('ROLE_PROVIDER') || u.roles.includes('ROLE_CARRIER')) && (
                   <button
                     type="button"
-                    className="rounded-lg border border-divider px-2 py-1 text-xs hover:bg-sand-50"
+                    className="rounded-lg border border-teal-deep px-2 py-1 text-xs text-teal-deep hover:bg-tint"
                     onClick={() => {
                       const next = window.prompt('Новий логін (зміна публічної адреси не зачіпає).', u.login)
                       if (next && next.trim() && next.trim() !== u.login) updateLogin.mutate({ id: u.id, login: next.trim() })
@@ -531,7 +531,7 @@ export function AdminGuidesList({ statusFilter }: { statusFilter?: string }) {
                 )}
                 <button
                   type="button"
-                  className="rounded-lg border border-divider px-2 py-1 text-xs hover:bg-sand-50"
+                  className="rounded-lg border border-teal-deep px-2 py-1 text-xs text-teal-deep hover:bg-tint"
                   onClick={() => {
                     const next = window.prompt('Нова адреса профілю гіда. Стара збережеться з 301.', g.slug)
                     if (next && next.trim() && next.trim() !== g.slug) updateSlug.mutate({ id: g.id, slug: next.trim() })
@@ -841,7 +841,7 @@ export function AdminCarriersList({ statusFilter }: { statusFilter?: string }) {
                   {c.phone ? ` · ${c.phone}` : ''}
                 </p>
               </div>
-              <span className="rounded-full bg-sand/10 px-2 py-0.5 text-xs font-medium text-stone-600">
+              <span className="rounded-full bg-sand-100 px-2 py-0.5 text-xs font-medium text-stone-600">
                 {carrierTypeLabel(c.carrier_type)}
               </span>
               <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusBadge(c.status.toUpperCase())}`}>
@@ -855,7 +855,7 @@ export function AdminCarriersList({ statusFilter }: { statusFilter?: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className="rounded-lg border border-divider px-2 py-1 text-xs hover:bg-sand-50"
+                  className="rounded-lg border border-teal-deep px-2 py-1 text-xs text-teal-deep hover:bg-tint"
                   onClick={() => {
                     const next = window.prompt('Нова адреса перевізника. Стара збережеться з 301.', c.website_slug)
                     if (next && next.trim() && next.trim() !== c.website_slug) {
@@ -898,7 +898,7 @@ export function AdminCarriersList({ statusFilter }: { statusFilter?: string }) {
                 {!c.subscription_active && (
                   <button
                     type="button"
-                    className="rounded-lg border border-teal/30 px-2 py-1 text-xs text-teal hover:bg-teal/5 disabled:opacity-50"
+                    className="rounded-lg border border-teal-deep px-2 py-1 text-xs text-teal-deep hover:bg-tint disabled:opacity-50"
                     disabled={bypass.isPending}
                     onClick={() => {
                       if (window.confirm(`Активувати підписку для «${c.display_name}»?`)) {
@@ -928,7 +928,7 @@ export function AdminCarriersList({ statusFilter }: { statusFilter?: string }) {
                   <button
                     key={field}
                     type="button"
-                    className={`rounded-lg border px-2 py-0.5 ${val === 'verified' ? 'border-emerald/200 text-emerald-700' : 'border-border text-stone-600 hover:bg-sand/50'}`}
+                    className={`rounded-lg border px-2 py-0.5 ${val === 'verified' ? 'border-emerald/200 text-emerald-700' : 'border-border text-stone-600 hover:bg-tint'}`}
                     disabled={update.isPending}
                     onClick={() => {
                       const next = val === 'verified' ? 'pending' : 'verified'
@@ -1118,7 +1118,7 @@ export function AdminProvidersList({ statusFilter }: { statusFilter?: string }) 
                   )}
                   <button
                     type="button"
-                    className="rounded-lg border border-divider px-2 py-1 text-xs hover:bg-sand-50"
+                    className="rounded-lg border border-teal-deep px-2 py-1 text-xs text-teal-deep hover:bg-tint"
                     onClick={() => {
                       const next = window.prompt('Нова адреса автора. Стара збережеться з 301.', p.website_slug)
                       if (next && next.trim() && next.trim() !== p.website_slug) {

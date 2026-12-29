@@ -6,7 +6,7 @@ const TICKETS_URL = 'https://ticketsclub.com.ua/?ref=svit_gaido'
 
 function Tile({ icon, title, text, brief, children }: { icon: 'van' | 'ticket'; title: string; text: string; brief: string; children: ReactNode }) {
   return (
-    <article className="grid grid-cols-[44px_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-[18px] border border-[#192c35]/6 bg-surface p-4 shadow-[0_6px_24px_rgba(19,58,73,0.06)] min-[851px]:grid-cols-[auto_minmax(0,1fr)] min-[851px]:grid-rows-[auto_1fr_auto] min-[851px]:gap-x-4 min-[851px]:gap-y-0 min-[851px]:rounded-3xl min-[851px]:p-6 min-[1051px]:p-8">
+    <article className="grid grid-cols-[44px_minmax(0,1fr)] gap-x-3 gap-y-1 card-flat p-4 shadow-[0_6px_24px_rgba(19,58,73,0.06)] min-[851px]:grid-cols-[auto_minmax(0,1fr)] min-[851px]:grid-rows-[auto_1fr_auto] min-[851px]:gap-x-4 min-[851px]:gap-y-0 min-[851px]:p-6 min-[1051px]:p-8">
       <span className="row-span-2 flex h-11 w-11 items-center justify-center self-center rounded-2xl bg-[#e3f8f5] text-[#009d95] min-[851px]:row-span-1 min-[1051px]:h-14 min-[1051px]:w-14">
         <HomeIcon name={icon} className="h-6.5 w-6.5 min-[1051px]:h-8 min-[1051px]:w-8" />
       </span>

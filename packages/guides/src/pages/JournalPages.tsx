@@ -183,7 +183,7 @@ export function JournalArticlePage() {
         <Seo title={pageTitle('Статтю не знайдено')} noIndex />
         <div className="container-site py-10">
           <p>Статтю не знайдено</p>
-          <Link to="/journal" className="link-accent mt-4 inline-block text-sm normal-case">
+          <Link to="/journal" className="link-more mt-4 inline-block text-sm normal-case">
             ← До журналу
           </Link>
         </div>
@@ -263,13 +263,13 @@ export function JournalArticlePage() {
           />
 
           {linkedCities.length > 0 && (
-            <div className="mt-6 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-sand-50/70 p-4 text-sm">
+            <div className="mt-6 flex flex-wrap items-center gap-2 card text-sm">
               <span className="font-medium text-ink">Міста у статті:</span>
               {linkedCities.map((c) => (
                 <Link
                   key={c.id}
                   to={`/city/${c.slug}`}
-                  className="rounded-full border border-teal/30 bg-white px-3 py-1 text-teal transition hover:bg-teal hover:text-white"
+                  className="rounded-full border border-frame bg-white px-3 py-1 text-teal-deep transition hover:bg-tint"
                 >
                   Екскурсії у {c.name} →
                 </Link>
@@ -298,7 +298,7 @@ export function JournalArticlePage() {
           <section className="mt-10 md:mt-14" aria-labelledby="related-heading">
             <div className="mb-5 flex items-end justify-between gap-4">
               <h2 id="related-heading" className="section-title-sm">Читайте також</h2>
-              <Link to="/journal" className="link-accent shrink-0 text-sm normal-case">
+              <Link to="/journal" className="link-more shrink-0 text-sm normal-case">
                 Усі статті →
               </Link>
             </div>

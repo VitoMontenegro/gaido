@@ -92,7 +92,7 @@ export function CrawlBody({
       ))}
       {faq.length > 0 ? (
         <section>
-          <h2>{collapsibleFaq ? 'Часті питання' : 'Часті запитання'}</h2>
+          <h2>{body.faq_title || (collapsibleFaq ? 'Часті питання' : 'Часті запитання')}</h2>
           {faq.map((item, i) =>
             collapsibleFaq ? (
               <details key={`f-${i}`}>

@@ -119,7 +119,7 @@ function RideView({ rideId }: { rideId: number }) {
         </header>
 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
-          <section aria-labelledby="full-route" className="rounded-3xl bg-surface p-4 shadow-[0_4px_24px_rgba(0,0,0,0.05)] md:p-6">
+          <section aria-labelledby="full-route" className="card-flat p-4 shadow-[0_4px_24px_rgba(0,0,0,0.05)] md:p-6">
             <h2 id="full-route" className="mb-4 font-display text-2xl font-bold uppercase text-ink">Повний маршрут</h2>
             {trip ? (
               <>

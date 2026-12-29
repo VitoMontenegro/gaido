@@ -21,7 +21,7 @@ export default function JobApply({ job }: { job: Job }) {
   }, [contacts])
 
   return (
-    <section aria-labelledby="job-apply" className="space-y-3 rounded-[28px] border border-divider bg-surface p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+    <section aria-labelledby="job-apply" className="space-y-3 card-flat p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
       <h2 id="job-apply" className="section-title-sm">Відгук на вакансію</h2>
       {job.contact_channels.length === 0 ? (
         <p className="text-sm text-muted">Контакти за цією вакансією зараз недоступні.</p>

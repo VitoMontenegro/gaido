@@ -13,7 +13,7 @@ import JobApply from '../components/jobs/JobApply'
 import { jobDate, jobIdFromRef, jobListHref, jobPath, jobPlace, jobRef, languageLabel } from '../lib/jobs'
 import { parseJsonLd, Seo } from '../lib/seo'
 
-const PANEL = 'rounded-[28px] border border-divider bg-surface p-5 md:p-6'
+const PANEL = 'card-flat p-5 md:p-6'
 
 function Missing() {
   return (
@@ -64,7 +64,7 @@ export default function VacancyPage() {
             </button>
           </div>
         ) : (
-          <div className="h-96 animate-pulse rounded-[28px] bg-sand-100" role="status" aria-label="Завантаження" />
+          <div className="h-96 animate-pulse rounded-3xl bg-sand-100" role="status" aria-label="Завантаження" />
         )}
       </div>
     )

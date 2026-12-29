@@ -26,8 +26,8 @@ const TABS = [
 
 function tabClass({ isActive }: { isActive: boolean }) {
   return isActive
-    ? 'rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white'
-    : 'rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:bg-sand-100'
+    ? 'rounded-xl bg-teal-deep px-4 py-2 text-sm font-medium text-white'
+    : 'rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium text-ink transition hover:bg-tint'
 }
 
 /** Кабінет організатора турів (за зразком кабінету гіда). Доступний гідам і не-гідам. */

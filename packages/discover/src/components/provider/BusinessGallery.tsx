@@ -11,7 +11,7 @@ export default function BusinessGallery({ photos, name }: { photos: string[]; na
 
   return (
     <div className="space-y-3">
-      <div className="aspect-4/3 overflow-hidden rounded-[28px] bg-sand-100 md:aspect-16/10">
+      <div className="aspect-4/3 overflow-hidden rounded-3xl border border-frame bg-sand-100 md:aspect-16/10">
         <img
           src={resolveMediaUrl(current)}
           alt={photos.length > 1 ? `${name}: фото ${photos.indexOf(current) + 1} з ${photos.length}` : name}

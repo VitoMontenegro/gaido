@@ -135,7 +135,7 @@ export default function ExcursionCard({ e, compact, priority }: { e: ExcursionIt
       <CardShell
         slug={e.slug}
         id={e.id}
-        className="group flex h-full flex-col overflow-hidden rounded-2xl bg-surface transition hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]"
+        className="card-flat clickable flex h-full flex-col overflow-hidden"
       >
         <div className="relative">
           <ExcursionCover
@@ -150,7 +150,7 @@ export default function ExcursionCard({ e, compact, priority }: { e: ExcursionIt
         </div>
         <div className="flex flex-1 flex-col p-2.5 md:p-3">
           <LocationRatingRow location={location} avg={e.rating_avg} count={e.rating_count} className="text-xs" />
-          <h3 className="mt-1.5 line-clamp-2 font-semibold normal-case text-ink group-hover:text-teal text-[14px] sm:text-[18px] leading-[110%]">
+          <h3 className="mt-1.5 line-clamp-2 font-semibold normal-case text-ink text-[14px] sm:text-[18px] leading-[110%]">
             {e.title}
           </h3>
           <ExcursionPreviewDescription text={previewText} className="mt-1.5" />
@@ -169,7 +169,7 @@ export default function ExcursionCard({ e, compact, priority }: { e: ExcursionIt
     <CardShell
       slug={e.slug}
       id={e.id}
-      className="group card flex h-full flex-col overflow-hidden p-0 transition hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)]"
+      className="card clickable flex h-full flex-col overflow-hidden p-0"
     >
       <div className="relative">
         <ExcursionCover
@@ -184,7 +184,7 @@ export default function ExcursionCard({ e, compact, priority }: { e: ExcursionIt
       </div>
       <div className="flex flex-1 flex-col px-3 pb-4 pt-3">
         <LocationRatingRow location={location} avg={e.rating_avg} count={e.rating_count} className="text-sm" />
-        <h3 className="mt-1 font-display text-base font-medium uppercase leading-snug text-ink group-hover:text-brand-700">
+        <h3 className="mt-1 font-display text-base font-medium uppercase leading-snug text-ink">
           {e.title}
         </h3>
         <ExcursionPreviewDescription text={previewText} className="mt-2" />

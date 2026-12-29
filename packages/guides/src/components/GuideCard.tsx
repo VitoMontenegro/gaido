@@ -28,9 +28,9 @@ export default function GuideCard({
   const linked = guideCardLinked(guide, alwaysLink)
   if (compact) {
     const className = cn(
-      'flex h-full flex-col overflow-hidden rounded-2xl bg-surface',
+      'card-flat flex h-full flex-col overflow-hidden',
       linked
-        ? 'group transition hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]'
+        ? 'clickable'
         : 'opacity-50',
     )
     const body = (
@@ -42,7 +42,7 @@ export default function GuideCard({
             className="aspect-[4/3] w-full"
           />
           {promoted && (
-            <span className="absolute left-2 top-2 rounded-md badge-teal px-1.5 py-0.5 text-[10px] font-medium text-white">
+            <span className="badge-teal absolute left-2 top-2">
               Топ
             </span>
           )}
@@ -51,14 +51,11 @@ export default function GuideCard({
           {guide.city_name && (
             <p className="line-clamp-1 text-xs text-muted-light">{guide.city_name}</p>
           )}
-          <h3 className={cn(
-            'mt-0.5 line-clamp-2 font-semibold normal-case leading-snug text-ink',
-            linked && 'group-hover:text-teal',
-          )}>
+          <h3 className="mt-0.5 line-clamp-2 font-semibold normal-case leading-snug text-ink">
             {guide.display_name}
           </h3>
           {guide.type_badge && (
-            <span className="mt-1 inline-flex w-fit rounded-md bg-teal/10 px-1.5 py-0.5 text-[10px] font-medium text-teal-dark">
+            <span className="badge-teal mt-1">
               {guide.type_badge}
             </span>
           )}
@@ -90,17 +87,14 @@ export default function GuideCard({
   const className = cn(
     'card flex gap-4',
     linked
-      ? 'group transition hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)]'
+      ? 'clickable'
       : 'opacity-50',
   )
   const body = (
     <>
       <GuideAvatar avatar={guide.avatar_url} name={guide.display_name} className="h-20 w-20 shrink-0 rounded-2xl" />
       <div className="min-w-0">
-        <h3 className={cn(
-          'font-display font-medium uppercase text-ink',
-          linked && 'group-hover:text-brand-700',
-        )}>
+        <h3 className="font-display font-medium uppercase text-ink">
           {guide.display_name}
         </h3>
         {guide.city_name && <p className="mt-1 text-sm text-muted-light">{guide.city_name}</p>}

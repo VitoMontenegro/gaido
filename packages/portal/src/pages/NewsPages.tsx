@@ -128,7 +128,7 @@ export function NewsArticlePage() {
           {article.excerpt && <p className="mt-4 text-lg leading-relaxed text-muted">{article.excerpt}</p>}
           <div className="excursion-body mt-8" dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.body_html) }} />
           <div className="mt-10 border-t border-divider pt-8">
-            <Link to="/news" className="link-accent text-sm normal-case">
+            <Link to="/news" className="link-more text-sm normal-case">
               ← Усі новини
             </Link>
           </div>

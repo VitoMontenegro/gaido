@@ -22,7 +22,7 @@ export default function BusinessContacts({ business }: { business: PublicProvide
   }, [contacts])
 
   return (
-    <section aria-labelledby="business-contacts" className="space-y-3 rounded-[28px] border border-divider bg-surface p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+    <section aria-labelledby="business-contacts" className="space-y-3 card-flat p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
       <h2 id="business-contacts" className="section-title-sm">Контакти</h2>
       {!business.contacts_unlocked ? (
         <p className="text-sm text-muted">Контакти цього бізнесу зараз недоступні.</p>

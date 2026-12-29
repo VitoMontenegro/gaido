@@ -22,7 +22,7 @@ import { CATALOG_PATH, catalogPath } from '../lib/catalogUrl'
 import { plural } from '../lib/plural'
 import { parseJsonLd, Seo } from '../lib/seo'
 
-const PANEL = 'rounded-[28px] border border-divider bg-surface p-5 md:p-6'
+const PANEL = 'card-flat p-5 md:p-6'
 
 function crumbs(data: PublicProvider): BreadcrumbItem[] {
   const out: BreadcrumbItem[] = []
@@ -60,7 +60,7 @@ function BusinessBody({ businessId, about }: { businessId: number; about: ReactN
           id: 'vakansii',
           label: items.length > 0 ? `Вакансії (${jobs.data?.total})` : 'Вакансії',
           content: jobs.isPending ? (
-            <div className="h-40 animate-pulse rounded-[28px] bg-sand-100" role="status" aria-label="Завантаження" />
+            <div className="h-40 animate-pulse rounded-3xl bg-sand-100" role="status" aria-label="Завантаження" />
           ) : jobs.isError ? (
             <div className={cn(PANEL, 'space-y-3')} role="alert">
               <p className="text-muted">Не вдалося завантажити вакансії.</p>
@@ -103,7 +103,7 @@ export default function ProviderPage() {
   if (business.isPending) {
     return (
       <div className="container-site py-8">
-        <div className="h-96 animate-pulse rounded-[28px] bg-sand-100" role="status" aria-label="Завантаження" />
+        <div className="h-96 animate-pulse rounded-3xl bg-sand-100" role="status" aria-label="Завантаження" />
       </div>
     )
   }

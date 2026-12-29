@@ -79,7 +79,8 @@ func (s *Storage) RemoveGuideDocument(key string) error {
 	return nil
 }
 
-// PublicCopyOf повторює копію, яку SaveUpload поклав би в public/. На диск нічого не пише;
+// PublicCopyOf повторює копію, яку SaveUpload клав у public/ до 2026-12-29, ще зі світлою
+// позначкою в куті: документи потрапляли туди лише тоді. На диск нічого не пише;
 // потрібна для пошуку старих публічних копій документів (cmd/guide-doc-audit).
 func PublicCopyOf(data []byte) []byte {
 	mime, err := DetectMIME(data, "")
@@ -92,7 +93,7 @@ func PublicCopyOf(data []byte) []byte {
 			return data
 		}
 	}
-	out, err := applyWatermark(data, mime)
+	out, err := publicCopy(data, mime, true)
 	if err != nil {
 		return data
 	}

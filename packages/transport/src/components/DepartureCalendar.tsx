@@ -20,8 +20,8 @@ const CLASS_NAMES = {
   root: 'relative text-sm',
   months: 'grid gap-6 md:grid-cols-2 [&>*:nth-child(3)]:hidden md:[&>*:nth-child(3)]:block',
   nav: 'absolute inset-x-0 top-0 z-10 flex justify-between pointer-events-none',
-  button_previous: 'pointer-events-auto grid h-11 w-11 place-items-center rounded-lg hover:bg-sand-100 aria-disabled:opacity-30',
-  button_next: 'pointer-events-auto grid h-11 w-11 place-items-center rounded-lg hover:bg-sand-100 aria-disabled:opacity-30',
+  button_previous: 'pointer-events-auto nav-arrow aria-disabled:opacity-30 [&_svg]:fill-teal-deep',
+  button_next: 'pointer-events-auto nav-arrow aria-disabled:opacity-30 [&_svg]:fill-teal-deep',
   chevron: 'h-5 w-5 fill-current',
   month_caption: 'flex h-11 items-center justify-center font-semibold first-letter:uppercase',
   month_grid: 'w-full table-fixed border-collapse',
@@ -48,7 +48,7 @@ export default function DepartureCalendar({ value, existing, addOnly, today, bus
   const small = 'btn-secondary min-h-11'
 
   return (
-    <div role="group" aria-label="Календар виїздів" className="space-y-4 rounded-2xl border border-border bg-white p-3 sm:p-4">
+    <div role="group" aria-label="Календар виїздів" className="card-flat space-y-4 p-3 sm:p-4">
       <DayPicker
         mode="multiple"
         locale={uk}

@@ -47,8 +47,84 @@
   --color-teal-dark: #239a94;
   --color-teal-deep: #087e79;
 
+  /* Єдине оформлення: опис і таблиця замін — docs/DESIGN-TOKENS.md */
+  --color-teal-deep-hover: #006963;
+  --color-teal-deep-active: #00544f;
+  --color-frame: rgb(44 178 171 / 25%); /* рамка блоків і превʼю, те саме, що teal/25 */
+  --color-tint: #edfafa; /* фон під курсором */
+  --color-tint-active: #d9f3f1;
+  --color-mint: #e3f6f4; /* світлі смуги й панелі головної */
+
   --color-sand-50: #fafafa;
   --color-sand-100: #f5f5f5;
+}
+
+/*
+ * Поведінка клікабельного блока: під курсором плавно змінюється лише фон.
+ * Вигляд дає сусідній клас (.card, .preview). Це утиліта, а не компонент,
+ * щоб фон під курсором перемагав bg-surface / bg-white на тому ж елементі.
+ */
+@utility clickable {
+  cursor: pointer;
+  text-decoration-line: none;
+  transition: background-color 200ms ease;
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-tint);
+    }
+  }
+
+  &:active {
+    background-color: var(--color-tint-active);
+  }
+
+  &:has(.clickable-link) {
+    position: relative;
+  }
+
+  &:focus-visible,
+  &:has(.clickable-link:focus-visible) {
+    outline: 2px solid var(--color-teal-deep);
+    outline-offset: 2px;
+  }
+}
+
+/* Посилання всередині .clickable, що розтягується на весь блок. */
+@utility clickable-link {
+  outline: none;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+}
+
+/* Плитка, яку повністю закриває фото: фону не видно, тому бірюзова вуаль лягає поверх. */
+@utility clickable-photo {
+  position: relative;
+  cursor: pointer;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-color: transparent;
+    transition: background-color 200ms ease;
+  }
+
+  @media (hover: hover) {
+    &:hover::after {
+      background-color: rgb(44 178 171 / 25%);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-teal-deep);
+    outline-offset: 2px;
+  }
 }
 
 @layer base {
@@ -100,40 +176,87 @@
     @apply font-display text-lg uppercase leading-[1.2] text-ink sm:text-[19px] font-semibold;
   }
 
-  .btn-primary {
-    @apply inline-flex min-h-10 items-center justify-center rounded-xl bg-ink px-3 py-1 text-base font-medium text-white transition hover:bg-[#383838] focus:outline-none focus:ring-2 focus:ring-ink/20 focus:ring-offset-2;
-    letter-spacing: -0.02em;
-  }
-
+  /* Головна дія. .btn-accent — те саме, лишений для сумісності. */
+  .btn-primary,
   .btn-accent {
-    @apply inline-flex min-h-10 items-center justify-center rounded-xl bg-teal px-3 py-1 text-base font-medium text-white transition hover:bg-teal-dark focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-teal;
+    @apply inline-flex min-h-10 items-center justify-center rounded-xl bg-teal-deep px-3 py-1 text-base font-medium text-white transition-colors duration-200 hover:bg-teal-deep-hover active:bg-teal-deep-active disabled:cursor-not-allowed disabled:bg-teal-deep disabled:opacity-50;
     letter-spacing: -0.02em;
   }
 
+  /* Рамка бере колір тексту, тому кнопка з червоним текстом має червону рамку. */
   .btn-secondary {
-    @apply inline-flex min-h-10 items-center justify-center rounded-xl border border-border bg-surface px-3 py-1 text-base font-medium text-ink transition hover:bg-sand-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface;
+    @apply inline-flex min-h-10 items-center justify-center rounded-xl border border-current bg-surface px-3 py-1 text-base font-medium text-teal-deep transition-colors duration-200 hover:bg-tint active:bg-tint-active disabled:cursor-not-allowed disabled:bg-surface disabled:opacity-40;
     letter-spacing: -0.02em;
   }
 
   .btn-ghost {
-    @apply inline-flex min-h-10 items-center justify-center rounded-xl bg-transparent px-3 py-1 text-base font-medium text-ink transition hover:text-muted;
+    @apply inline-flex min-h-10 items-center justify-center rounded-xl bg-transparent px-3 py-1 text-base font-medium text-teal-deep transition-colors duration-200 hover:bg-tint active:bg-tint-active disabled:cursor-not-allowed disabled:bg-transparent disabled:opacity-40;
     letter-spacing: -0.02em;
   }
 
+  /* Видалення: додається до .btn-primary / .btn-secondary / .btn-ghost. */
+  :is(.btn-primary, .btn-accent).btn-danger {
+    @apply bg-red-700 hover:bg-red-800 active:bg-red-900 disabled:bg-red-700;
+  }
+
+  :is(.btn-secondary, .btn-ghost):is(.btn-danger, .text-red-600, .text-red-700) {
+    @apply text-red-700 hover:bg-red-50 active:bg-red-100 disabled:bg-transparent;
+  }
+
+  /* Кругла кнопка-стрілка слайдера, галереї, календаря. Розмір змінюється утилітами h-* w-*. */
+  .nav-arrow {
+    @apply inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-frame bg-surface text-teal-deep transition-colors duration-200 hover:bg-tint active:bg-tint-active disabled:cursor-not-allowed disabled:bg-surface disabled:opacity-40;
+  }
+
+  /* Текстове посилання переходу: «Усі →», «Детальніше →». */
+  .link-more {
+    @apply inline-flex items-center gap-1.5 rounded-md font-medium text-teal-deep no-underline underline-offset-4 hover:underline;
+  }
+
+  /* Біла смуга між кнопкою і контуром — фокус видно на будь-якому тлі. */
+  :is(.btn-primary, .btn-accent, .btn-secondary, .btn-ghost, .nav-arrow, .link-more):focus-visible {
+    outline: 2px solid var(--color-teal-deep);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #fff;
+  }
+
   .card {
-    @apply rounded-3xl bg-surface p-4;
+    @apply rounded-3xl border border-frame bg-surface p-4;
   }
   .c-city .card {
     @apply px-4 py-1 sm:py-4;
   }
   .card-flat {
-    @apply rounded-3xl border border-divider bg-surface;
+    @apply rounded-3xl border border-frame bg-surface;
+  }
+
+  /* Без подвійної обводки: блок усередині блока відділяється фоном, а не рамкою. */
+  :is(.card, .card-flat, .excursion-parus-section) :is(.card, .card-flat) {
+    @apply border-transparent bg-page;
+  }
+
+  /*
+   * Превʼю: міні-картка або окреме фото з відступом від краю блока.
+   * Фото впритул до країв картки рамки не має: його обрізає сама картка.
+   */
+  .preview {
+    @apply overflow-hidden rounded-2xl border border-frame bg-surface;
+  }
+
+  .preview .preview {
+    @apply rounded-none border-0;
   }
 
   .input {
-    @apply w-full rounded-xl border border-border bg-surface px-4 py-3 text-[16px] text-ink outline-none transition placeholder:text-muted-light focus:border-brand-500 focus:ring-2 focus:ring-brand-50;
-    caret-color: #fb7036;
+    @apply w-full rounded-xl border border-border bg-surface px-4 py-3 text-[16px] text-ink outline-none transition-[background-color,border-color,box-shadow] duration-200 placeholder:text-muted-light focus:border-teal-deep focus:ring-2 focus:ring-teal/25;
+    caret-color: var(--color-teal-deep);
     letter-spacing: -0.02em;
+  }
+
+  @media (hover: hover) {
+    .input:hover:not(:focus, :disabled, [readonly]) {
+      background-color: var(--color-tint);
+    }
   }
 
   select.input {
@@ -176,34 +299,34 @@
   }
 
   .badge-teal {
-    @apply inline-flex rounded-md bg-teal px-1.5 py-0.5 text-sm text-white;
-    letter-spacing: -0.02em;
+    @apply inline-flex w-fit items-center rounded-full bg-teal px-2.5 py-0.5 text-xs font-semibold text-white;
   }
 
   .category-tile {
-    @apply relative flex aspect-[4/3] min-h-[120px] w-full items-end overflow-hidden rounded-2xl p-3 no-underline transition active:scale-[0.98] sm:aspect-auto sm:min-h-[130px] sm:rounded-[28px] sm:p-5 md:min-h-[164px];
+    @apply relative flex aspect-[4/3] min-h-[120px] w-full items-end overflow-hidden rounded-2xl border border-frame p-3 no-underline sm:aspect-auto sm:min-h-[130px] sm:rounded-3xl sm:p-5 md:min-h-[164px];
   }
 
   .category-tile::before {
     content: "";
-    @apply absolute inset-0 bg-ink/40 transition duration-200;
+    @apply absolute inset-0 bg-ink/40 transition-colors duration-200;
     z-index: 1;
   }
 
   .category-tile:hover::before {
-    @apply bg-ink/25;
+    @apply bg-teal-deep/70;
+  }
+
+  .category-tile:focus-visible {
+    outline: 2px solid var(--color-teal-deep);
+    outline-offset: 2px;
   }
 
   .category-tile::after {
     content: "";
-    @apply pointer-events-none absolute bottom-3 right-3 z-10 h-7 w-7 rounded-lg bg-white opacity-0 transition duration-200 sm:bottom-5 sm:right-5 sm:h-9 sm:w-9 sm:rounded-[10px];
-    background-image: url("data:image/svg+xml,%3Csvg width='36' height='36' viewBox='0 0 36 36' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='36' height='36' rx='10' fill='white'/%3E%3Cpath d='M11 19.2259H20.5097L16.6306 23.2592L18.2997 25L25 18L18.2997 11L16.6306 12.7408L20.5097 16.7741H11V19.2259Z' fill='%232cb2ab'/%3E%3C/svg%3E");
+    @apply pointer-events-none absolute bottom-3 right-3 z-10 h-7 w-7 rounded-lg bg-white sm:bottom-5 sm:right-5 sm:h-9 sm:w-9 sm:rounded-[10px];
+    background-image: url("data:image/svg+xml,%3Csvg width='36' height='36' viewBox='0 0 36 36' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='36' height='36' rx='10' fill='white'/%3E%3Cpath d='M11 19.2259H20.5097L16.6306 23.2592L18.2997 25L25 18L18.2997 11L16.6306 12.7408L20.5097 16.7741H11V19.2259Z' fill='%23087e79'/%3E%3C/svg%3E");
     background-size: contain;
     background-repeat: no-repeat;
-  }
-
-  .category-tile:hover::after {
-    @apply opacity-100;
   }
 
   .category-tile__img {
@@ -222,11 +345,21 @@
   }
 
   .journal-card {
-    @apply flex h-full flex-col overflow-hidden rounded-[20px] border border-divider bg-surface no-underline shadow-[0_1px_6px_rgba(0,0,0,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(0,0,0,0.08)];
+    @apply flex h-full flex-col overflow-hidden rounded-3xl border border-frame bg-surface no-underline shadow-[0_1px_6px_rgba(0,0,0,0.04)] transition-colors duration-200;
+  }
+
+  /* aria-hidden — заглушка під час завантаження, вона не клікабельна. */
+  .journal-card:not([aria-hidden]) {
+    @apply hover:bg-tint;
+  }
+
+  .journal-card:has(.journal-card__link:focus-visible) {
+    outline: 2px solid var(--color-teal-deep);
+    outline-offset: 2px;
   }
 
   .journal-card__link {
-    @apply flex flex-1 flex-col text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal;
+    @apply flex flex-1 flex-col text-inherit no-underline outline-none;
   }
 
   .journal-card__media {
@@ -234,7 +367,7 @@
   }
 
   .journal-card__img {
-    @apply h-full w-full object-cover transition duration-300 group-hover:scale-[1.03];
+    @apply h-full w-full object-cover;
   }
 
   .journal-card__placeholder {
@@ -246,7 +379,7 @@
   }
 
   .journal-card__title {
-    @apply font-display text-base font-medium normal-case leading-snug tracking-normal text-ink transition group-hover:text-teal;
+    @apply font-display text-base font-medium normal-case leading-snug tracking-normal text-ink;
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -275,7 +408,7 @@
 
   /* застарілі елементи (картка новин порталу) */
   .journal-card__more {
-    @apply mt-3 text-sm font-medium text-teal;
+    @apply mt-3 text-sm font-medium text-teal-deep;
   }
 
   .journal-card__author {
@@ -296,7 +429,7 @@
 
   /* ===== Журнал: сторінка статті ===== */
   .article-shell {
-    @apply mx-auto max-w-[880px] rounded-[28px] bg-surface px-5 py-7 shadow-[0_2px_16px_rgba(0,0,0,0.05)] sm:px-8 md:px-14 md:py-12;
+    @apply mx-auto max-w-[880px] rounded-3xl border border-frame bg-surface px-5 py-7 shadow-[0_2px_16px_rgba(0,0,0,0.05)] sm:px-8 md:px-14 md:py-12;
   }
 
   .article-header {
@@ -321,7 +454,7 @@
   }
 
   .article-cover {
-    @apply mx-auto my-7 max-w-[760px] overflow-hidden rounded-2xl bg-sand-100 md:my-9;
+    @apply mx-auto my-7 max-w-[760px] overflow-hidden rounded-2xl border border-frame bg-sand-100 md:my-9;
   }
 
   .article-cover img {
@@ -423,7 +556,7 @@
   }
 
   .article-author-card {
-    @apply mx-auto mt-10 flex max-w-[720px] flex-col gap-4 rounded-[20px] border border-divider bg-sand-50 p-5;
+    @apply mx-auto mt-10 flex max-w-[720px] flex-col gap-4 rounded-2xl bg-sand-50 p-5;
   }
 
   .article-author-card__actions {
@@ -431,7 +564,7 @@
   }
 
   .forum-wrap {
-    @apply overflow-hidden rounded-xl border border-border bg-surface;
+    @apply overflow-hidden rounded-3xl border border-frame bg-surface;
   }
 
   .forum-table {
@@ -446,7 +579,7 @@
   }
 
   .forum-table td {
-    @apply border-b border-divider px-3 py-3 align-top;
+    @apply border-b border-divider px-3 py-3 align-top transition-colors duration-200;
   }
 
   .forum-table tbody tr:last-child td {
@@ -454,7 +587,7 @@
   }
 
   .forum-table tbody tr:hover td {
-    @apply bg-sand-50;
+    @apply bg-tint;
   }
 
   .forum-cat td {
@@ -478,7 +611,7 @@
   }
 
   .forum-post {
-    @apply grid overflow-hidden rounded-xl border border-border bg-surface md:grid-cols-[168px_1fr];
+    @apply grid overflow-hidden rounded-3xl border border-frame bg-surface md:grid-cols-[168px_1fr];
   }
 
   .forum-post__aside {
@@ -506,7 +639,7 @@
   }
 
   .article-byline-panel {
-    @apply flex flex-col gap-3 rounded-[24px] border border-divider bg-sand-50 px-5 py-4;
+    @apply flex flex-col gap-3 rounded-3xl border border-frame bg-sand-50 px-5 py-4;
   }
 
   .article-byline-panel__label {
@@ -514,87 +647,11 @@
   }
 
   .article-byline-panel__cta {
-    @apply text-sm font-medium text-brand-600 no-underline hover:text-brand-700;
+    @apply text-sm font-medium text-teal-deep no-underline hover:underline;
   }
 
   .cta-panel {
-    @apply overflow-hidden rounded-[28px] bg-ink text-white;
-  }
-
-  .about-hero__eyebrow {
-    @apply inline-flex rounded-md bg-teal px-2 py-1 text-sm font-medium text-white;
-    letter-spacing: -0.02em;
-  }
-
-  .about-hero__title {
-    @apply mt-5 max-w-3xl font-display text-[32px] font-medium uppercase leading-[1.1] text-white sm:text-4xl md:text-5xl;
-  }
-
-  .about-hero__lead {
-    @apply mt-5 max-w-2xl text-base leading-relaxed text-white/80 md:text-lg;
-  }
-
-  .about-story {
-    @apply grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_min(420px,38%)];
-  }
-
-  .about-story__content {
-    @apply min-w-0;
-  }
-
-  .about-story__media {
-    @apply relative;
-  }
-
-  .about-story__img {
-    @apply aspect-4/3 w-full rounded-[28px] object-cover shadow-[0_12px_40px_rgba(0,0,0,0.08)];
-  }
-
-  .about-story__badge {
-    @apply absolute -bottom-4 left-4 sm:left-6;
-  }
-
-  .about-quote {
-    @apply relative px-2 md:px-8;
-  }
-
-  .about-quote__mark {
-    @apply pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 font-display text-7xl leading-none text-brand-500/25 md:text-8xl;
-  }
-
-  .about-quote__text {
-    @apply relative text-xl leading-relaxed text-ink md:text-2xl;
-    font-style: normal;
-  }
-
-  .about-audience-card {
-    @apply flex h-full flex-col rounded-[28px] border border-divider bg-surface p-5 shadow-[0_2px_10px_rgba(0,0,0,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)];
-  }
-
-  .about-audience-card__icon {
-    @apply mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-50 text-teal;
-  }
-
-  .about-audience-card__title {
-    @apply font-display text-base font-medium uppercase leading-snug text-ink;
-  }
-
-  .about-audience-card__text {
-    @apply mt-2 text-sm leading-relaxed text-muted;
-  }
-
-  .about-note {
-    @apply rounded-[28px] border border-divider bg-surface p-6 md:p-8;
-    border-left-width: 4px;
-    border-left-color: var(--color-teal);
-  }
-
-  .about-note__label {
-    @apply mb-2 font-display text-sm font-medium uppercase tracking-wide text-teal;
-  }
-
-  .about-note__text {
-    @apply text-base leading-relaxed text-muted;
+    @apply overflow-hidden rounded-3xl border border-frame bg-ink text-white;
   }
 
   .home-hero {
@@ -752,6 +809,119 @@
     }
   }
 
+  /* ===== Головна порталу ===== */
+  .home-photo {
+    object-position: var(--home-focus-phone, 50% 50%);
+  }
+
+  @media (min-width: 768px) {
+    .home-photo {
+      object-position: var(--home-focus, 50% 50%);
+    }
+  }
+
+  /* Блок, до якого веде якір, не ховається під закріпленою шапкою. */
+  .home-anchor {
+    @apply scroll-mt-14 outline-none md:scroll-mt-18;
+  }
+
+  /*
+   * Банер порталу. До 1023px фото зверху, текст нижче на темному.
+   * На компʼютері фото праворуч від тексту, лівий край розчиняється в темному тлі.
+   */
+  .portal-hero {
+    --hero-overlap: 0px;
+    @apply relative isolate text-white;
+    background: #0b252e;
+  }
+
+  .portal-hero--overlapped {
+    --hero-overlap: 2.25rem;
+  }
+
+  .portal-hero__media {
+    @apply overflow-hidden;
+    aspect-ratio: 584 / 251;
+  }
+
+  .portal-hero__copy {
+    padding-top: 1.25rem;
+    padding-bottom: calc(1.75rem + var(--hero-overlap));
+  }
+
+  .portal-hero__title {
+    @apply mt-2 font-bold text-balance text-white;
+    font-size: clamp(24px, 7.4vw, 44px);
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+
+  .home-tiles--overlap {
+    margin-top: -2.25rem;
+  }
+
+  /* Плитка лежить і на темному банері, і на світлій смузі: біла прокладка робить контур видимим на обох. */
+  .home-tiles--overlap > :has(.clickable-link:focus-visible) {
+    box-shadow: 0 0 0 2px #fff;
+  }
+
+  @media (min-width: 1024px) {
+    .portal-hero {
+      --hero-text: min(30rem, 36vw);
+      display: grid;
+      align-items: center;
+      min-height: clamp(27rem, 34vw, 38rem);
+    }
+
+    .portal-hero--overlapped {
+      --hero-overlap: 6rem;
+    }
+
+    .portal-hero__media {
+      position: absolute;
+      z-index: -20;
+      /* 1460px і 30px — ширина та відступ .container-site. */
+      inset: 0 0 0 calc(max(0px, (100vw - 1460px) / 2) + 30px + var(--hero-text));
+      aspect-ratio: auto;
+      mask-image: linear-gradient(90deg, transparent, #000 22%);
+    }
+
+    /* Під шапкою темніше: білі пункти меню читаються і поверх світлих місць фото. */
+    .portal-hero__shade {
+      position: absolute;
+      inset: 0;
+      z-index: -10;
+      background: linear-gradient(rgb(9 25 35 / 78%), rgb(9 25 35 / 62%) 72px, transparent 150px);
+    }
+
+    .portal-hero__copy {
+      max-width: var(--hero-text);
+      padding-top: 1.5rem;
+      padding-bottom: calc(1.5rem + var(--hero-overlap));
+    }
+
+    .portal-hero--first .portal-hero__copy {
+      padding-top: 5.5rem;
+    }
+
+    .portal-hero__title {
+      font-size: clamp(32px, 3.2vw, 48px);
+    }
+
+    .home-tiles--overlap {
+      margin-top: -6rem;
+    }
+  }
+
+  /* Вузький компʼютер: нижчий кадр ширший, тому крайні обличчя не обрізаються. Низ закривають плитки. */
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    .portal-hero--overlapped .portal-hero__media {
+      bottom: 4rem;
+      mask-image: linear-gradient(90deg, transparent, #000 22%), linear-gradient(#000 80%, transparent);
+      mask-composite: intersect;
+    }
+  }
+
   .vezu-focus:focus-visible,
   .vezu-btn:focus-visible {
     outline: 3px solid #e99f07;
@@ -759,19 +929,19 @@
   }
 
   .vezu-btn {
-    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-[13px] px-2 py-2 text-center text-base font-medium transition min-[375px]:gap-3 min-[651px]:px-6 min-[851px]:min-h-13.5 min-[851px]:text-[17px];
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-[13px] px-2 py-2 text-center text-base font-medium transition-colors duration-200 min-[375px]:gap-3 min-[651px]:px-6 min-[851px]:min-h-13.5 min-[851px]:text-[17px];
   }
 
   .vezu-btn--primary {
-    @apply bg-teal-deep text-white hover:bg-[#006963];
+    @apply bg-teal-deep text-white hover:bg-teal-deep-hover active:bg-teal-deep-active;
   }
 
   .vezu-btn--outline {
-    @apply border-[1.5px] border-[#0c9991] bg-white text-[#007670] hover:bg-[#edfafa] hover:text-[#006b64];
+    @apply border border-teal-deep bg-white text-teal-deep hover:bg-tint active:bg-tint-active;
   }
 
   .vezu-btn--light {
-    @apply shrink-0 bg-white text-[#006861] hover:bg-[#edfafa];
+    @apply shrink-0 border border-teal-deep bg-white text-teal-deep hover:bg-tint active:bg-tint-active;
   }
 
   .vezu-heading {
@@ -796,10 +966,6 @@
     @apply min-h-11;
   }
 
-  .servis-ui .btn-accent {
-    @apply bg-teal-deep hover:bg-[#006963];
-  }
-
   .servis-ui .input {
     @apply placeholder:text-[#5b676b];
   }
@@ -818,6 +984,71 @@
   .servis-ui :is(a, button, input, select, textarea, summary):not(.vezu-focus, .vezu-btn):focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
+  }
+
+  /*
+   * Банер /svit. До 1023px кадр вертикальний: люди зверху, текст нижче на темній частині.
+   * Фон секції — колір нижнього краю фото.
+   */
+  .home-hero-v2 {
+    background-color: #0f3d55;
+  }
+
+  .home-hero-v2__photo,
+  .home-hero-v2__shade {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    height: min(166vw, 35rem);
+  }
+
+  .home-hero-v2__photo {
+    object-fit: cover;
+    object-position: 50% 10%;
+  }
+
+  .home-hero-v2__shade {
+    background: linear-gradient(to bottom, transparent 68%, #0f3d55);
+  }
+
+  .home-hero-v2__copy {
+    padding-top: min(82vw, 29rem);
+  }
+
+  /* Компʼютер: фото на весь банер, люди праворуч, текст ліворуч на темній частині. */
+  @media (min-width: 1023.02px) {
+    .home-hero-v2__shade {
+      height: 100%;
+    }
+
+    /*
+     * Праворуч унизу. На вузьких екранах фото нижче за банер (але на всю ширину),
+     * щоб люди стояли правіше за текст; на широких займає всю висоту.
+     */
+    .home-hero-v2__photo {
+      inset: auto 0 0;
+      height: min(100%, max(31.7vw, (100vw - 40rem) * 0.85));
+      object-position: 100% 40%;
+    }
+
+    .home-hero-v2__shade {
+      background: linear-gradient(to right, rgb(15 26 40 / 0.45), rgb(15 26 40 / 0.15) 45%, transparent 60%);
+    }
+
+    .home-hero-v2__copy {
+      min-height: clamp(28rem, 29vw, 36rem);
+      padding-top: 7rem;
+    }
+  }
+
+  @media (min-width: 1023.02px) and (max-width: 1279px) {
+    .home-hero-v2__photo {
+      mask-image: linear-gradient(to bottom, transparent, #000 16%);
+    }
+
+    .home-hero-v2__stats {
+      max-width: 36rem;
+    }
   }
 
   .home-hero-v2__copy > :is(h1, p),
@@ -839,7 +1070,7 @@
   }
 
   .home-hero-v2__search-btn {
-    @apply absolute right-2 flex h-11 w-11 items-center justify-center rounded-full bg-teal text-white transition hover:bg-teal-dark;
+    @apply absolute right-2 flex h-11 w-11 items-center justify-center rounded-full bg-teal-deep text-white transition-colors duration-200 hover:bg-teal-deep-hover;
   }
 
   .guides-home-dest-scroll {
@@ -865,7 +1096,7 @@
   }
 
   .partner-bar__item {
-    @apply flex min-h-[72px] min-w-[120px] flex-1 items-center gap-3 px-4 py-3 text-sm font-medium leading-tight text-ink transition hover:bg-sand-50;
+    @apply flex min-h-[72px] min-w-[120px] flex-1 items-center gap-3 px-4 py-3 text-sm font-medium leading-tight text-ink transition-colors duration-200 hover:bg-tint;
   }
 
   .partner-bar--compact .partner-bar__item {
@@ -887,7 +1118,7 @@
   }
 
   .leaflet-map {
-    @apply isolate z-0 w-full rounded-3xl border border-border h-80 sm:h-130;
+    @apply isolate z-0 w-full rounded-3xl border border-frame h-80 sm:h-130;
   }
 
   .leaflet-map--wheel-active {
@@ -1208,7 +1439,7 @@
   }
 
   .excursion-parus-photos__item {
-    @apply block overflow-hidden rounded-3xl border-0 bg-stone-100 p-0 transition-opacity hover:opacity-95;
+    @apply block overflow-hidden clickable-photo rounded-2xl border border-frame bg-stone-100 p-0;
   }
 
   .excursion-parus-photos__item img {
@@ -1237,7 +1468,7 @@
   }
 
   .excursion-parus-photos__more {
-    @apply inline-flex h-11 min-w-[140px] items-center justify-center rounded-xl bg-teal px-5 text-base text-white transition hover:bg-teal-dark sm:h-12 sm:text-lg;
+    @apply inline-flex h-11 min-w-[140px] items-center justify-center rounded-xl bg-teal-deep px-5 text-base text-white transition-colors duration-200 hover:bg-teal-deep-hover active:bg-teal-deep-active sm:h-12 sm:text-lg;
   }
 
   .excursion-parus-comfort {
@@ -1245,7 +1476,7 @@
   }
 
   .excursion-parus-comfort__card {
-    @apply rounded-2xl border border-border bg-sand-50 p-5;
+    @apply rounded-2xl bg-sand-50 p-5;
   }
 
   .excursion-parus-comfort__card h3 {
@@ -1327,7 +1558,7 @@
 
   .excursion-parus-organizer__about-link,
   .excursion-parus-organizer__about-link-mobile {
-    @apply text-base text-teal transition hover:underline;
+    @apply text-base text-teal-deep transition hover:underline;
   }
 
   .excursion-parus-organizer__empty {
@@ -1422,7 +1653,12 @@
 }
 .excursion-parus-section {
   background: #fff;
+  border: 1px solid var(--color-frame);
   border-radius: 24px;
+}
+
+:is(.card, .card-flat) .excursion-parus-section {
+  border-color: transparent;
 }
 
 button {

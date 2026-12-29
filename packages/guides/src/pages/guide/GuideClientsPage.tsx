@@ -24,7 +24,7 @@ export function GuideClientsPage() {
       <ul className="space-y-2">
         {items.map((c) => (
           <li key={c.tourist_user_id}>
-            <Link to={`/account/guide/inquiries/${c.last_inquiry_id}`} className="card flex justify-between gap-3 hover:bg-sand-50">
+            <Link to={`/account/guide/inquiries/${c.last_inquiry_id}`} className="card flex justify-between gap-3 hover:bg-tint">
               <div>
                 <p className="font-medium">{c.tourist_name}</p>
                 <p className="text-sm text-stone-500">

@@ -10,7 +10,7 @@ import {
 } from '../lib/calendarUtils'
 
 const shellClass =
-  'flex w-full max-w-full flex-col gap-3 overflow-hidden rounded-2xl bg-white px-3 py-4 sm:rounded-[32px] sm:border sm:border-[#eeeeee] sm:px-4 sm:py-3 sm:shadow-[0_0_20px_0_rgba(15,26,40,0.04)]'
+  'flex w-full max-w-full flex-col gap-3 overflow-hidden rounded-2xl bg-white px-3 py-4 sm:rounded-[32px] sm:border sm:border-frame sm:px-4 sm:py-3 sm:shadow-[0_0_20px_0_rgba(15,26,40,0.04)]'
 
 type Props = {
   year: number
@@ -119,7 +119,7 @@ function MonthGrid({
                 : past
                   ? 'text-stone-300'
                   : mode === 'edit' || selectMode
-                    ? 'text-stone-500 hover:bg-stone-50'
+                    ? 'text-stone-500 hover:bg-tint'
                     : 'text-stone-300'
           }`
           const content = (
@@ -186,7 +186,7 @@ function MonthTabs({
             className={`shrink-0 rounded-full px-3 py-1.5 text-sm transition ${
               active
                 ? 'bg-teal font-semibold text-white'
-                : 'text-stone-600 hover:bg-stone-100'
+                : 'text-stone-600 hover:bg-tint'
             }`}
           >
             {monthLabelShort(tab.year, tab.month)}

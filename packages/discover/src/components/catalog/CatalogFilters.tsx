@@ -32,7 +32,7 @@ function Toggle({ pressed, onClick, children }: { pressed: boolean; onClick: () 
       onClick={onClick}
       className={cn(
         'inline-flex min-h-12 items-center gap-1.5 rounded-xl border px-4 text-base transition',
-        pressed ? 'border-ink bg-ink text-white' : 'border-border bg-surface text-ink hover:bg-sand-100',
+        pressed ? 'border-teal-deep bg-teal-deep text-white' : 'border-border bg-surface text-ink hover:bg-tint',
         FOCUS_RING,
       )}
     >

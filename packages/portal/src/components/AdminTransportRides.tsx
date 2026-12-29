@@ -92,7 +92,7 @@ function RideCard({ ride: r }: { ride: MyTransportListing }) {
         <section className="space-y-2" aria-label="Виїзди з окремими умовами">
           <p className="font-medium">Виїзди з окремими умовами</p>
           {r.customized_departures!.map((d) => (
-            <div key={d.id} className="space-y-1 rounded-lg border border-divider p-3">
+            <div key={d.id} className="space-y-1 card-flat p-3">
               <p className="font-medium">{day(d.depart_on)}</p>
               <p>{d.stops.map((s) => `${s.city_name}, ${[s.place || 'місце не вказано', s.place_details].filter(Boolean).join(', ')} · ${stopTime(s)}${s.is_transfer ? ` · пересадка: ${s.transfer_note}` : ''}`).join(' → ')}</p>
               {d.extra_info && <p className="whitespace-pre-wrap">{d.extra_info}</p>}

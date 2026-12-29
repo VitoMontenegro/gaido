@@ -12,7 +12,7 @@ export default function ExcursionRouteSection({ stops, disclaimer }: Props) {
       <h2 className="excursion-parus-section__title">Які місця ви побачите</h2>
       <ol className="flex flex-wrap gap-2 drop-shadow-[0_0_10px_rgba(0,0,0,0.08)] sm:items-start">
         {items.map((stop) => (
-            <li className={'bg-white rounded-3xl border border-[#f7f7f7] h-12 px-3 flex gap-3 items-center w-full sm:w-auto'}
+            <li className={'bg-white rounded-3xl border border-frame h-12 px-3 flex gap-3 items-center w-full sm:w-auto'}
                 key={stop}>
                 <div
                     className="w-6 h-6 shrink-0 bg-teal rounded-full flex items-center justify-center text-white font-extrabold ">

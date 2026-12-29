@@ -50,7 +50,7 @@ function ChipGroup({
                   ? tone === 'include'
                     ? 'border-teal bg-teal/10 text-teal-dark'
                     : 'border-brand-500 bg-brand-50 text-teal'
-                  : 'border-border bg-surface text-ink hover:bg-sand-100'
+                  : 'border-border bg-surface text-ink hover:bg-tint'
               }`}
             >
               {on ? (tone === 'include' ? '✓ ' : '× ') : ''}

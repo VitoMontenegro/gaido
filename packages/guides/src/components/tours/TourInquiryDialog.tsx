@@ -181,7 +181,7 @@ export default function TourInquiryDialog({
               <span id="tour-party-hint" className="block text-xs text-stone-500">Вільних місць на цю дату: {selected?.seats_available ?? 0}</span>
             </label>
 
-            <div className="space-y-2 rounded-xl border border-border p-3">
+            <div className="space-y-2 card-flat p-3">
               <p className="text-xs font-medium text-ink">Контакт для звʼязку * (вкажіть телефон або Telegram)</p>
               <label className="block space-y-1 text-sm">
                 <span className="text-xs text-stone-600">Телефон</span>

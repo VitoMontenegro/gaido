@@ -135,7 +135,7 @@ export function ImageCropModal({
                   aria-checked={on}
                   onClick={() => setSelectedPreset(p.id)}
                   className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-                    on ? 'border-teal bg-teal text-white' : 'border-border bg-white text-ink hover:border-teal'
+                    on ? 'border-teal-deep bg-teal-deep text-white' : 'border-border bg-white text-ink hover:bg-tint'
                   }`}
                 >
                   {p.label}
@@ -167,7 +167,7 @@ export function ImageCropModal({
             step={0.05}
             value={zoom}
             onChange={(e) => setZoom(Number(e.target.value))}
-            className="mt-2 w-full accent-brand-500"
+            className="mt-2 w-full accent-teal-deep"
           />
         </label>
 

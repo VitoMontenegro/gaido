@@ -63,7 +63,7 @@ function Bullets({ items, tone = 'plain' }: { items: string[]; tone?: 'plus' | '
 function DepartureRow({ d, onPick }: { d: TourDeparture; onPick?: () => void }) {
   const full = d.seats_available <= 0
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-white px-3 py-2.5">
+    <li className="flex flex-wrap items-center justify-between gap-2 card-flat px-3 py-2.5">
       <div>
         <p className="font-medium">{formatDateRange(d.start_date, d.end_date)}</p>
         <p className={`text-xs ${full ? 'text-red-600' : 'text-stone-500'}`}>
@@ -165,7 +165,7 @@ export default function TourPage() {
                 ? 'Показано вашу робочу версію. Відвідувачі бачать попередню опубліковану, доки адміністратор не погодить зміни.'
                 : 'Тур ще не опубліковано. Він зʼявиться в каталозі після погодження адміністратором.'}
             </p>
-            <Link to={`/account/tours/${tour.id}/edit`} className="mt-2 inline-block font-medium text-teal hover:underline">
+            <Link to={`/account/tours/${tour.id}/edit`} className="mt-2 inline-block font-medium text-teal-deep hover:underline">
               Повернутися до редагування →
             </Link>
           </div>
@@ -203,7 +203,7 @@ export default function TourPage() {
               <Link
                 key={c.slug}
                 to={`/tours?cat=${encodeURIComponent(c.slug)}`}
-                className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-ink hover:border-teal hover:text-teal"
+                className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-ink hover:bg-tint"
               >
                 {c.name}
               </Link>
@@ -220,7 +220,7 @@ export default function TourPage() {
             <ExcursionCover cover={tour.cover_image_url} title={tour.title} priority className="aspect-video w-full max-h-105" />
           )}
 
-          <div className="rounded-3xl bg-white p-4 shadow-lg sm:p-6">
+          <div className="card-flat p-4 shadow-lg sm:p-6">
             <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
               <Fact label="Тривалість" value={`${tourDays(tour.duration_days)} / ${nightsLabel(tour.duration_days)}`} />
               <Fact label="Група" value={`до ${tour.max_participants} учасників`} />
@@ -242,7 +242,7 @@ export default function TourPage() {
           {content.summary && <p className="excursion-parus-text text-lg">{content.summary}</p>}
 
           <div id="tour-contact-mobile" className="lg:hidden">
-            <div className="card space-y-4 border-brand-200 shadow-lg">{booking}</div>
+            <div className="card space-y-4 shadow-lg">{booking}</div>
           </div>
 
           {content.description_html && (
@@ -282,7 +282,7 @@ export default function TourPage() {
               <ol className="space-y-2">
                 {content.program.map((d, i) => (
                   <li key={i}>
-                    <details className="rounded-xl border border-border bg-white px-3 py-2" open={i === 0}>
+                    <details className="card-flat px-3 py-2" open={i === 0}>
                       <summary className="cursor-pointer font-medium">
                         День {d.day}
                         {d.title ? `. ${d.title}` : ''}
@@ -369,7 +369,7 @@ export default function TourPage() {
                     {tour.organizer.kind === 'organization' ? 'Організація · організатор туру' : 'Приватний організатор туру'}
                   </p>
                   {tour.organizer.is_guide && tour.organizer.guide_slug && (
-                    <Link to={`/guide/${tour.organizer.guide_slug}`} className="text-sm text-teal hover:underline">
+                    <Link to={`/guide/${tour.organizer.guide_slug}`} className="text-sm text-teal-deep hover:underline">
                       Профіль гіда →
                     </Link>
                   )}
@@ -397,7 +397,7 @@ export default function TourPage() {
         </div>
 
         <aside className="hidden h-fit lg:sticky lg:top-26.25 lg:block">
-          <div className="card space-y-4 border-brand-200 shadow-lg">{booking}</div>
+          <div className="card space-y-4 shadow-lg">{booking}</div>
         </aside>
       </div>
 
@@ -426,7 +426,7 @@ export default function TourPage() {
       </div>
 
       <div className="container-site pb-10">
-        <Link to="/tours" className="text-brand-700 hover:underline">
+        <Link to="/tours" className="text-teal-deep hover:underline">
           ← Усі тури
         </Link>
       </div>

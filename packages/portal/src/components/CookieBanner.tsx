@@ -41,7 +41,7 @@ export default function CookieBanner() {
             id="accept-cookies"
             onClick={() => void accept()}
             disabled={submitting}
-            className="mb-0.5 flex h-[34px] w-full min-w-[111px] shrink-0 items-center justify-center rounded-[25px] bg-teal text-[12px] font-medium text-white transition hover:bg-teal-dark disabled:opacity-60 sm:w-[111px] lg:text-sm"
+            className="btn-primary mb-0.5 flex h-[34px] min-h-0 w-full min-w-[111px] shrink-0 rounded-[25px] text-[12px] disabled:opacity-60 sm:w-[111px] lg:text-sm"
           >
             Зрозуміло
           </button>

@@ -39,10 +39,10 @@ export default function FaresTab({ form, savedPairs, errors, update }: Props) {
             update((f) => ({ ...f, fares: { ...f.fares, [key]: { ...fare, ...patch, label: pairLabel(from, to) } } }))
           const label = pairLabel(from, to)
           return (
-            <li key={key} className="space-y-3 rounded-2xl border border-border p-4">
+            <li key={key} className="card-flat space-y-3 p-4">
               <p className="font-medium [overflow-wrap:anywhere]">
                 {label}
-                {savedPairs && !savedPairs.has(key) && <span className="ml-2 rounded-full bg-teal/15 px-2 py-0.5 text-xs">Нова ділянка</span>}
+                {savedPairs && !savedPairs.has(key) && <span className="badge-teal ml-2">Нова ділянка</span>}
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <label className="flex min-h-11 items-center gap-2 text-sm">

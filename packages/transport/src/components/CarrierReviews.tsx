@@ -10,7 +10,7 @@ export default function CarrierReviews({ providerId, name }: { providerId: numbe
   })
 
   return (
-    <section aria-labelledby="carrier-reviews" className="space-y-4 rounded-3xl bg-surface p-5 shadow-[0_4px_24px_rgba(0,0,0,0.05)] md:p-6">
+    <section aria-labelledby="carrier-reviews" className="card-flat space-y-4 p-5 shadow-[0_4px_24px_rgba(0,0,0,0.05)] md:p-6">
       <h2 id="carrier-reviews" className="font-display text-xl font-bold uppercase text-ink [overflow-wrap:anywhere]">Відгуки про {name}</h2>
       {isError ? (
         <p className="text-muted">

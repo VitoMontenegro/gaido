@@ -24,6 +24,11 @@ var (
 	emailRe = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 )
 
+// asGuide — реєстрація гіда новим полем role або старим as_guide.
+func (r registerReq) asGuide() bool {
+	return r.AsGuide || r.Role == domain.RegisterRoleGuide
+}
+
 func validateRegisterReq(req registerReq) error {
 	firstName := strings.TrimSpace(req.FirstName)
 	lastName := strings.TrimSpace(req.LastName)
@@ -40,9 +45,13 @@ func validateRegisterReq(req registerReq) error {
 		return apperrors.New("VALIDATION_ERROR", "last_name is required", 400)
 	case !req.AcceptPrivacy:
 		return apperrors.New("VALIDATION_ERROR", "privacy policy must be accepted", 400)
-	case req.AsGuide && !req.AcceptPlacementRules:
+	case req.Role != "" && !domain.IsRegisterRole(req.Role):
+		return apperrors.New("VALIDATION_ERROR", "unknown role", 400)
+	case req.AsGuide && req.Role != "" && req.Role != domain.RegisterRoleGuide:
+		return apperrors.New("VALIDATION_ERROR", "role conflicts with as_guide", 400)
+	case req.asGuide() && !req.AcceptPlacementRules:
 		return apperrors.New("VALIDATION_ERROR", "placement rules must be accepted", 400)
-	case !req.AsGuide && !req.AcceptSiteRules:
+	case !req.asGuide() && !req.AcceptSiteRules:
 		return apperrors.New("VALIDATION_ERROR", "site rules must be accepted", 400)
 	default:
 		return nil
@@ -79,7 +88,8 @@ func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) {
 		PasswordHash:         hash,
 		FirstName:            req.FirstName,
 		LastName:             req.LastName,
-		AsGuide:              req.AsGuide,
+		AsGuide:              req.asGuide(),
+		Role:                 req.Role,
 		AcceptPrivacy:        req.AcceptPrivacy,
 		AcceptSiteRules:      req.AcceptSiteRules,
 		AcceptPlacementRules: req.AcceptPlacementRules,

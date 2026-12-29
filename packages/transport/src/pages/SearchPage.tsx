@@ -13,7 +13,7 @@ import { Seo } from '../lib/seo'
 import { apiParams, buildSearch, parseSearch, ridePath, validateSearch, type SearchErrors, type SearchState } from '../lib/searchParams'
 import { kyivToday } from '../lib/tripFormat'
 
-const NOTE = 'rounded-3xl bg-surface p-5 shadow-[0_6px_28px_rgba(21,61,71,0.08)]'
+const NOTE = 'card-flat p-5 shadow-[0_6px_28px_rgba(21,61,71,0.08)]'
 
 const scrollKey = (search: string) => `vezu-search-scroll:${search}`
 

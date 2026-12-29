@@ -29,6 +29,7 @@ type registerReq struct {
 	FirstName            string `json:"first_name"`
 	LastName             string `json:"last_name"`
 	AsGuide              bool   `json:"as_guide"`
+	Role                 string `json:"role"`
 	AcceptPrivacy        bool   `json:"accept_privacy"`
 	AcceptSiteRules      bool   `json:"accept_site_rules"`
 	AcceptPlacementRules bool   `json:"accept_placement_rules"`

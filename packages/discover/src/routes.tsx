@@ -50,7 +50,9 @@ const MyClassifiedsPage = lazyImport(() => import('@gaido/discover/pages/account
 const ClassifiedFormPage = lazyImport(() => import('@gaido/discover/pages/account/ClassifiedFormPage'))
 const ProviderAccountPage = lazyImport(() => import('@gaido/discover/pages/provider/ProviderAccountPage'))
 const LoginPage = lazyImport(() => import('@gaido/discover/pages/AuthPages').then((m) => ({ default: m.default })))
-const RegisterTouristPage = lazyImport(() => import('@gaido/discover/pages/AuthPages').then((m) => ({ default: m.RegisterTouristPage })))
+const RegisterChoicePage = lazyImport(() => import('@gaido/discover/pages/AuthPages').then((m) => ({ default: m.RegisterChoicePage })))
+const RegisterUserPage = lazyImport(() => import('@gaido/discover/pages/AuthPages').then((m) => ({ default: m.RegisterUserPage })))
+const RegisterProviderPage = lazyImport(() => import('@gaido/discover/pages/AuthPages').then((m) => ({ default: m.RegisterProviderPage })))
 const ForgotPasswordPage = lazyImport(() => import('@gaido/discover/pages/AuthPages').then((m) => ({ default: m.ForgotPasswordPage })))
 const ResetPasswordPage = lazyImport(() => import('@gaido/discover/pages/AuthPages').then((m) => ({ default: m.ResetPasswordPage })))
 const LegalDocumentPage = lazyImport(() => import('@gaido/discover/components/LegalDocumentPage'))
@@ -77,7 +79,9 @@ export function discoverPublicRoutes() {
       <Route path="forum/:rubric" element={<Lazy><ForumPage /></Lazy>} />
       <Route path="forum/*" element={<Lazy><NotFoundPage /></Lazy>} />
       <Route path="login" element={<Lazy><LoginPage /></Lazy>} />
-      <Route path="register" element={<Lazy><RegisterTouristPage /></Lazy>} />
+      <Route path="register" element={<Lazy><RegisterChoicePage /></Lazy>} />
+      <Route path="register/user" element={<Lazy><RegisterUserPage /></Lazy>} />
+      <Route path="register/provider" element={<Lazy><RegisterProviderPage /></Lazy>} />
       <Route path="forgot-password" element={<Lazy><ForgotPasswordPage /></Lazy>} />
       <Route path="reset-password" element={<Lazy><ResetPasswordPage /></Lazy>} />
       <Route path="legal/privacy" element={<Lazy><LegalDocumentPage /></Lazy>} />

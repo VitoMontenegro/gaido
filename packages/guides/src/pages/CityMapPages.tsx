@@ -255,7 +255,7 @@ export default function CityPage() {
                   <h2 id="city-articles-title" className="text-xl font-semibold">
                     Читайте про {city.name}
                   </h2>
-                  <Link to="/journal" className="text-sm font-medium text-teal hover:underline">
+                  <Link to="/journal" className="text-sm font-medium text-teal-deep hover:underline">
                     Усі статті журналу →
                   </Link>
                 </div>
@@ -371,7 +371,7 @@ export function CountriesPage() {
           <section className="mt-10">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <h2 className="text-xl font-semibold">Гіди</h2>
-              <Link to="/guides" className="link-accent text-sm normal-case">
+              <Link to="/guides" className="link-more text-sm normal-case">
                 Усі гіди →
               </Link>
             </div>

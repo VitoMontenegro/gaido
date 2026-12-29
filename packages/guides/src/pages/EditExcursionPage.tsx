@@ -57,7 +57,7 @@ export default function EditExcursionPage() {
       <div className="max-w-4xl space-y-6">
         <div className="card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link to="/account/guide/excursions" className="text-sm text-teal hover:underline">
+            <Link to="/account/guide/excursions" className="text-sm text-teal-deep hover:underline">
               ← Мої екскурсії
             </Link>
             <div className="flex flex-wrap gap-2">

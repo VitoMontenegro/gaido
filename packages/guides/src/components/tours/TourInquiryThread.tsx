@@ -121,7 +121,7 @@ function InquiryHeader({ inquiry, viewer }: { inquiry: TourInquiry; viewer: View
   const back = viewer === 'organizer' ? '/account/tours/inquiries' : '/account/tour-inquiries'
   return (
     <div className="card space-y-2">
-      <Link to={back} className="text-sm text-teal hover:underline">
+      <Link to={back} className="text-sm text-teal-deep hover:underline">
         ← До заявок
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-3">

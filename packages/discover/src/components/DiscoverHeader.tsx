@@ -98,7 +98,7 @@ export default function DiscoverHeader() {
   const overlayButton = 'btn-ghost text-white hover:bg-white/10'
   const iconButton = cn(
     'vezu-focus relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition',
-    solidHeader ? 'text-ink hover:bg-sand-100' : 'text-white hover:bg-white/10',
+    solidHeader ? 'text-ink hover:bg-tint' : 'text-white hover:bg-white/10',
   )
   // У гостя немає кабінету: збережене браузером показує «Обране» розділу екскурсій.
   const favoritesLabel = count > 0 ? `Обране (${count})` : 'Обране'
@@ -182,7 +182,7 @@ export default function DiscoverHeader() {
                       'vezu-focus inline-flex min-h-11 items-center whitespace-nowrap rounded-xl px-2 py-2 text-sm transition min-[961px]:px-3',
                       current
                         ? solidHeader ? 'bg-teal-deep text-white' : 'bg-white/15 text-white'
-                        : solidHeader ? 'text-ink hover:bg-sand-100' : 'text-white/90 hover:bg-white/10',
+                        : solidHeader ? 'text-ink hover:bg-tint' : 'text-white/90 hover:bg-white/10',
                     )}
                   >
                     {link.label}
@@ -226,7 +226,7 @@ export default function DiscoverHeader() {
                 type="button"
                 className={cn(
                   'vezu-focus inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition min-[851px]:hidden',
-                  solidHeader ? 'border-border bg-surface text-ink hover:bg-sand-100' : 'border-white/25 bg-white/10 text-white hover:bg-white/20',
+                  solidHeader ? 'border-border bg-surface text-ink hover:bg-tint' : 'border-white/25 bg-white/10 text-white hover:bg-white/20',
                 )}
                 aria-expanded={menuOpen}
                 aria-controls="mobile-nav"
@@ -252,7 +252,7 @@ export default function DiscoverHeader() {
                     <Link
                       to={link.to}
                       aria-current={current}
-                      className={cn(menuLink, current ? 'bg-teal-deep text-white' : 'text-ink hover:bg-sand-100')}
+                      className={cn(menuLink, current ? 'bg-teal-deep text-white' : 'text-ink hover:bg-tint')}
                       onClick={() => setMenuOpen(false)}
                     >
                       {link.label}
@@ -262,25 +262,25 @@ export default function DiscoverHeader() {
               })}
               <li>
                 {loggedIn ? (
-                  <Link to={FAVORITES_PATH} className={cn(menuLink, 'text-ink hover:bg-sand-100')} onClick={() => setMenuOpen(false)}>
+                  <Link to={FAVORITES_PATH} className={cn(menuLink, 'text-ink hover:bg-tint')} onClick={() => setMenuOpen(false)}>
                     {favoritesLabel}
                   </Link>
                 ) : (
-                  <a href={guidesUrl('/favorites')} className={cn(menuLink, 'text-ink hover:bg-sand-100')}>
+                  <a href={guidesUrl('/favorites')} className={cn(menuLink, 'text-ink hover:bg-tint')}>
                     {favoritesLabel}
                   </a>
                 )}
               </li>
               {sectionLinksExcept('services').map((item) => (
                 <li key={item.id}>
-                  <a href={item.href()} className={cn(menuLink, 'text-ink hover:bg-sand-100')}>
+                  <a href={item.href()} className={cn(menuLink, 'text-ink hover:bg-tint')}>
                     {item.label}
                   </a>
                 </li>
               ))}
             </ul>
             <div className="mt-4 space-y-2 border-t border-divider pt-4">
-              <Link to={me ? cabinet : '/login'} className={cn(menuLink, 'text-ink hover:bg-sand-100')} onClick={() => setMenuOpen(false)}>
+              <Link to={me ? cabinet : '/login'} className={cn(menuLink, 'text-ink hover:bg-tint')} onClick={() => setMenuOpen(false)}>
                 {me ? (isStaff ? 'Адмін' : 'Особистий кабінет') : 'Вхід'}
               </Link>
               {!isStaff && (

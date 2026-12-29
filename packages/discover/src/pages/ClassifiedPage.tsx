@@ -28,7 +28,7 @@ import { usePageMeta } from '../hooks/usePageMeta'
 import { parseJsonLd, Seo } from '../lib/seo'
 import ForumNotFoundPage from './ForumNotFoundPage'
 
-const PANEL = 'rounded-[28px] border border-divider bg-surface p-5 md:p-6'
+const PANEL = 'card-flat p-5 md:p-6'
 
 export default function ClassifiedPage() {
   const { ref = '' } = useParams()
@@ -61,7 +61,7 @@ export default function ClassifiedPage() {
             </button>
           </div>
         ) : (
-          <div className="h-96 animate-pulse rounded-[28px] bg-sand-100" role="status" aria-label="Завантаження" />
+          <div className="h-96 animate-pulse rounded-3xl bg-sand-100" role="status" aria-label="Завантаження" />
         )}
       </div>
     )

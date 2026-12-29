@@ -221,7 +221,7 @@ export default function RideEditor({ initial, account }: { initial?: MyTransport
             <div role="group" aria-label={ACTIONS[asking].name} className="space-y-3 rounded-xl bg-sand-100 p-4">
               <p>{ACTIONS[asking].ask} {asking !== 'remove' && 'Незбережені зміни буде втрачено.'}</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn-primary min-h-11" disabled={busy} onClick={() => action.mutate({ kind: asking })}>{ACTIONS[asking].name}</button>
+                <button type="button" className={`btn-primary min-h-11 ${asking === 'unpublish' ? '' : 'btn-danger'}`} disabled={busy} onClick={() => action.mutate({ kind: asking })}>{ACTIONS[asking].name}</button>
                 <button type="button" className="btn-secondary min-h-11" onClick={() => setAsking(null)}>Не змінювати</button>
               </div>
             </div>

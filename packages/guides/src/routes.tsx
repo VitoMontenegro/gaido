@@ -5,7 +5,7 @@ import { RoleGate } from '@gaido/ui-primitives/RoleGate'
 import GuideLayout from './components/crm/GuideLayout'
 import ExternalRedirect from '@gaido/ui-primitives/ExternalRedirect'
 import { lazyImport } from '@gaido/ui-primitives/lazyImport'
-import { servicesUrl } from '@gaido/site-urls/site'
+import { portalUrl, servicesUrl } from '@gaido/site-urls/site'
 
 export function PageFallback() {
   return (
@@ -105,7 +105,6 @@ const JournalListPage = lazyImport(() => import('@gaido/guides/pages/JournalPage
 const JournalArticlePage = lazyImport(() => import('@gaido/guides/pages/JournalPages').then((m) => ({ default: m.JournalArticlePage })))
 const InfoHubPage = lazyImport(() => import('@gaido/guides/pages/InfoPages').then((m) => ({ default: m.InfoHubPage })))
 const InfoArticlePage = lazyImport(() => import('@gaido/guides/pages/InfoPages').then((m) => ({ default: m.InfoArticlePage })))
-const AboutPage = lazyImport(() => import('@gaido/guides/pages/AboutPage'))
 const ForumIndexPage = lazyImport(() => import('@gaido/guides/pages/ForumPages'))
 const ForumBoardPage = lazyImport(() => import('@gaido/guides/pages/ForumPages').then((m) => ({ default: m.ForumBoardPage })))
 const ForumTopicPage = lazyImport(() => import('@gaido/guides/pages/ForumPages').then((m) => ({ default: m.ForumTopicPage })))
@@ -113,7 +112,7 @@ const SeoCityPage = lazyImport(() => import('@gaido/guides/pages/SeoCityPage'))
 const CountryExcursionsPage = lazyImport(() => import('@gaido/guides/pages/CountryExcursionsPage'))
 const ToursCatalogPage = lazyImport(() => import('@gaido/guides/pages/tours/ToursCatalogPage'))
 const TourPage = lazyImport(() => import('@gaido/guides/pages/tours/TourPage'))
-const RegisterOrganizerPage = lazyImport(() => import('@gaido/guides/pages/tours/TourAccountPages').then((m) => ({ default: m.RegisterOrganizerPage })))
+const RegisterOrganizerPage = lazyImport(() => import('@gaido/guides/pages/AuthPages').then((m) => ({ default: m.RegisterOrganizerPage })))
 const TouristTourInquiriesPage = lazyImport(() => import('@gaido/guides/pages/tours/TourAccountPages').then((m) => ({ default: m.TouristTourInquiriesPage })))
 const TouristTourInquiryThreadPage = lazyImport(() => import('@gaido/guides/pages/tours/TourAccountPages').then((m) => ({ default: m.TouristTourInquiryThreadPage })))
 const OrganizerLayout = lazyImport(() => import('@gaido/guides/pages/organizer/OrganizerLayout'))
@@ -207,7 +206,7 @@ export function svitPublicRoutes() {
       <Route path="forums" element={<Lazy><ForumIndexPage /></Lazy>} />
       <Route path="forums/:slug" element={<Lazy><ForumBoardPage /></Lazy>} />
       <Route path="forums/:slug/:topicId" element={<Lazy><ForumTopicPage /></Lazy>} />
-      <Route path="about" element={<Lazy><AboutPage /></Lazy>} />
+      <Route path="about" element={<ExternalRedirect to={portalUrl('/#about')} />} />
       <Route path="login" element={<Lazy><LoginPage /></Lazy>} />
       <Route path="register" element={<Lazy><RegisterChoicePage /></Lazy>} />
       <Route path="register/traveler" element={<Lazy><RegisterTouristPage /></Lazy>} />

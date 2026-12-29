@@ -226,7 +226,7 @@ export default function ToursCatalogPage() {
                 type="button"
                 className={cn(
                   'inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm font-semibold',
-                  !resolvedCat ? 'border-ink bg-ink text-white' : 'border-border bg-white text-ink hover:border-teal',
+                  !resolvedCat ? 'border-teal-deep bg-teal-deep text-white' : 'border-border bg-white text-ink hover:bg-tint',
                 )}
                 aria-pressed={!resolvedCat}
                 onClick={() => pickCategory('')}
@@ -245,8 +245,8 @@ export default function ToursCatalogPage() {
                       aria-pressed={on}
                       onClick={() => pickCategory(c.slug)}
                       className={cn(
-                        'flex h-full min-h-11 w-full flex-col overflow-hidden rounded-[18px] border-2 bg-white p-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal',
-                        on ? 'border-teal shadow-[0_0_0_2px_rgba(13,148,136,0.25)]' : 'border-transparent shadow-[0_2px_12px_rgba(0,0,0,0.06)] hover:border-teal/40',
+                        'flex h-full min-h-11 w-full flex-col overflow-hidden rounded-[18px] border bg-white p-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal',
+                        on ? 'border-teal-deep shadow-[0_0_0_2px_rgba(13,148,136,0.25)]' : 'border-frame hover:bg-tint',
                       )}
                     >
                       <span className="aspect-[16/10] w-full overflow-hidden rounded-xl bg-stone-100">
@@ -270,7 +270,7 @@ export default function ToursCatalogPage() {
           </section>
         )}
 
-        <div className="mb-4 hidden rounded-[20px] bg-white p-4 shadow-[0_2px_12px_rgba(0,0,0,0.05)] min-[900px]:block">
+        <div className="card-flat mb-4 hidden p-4 shadow-[0_2px_12px_rgba(0,0,0,0.05)] min-[900px]:block">
           <div className="flex flex-wrap items-end gap-3">
             <FilterFields
               countries={countriesQ.data?.items ?? []}
@@ -387,12 +387,12 @@ export default function ToursCatalogPage() {
 
         <TourReviewsBlock />
 
-        <section className="mt-10 rounded-2xl bg-sand-50 p-4 text-sm text-stone-700 md:p-6">
+        <section className="card mt-10 text-sm text-stone-700 md:p-6">
           <h2 className="font-display text-lg font-bold">Організовуєте тури?</h2>
           <p className="mt-1">
             Розмістіть свій тур на Gaido: програма по днях, кілька заїздів, заявки та чат з мандрівниками в одному кабінеті.
           </p>
-          <Link to="/account/tours" className="mt-3 inline-block font-medium text-teal hover:underline">
+          <Link to="/account/tours" className="mt-3 inline-block font-medium text-teal-deep hover:underline">
             Кабінет організатора →
           </Link>
         </section>

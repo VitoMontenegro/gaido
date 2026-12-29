@@ -154,7 +154,7 @@ function PlanButtons({
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       {plans.map((p) => (
-        <div key={p.id} className="rounded-xl border border-stone-200 p-4">
+        <div key={p.id} className="card-flat p-4">
           <p className="font-semibold">{periodLabels ? planPeriodLabel(p.duration_days) : p.name}</p>
           <p className="mt-1 text-sm text-stone-500">{formatPrice(p.price, p.currency)}</p>
           <button

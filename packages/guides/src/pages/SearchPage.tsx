@@ -145,7 +145,7 @@ export default function SearchPage() {
                 <Link
                   key={c.id}
                   to={`/countries/${c.slug}`}
-                  className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-sm text-ink transition hover:border-teal hover:text-teal"
+                  className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-sm text-ink transition hover:bg-tint"
                 >
                   {c.name}
                 </Link>
@@ -201,7 +201,7 @@ export default function SearchPage() {
               {page > 1 && (
                 <Link
                   to={buildPageHref(q, date, page - 1)}
-                  className="rounded-xl border border-border bg-surface px-3 py-1.5 text-sm text-ink transition hover:border-teal hover:text-teal"
+                  className="rounded-xl border border-teal-deep bg-surface px-3 py-1.5 text-sm text-teal-deep transition hover:bg-tint"
                 >
                   ← Попередня
                 </Link>
@@ -218,8 +218,8 @@ export default function SearchPage() {
                     aria-current={p === page ? 'page' : undefined}
                     className={`min-w-9 rounded-xl border px-3 py-1.5 text-center text-sm font-medium transition ${
                       p === page
-                        ? 'border-teal bg-teal text-white'
-                        : 'border-border bg-surface text-ink hover:border-teal hover:text-teal'
+                        ? 'border-teal-deep bg-teal-deep text-white'
+                        : 'border-border bg-surface text-ink hover:bg-tint'
                     }`}
                   >
                     {p}
@@ -229,7 +229,7 @@ export default function SearchPage() {
               {page < totalPages && (
                 <Link
                   to={buildPageHref(q, date, page + 1)}
-                  className="rounded-xl border border-border bg-surface px-3 py-1.5 text-sm text-ink transition hover:border-teal hover:text-teal"
+                  className="rounded-xl border border-teal-deep bg-surface px-3 py-1.5 text-sm text-teal-deep transition hover:bg-tint"
                 >
                   Наступна →
                 </Link>

@@ -45,10 +45,10 @@ export default function NotificationBell({ solidHeader }: { solidHeader: boolean
         'relative inline-flex h-9 w-9 items-center justify-center rounded-xl transition',
         unread > 0
           ? solidHeader
-            ? 'bg-ink text-white'
+            ? 'bg-teal-deep text-white'
             : 'bg-white/15 text-white drop-shadow-[0_1px_3px_rgba(15,26,40,0.65)]'
           : solidHeader
-            ? 'text-ink hover:bg-sand-200/90'
+            ? 'text-ink hover:bg-tint'
             : 'text-white drop-shadow-[0_1px_3px_rgba(15,26,40,0.65)] hover:bg-white/20',
       )}
       aria-label={unread > 0 ? `Заявки, ${unread} непрочитаних` : 'Заявки'}

@@ -1,30 +1,24 @@
 import { HOME_HERO_SOURCES as SERVIS_HERO_SOURCES } from '@gaido/discover/lib/homeHeroImage'
+import { HOME_HERO_SOURCES as SVIT_HERO_SOURCES } from '@gaido/guides/lib/homeHeroImage'
 import { HOME_HERO_SOURCES as VEZU_HERO_SOURCES } from '@gaido/transport/lib/homeHeroImage'
-import { staticAssetUrl } from '@gaido/site-urls/staticAsset'
+import type { HomeImage } from '@gaido/api-client/api/types/home'
 import type { HeroSource } from '@gaido/ui-primitives/heroImage'
-
-type LcpKind = 'hero' | 'card'
-
-const HERO = {
-  '/svit': { src: '/images/home/hero-svit.jpg', alt: 'Куди вирушаємо — напрямки та екскурсії' },
-} as const
-
-export function lcpImageForPath(pathname: string): { src: string; alt: string; kind: LcpKind } | null {
-  if (pathname === '/') {
-    return { src: staticAssetUrl('/images/home/guides.jpg'), alt: '', kind: 'card' }
-  }
-  const hero = HERO[pathname as keyof typeof HERO]
-  if (!hero) return null
-  return { src: staticAssetUrl(hero.src), alt: hero.alt, kind: 'hero' }
-}
+import { HOME_DESKTOP_MEDIA, HOME_PHONE_MEDIA, homeImageSources, type HomePhotoSource } from '@gaido/ui-primitives/homeImage'
 
 /** Банери з різними кадрами для телефона й компʼютера, тому preload адаптивний. */
 const RESPONSIVE_HERO: Record<string, readonly HeroSource[] | undefined> = {
   '/servis': SERVIS_HERO_SOURCES,
+  '/svit': SVIT_HERO_SOURCES,
   '/vezu': VEZU_HERO_SOURCES,
 }
 
-export function LcpPreload({ pathname }: { pathname: string }) {
+function homePreload(photo: HomePhotoSource, media?: string) {
+  const type = photo.avif ? 'image/avif' : undefined
+  return <link key={media ?? 'all'} rel="preload" as="image" type={type} media={media} href={photo.avif || photo.src} fetchPriority="high" />
+}
+
+/** homeHero — фото банера головної з GET /home: редактор може його замінити, тому адреса не вшита в код. */
+export function LcpPreload({ pathname, homeHero }: { pathname: string; homeHero?: HomeImage | null }) {
   const sources = RESPONSIVE_HERO[pathname]
   if (sources) {
     return sources.map((source) => (
@@ -40,6 +34,8 @@ export function LcpPreload({ pathname }: { pathname: string }) {
       />
     ))
   }
-  const lcp = lcpImageForPath(pathname)
-  return lcp ? <link rel="preload" as="image" href={lcp.src} fetchPriority="high" /> : null
+  const hero = homeHero && homeImageSources(homeHero)
+  if (!hero) return null
+  if (!hero.phone) return homePreload(hero.desktop)
+  return [homePreload(hero.phone, HOME_PHONE_MEDIA), homePreload(hero.desktop, HOME_DESKTOP_MEDIA)]
 }

@@ -10,7 +10,7 @@ type Props = {
   thumbClassName?: string
 }
 
-const NAV = 'vezu-focus grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/95 text-xl text-ink'
+const NAV = 'vezu-focus nav-arrow bg-white/95 text-xl'
 
 /** Мініатюри фото транспорту зі збільшенням: хрестик, Escape, стрілки, свайп. */
 export default function PhotoGallery({ photos, alt, layout = 'cover', thumbClassName }: Props) {

@@ -15,7 +15,7 @@ export default function SeoFaqSection({ items, title = 'Часті запита�
   return (
     <section className="mt-10 border-t border-divider pt-8 md:mt-12 md:pt-10">
       <h2 className="section-title mb-4 text-xl md:text-2xl">{title}</h2>
-      <div className="divide-y divide-divider rounded-2xl border border-divider bg-surface">
+      <div className="card-flat divide-y divide-divider">
         {items.map((item, index) => {
           const open = openIndex === index
           return (

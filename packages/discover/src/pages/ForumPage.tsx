@@ -142,7 +142,7 @@ function Forum({ state }: { state: ForumState }) {
           </ul>
         </nav>
 
-        <div className="space-y-4 rounded-[28px] border border-divider bg-surface p-4 shadow-[0_2px_10px_rgba(0,0,0,0.04)] md:p-5">
+        <div className="space-y-4 card-flat p-4 shadow-[0_2px_10px_rgba(0,0,0,0.04)] md:p-5">
           <form
             role="search"
             className="flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -192,11 +192,11 @@ function Forum({ state }: { state: ForumState }) {
           {list.isPending ? (
             <div className={GRID} aria-hidden>
               {Array.from({ length: 8 }, (_, i) => (
-                <div key={i} className="h-96 animate-pulse rounded-[28px] bg-sand-100" />
+                <div key={i} className="h-96 animate-pulse rounded-3xl bg-sand-100" />
               ))}
             </div>
           ) : list.isError && items.length === 0 ? (
-            <div className="rounded-[28px] border border-divider bg-surface px-5 py-12 text-center" role="alert">
+            <div className="card-flat px-5 py-12 text-center" role="alert">
               <p className="text-lg font-medium text-ink">Не вдалося завантажити оголошення</p>
               <p className="mt-2 text-muted">Перевірте зʼєднання з інтернетом і спробуйте ще раз.</p>
               <button type="button" className={cn('btn-primary mt-6 px-5', FOCUS_RING)} onClick={() => void list.refetch()}>

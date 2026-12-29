@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, guideApi } from '@gaido/api-client/api/client'
 import { formatApiError } from '@gaido/api-client/api/http'
+import { isAuthEntry } from '@gaido/site-urls/site'
 import { useHasRole } from '@gaido/api-client/hooks/useAuth'
 import GuideAvatar from '../../components/GuideAvatar'
 import GuideGeoSection from '../../components/guide/GuideGeoSection'
@@ -87,6 +88,8 @@ function GuideProfileForm() {
       })
     },
     onSuccess: async () => {
+      // Новий гід заповнює профіль уперше: далі — робочий кабінет, а не та сама форма.
+      const becameGuide = !isGuide || isAuthEntry(location.search)
       setForm({})
       setGeoCountries(null)
       setGeoCities(null)
@@ -96,8 +99,16 @@ function GuideProfileForm() {
       setProfileSaved(true)
       notify('Профіль гіда оновлено.')
       if (afterSavePath) navigate(afterSavePath)
+      else if (becameGuide) navigate('/account/guide')
     },
-    onError: (error) => notify(formatApiError(error), 'error'),
+    onError: (error) => {
+      notify(formatApiError(error), 'error')
+      // Профіль і роль могли вже створитися, а збій стався на географії: показуємо справжній стан.
+      if (!profileExists) {
+        void qc.invalidateQueries({ queryKey: ['guide-profile'] })
+        void qc.invalidateQueries({ queryKey: ['me'] })
+      }
+    },
   })
 
   const avatarMutation = useMutation({
@@ -270,7 +281,7 @@ function GuideProfileForm() {
           )
         }
       />
-      <div className="space-y-3 rounded-xl border border-border bg-sand-50/80 p-4">
+      <div className="space-y-3 card-flat p-4">
         <p className="font-medium">Контакти для клієнтів</p>
         <p className="text-base text-stone-500">
           Відображаються на сторінці екскурсії та в профілі гіда після активації розміщення.

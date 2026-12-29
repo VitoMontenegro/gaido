@@ -11,7 +11,7 @@ export default function RadiusSelector() {
           key={km}
           type="button"
           className={`rounded-full px-3 py-1 text-sm transition ${
-            loc.radiusKm === km ? 'bg-ink text-white' : 'bg-sand-100 text-ink hover:bg-sand-200'
+            loc.radiusKm === km ? 'bg-teal-deep text-white' : 'bg-sand-100 text-ink hover:bg-tint'
           }`}
           onClick={() => loc.setRadius(km)}
         >

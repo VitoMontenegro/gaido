@@ -66,7 +66,7 @@ export default function RideBookingCard({ ride, passengers, onDepartureChange, o
   })
 
   return (
-    <section aria-labelledby="ride-booking" className="space-y-4 rounded-3xl bg-surface p-5 shadow-[0_4px_24px_rgba(0,0,0,0.05)] md:p-6">
+    <section aria-labelledby="ride-booking" className="card-flat space-y-4 p-5 shadow-[0_4px_24px_rgba(0,0,0,0.05)] md:p-6">
       <h2 id="ride-booking" className="font-display text-lg font-bold uppercase text-ink">Бронювання</h2>
 
       {trip && !segment && !success && (

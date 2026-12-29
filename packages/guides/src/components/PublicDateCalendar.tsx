@@ -34,7 +34,7 @@ function CalendarIcon() {
 function NavArrow({ direction }: { direction: 'left' | 'right' }) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden style={direction === 'left' ? { transform: 'rotate(180deg)' } : undefined}>
-      <path d="M4.1665 9.99996H15.8332M15.8332 9.99996L9.99984 4.16663M15.8332 9.99996L9.99984 15.8333" stroke="#0F1A28" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4.1665 9.99996H15.8332M15.8332 9.99996L9.99984 4.16663M15.8332 9.99996L9.99984 15.8333" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -108,8 +108,8 @@ function HorizontalDateStrip({ monthGroups, selected, onPick }: StripProps) {
                       }}
                       className={`calendar-day flex flex-col items-center justify-center gap-0 px-1.5 py-1.5 transition-all duration-200 sm:py-2 ${
                         isSelected
-                          ? 'rounded-2xl bg-teal text-white'
-                          : 'rounded-2xl bg-white text-[#0f1a28] hover:bg-brand-50'
+                          ? 'rounded-2xl bg-teal-deep text-white'
+                          : 'rounded-2xl bg-white text-[#0f1a28] hover:bg-tint'
                       }`}
                     >
                       <span className="text-[20px] font-medium leading-5">{day}</span>
@@ -133,7 +133,7 @@ function HorizontalDateStrip({ monthGroups, selected, onPick }: StripProps) {
         type="button"
         aria-label="Попередні дати"
         onClick={() => scrollBy(-1)}
-        className={`absolute left-0 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-start bg-gradient-to-r from-white via-white to-transparent transition-opacity ${canScrollLeft ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        className={`absolute left-0 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-start text-teal-deep bg-gradient-to-r from-white via-white to-transparent transition-opacity ${canScrollLeft ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       >
         <NavArrow direction="left" />
       </button>
@@ -141,7 +141,7 @@ function HorizontalDateStrip({ monthGroups, selected, onPick }: StripProps) {
         type="button"
         aria-label="Наступні дати"
         onClick={() => scrollBy(1)}
-        className={`absolute right-0 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-end bg-gradient-to-l from-white via-white to-transparent transition-opacity ${canScrollRight ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        className={`absolute right-0 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-end text-teal-deep bg-gradient-to-l from-white via-white to-transparent transition-opacity ${canScrollRight ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       >
         <NavArrow direction="right" />
       </button>
@@ -153,7 +153,7 @@ function CalendarIconButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
-      className="mb-0.5 flex h-12 w-11 shrink-0 items-center justify-center rounded-3xl border-0 bg-teal text-white hover:opacity-90 sm:mb-3"
+      className="btn-primary mb-0.5 flex h-12 w-11 shrink-0 rounded-3xl px-0 sm:mb-3"
       aria-label="Відкрити календар"
       onClick={onClick}
     >
@@ -223,7 +223,7 @@ function CalendarMonthPopup({
       >
         <button
           type="button"
-          className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-stone-600 shadow-sm hover:bg-stone-100"
+          className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-stone-600 shadow-sm hover:bg-tint"
           aria-label="Закрити"
           onClick={onClose}
         >

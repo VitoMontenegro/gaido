@@ -32,7 +32,7 @@ export default function ReviewCard({
   const displayText = !isLong || expanded ? text : `${text.slice(0, 320).trim()}…`
 
   return (
-    <li className="rounded-2xl border border-stone-100 bg-white p-4 shadow-sm">
+    <li className="card-flat p-4 shadow-sm">
       {showExcursion && review.excursion_title && (
         <div className="mb-3 flex items-center gap-2.5 rounded-xl bg-sand-50/80 px-3 py-2 md:hidden">
           <div className="min-w-0 flex-1">

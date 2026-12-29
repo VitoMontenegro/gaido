@@ -288,16 +288,16 @@ export default function GalleryField({
       {value.length > 0 ? (
         <ul className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${dragging ? 'select-none' : ''}`}>
           {value.map((url, i) => (
-            <li key={`${url}-${i}`} data-gallery-index={i} className={`min-w-0 overflow-hidden rounded-xl border border-border bg-white ${dragFromIndex === i ? 'opacity-40' : ''} ${dragging && dropIndex === i && dragFromIndex !== i ? 'ring-2 ring-teal' : ''}`}>
+            <li key={`${url}-${i}`} data-gallery-index={i} className={`min-w-0 overflow-hidden rounded-xl border border-frame bg-white ${dragFromIndex === i ? 'opacity-40' : ''} ${dragging && dropIndex === i && dragFromIndex !== i ? 'ring-2 ring-teal' : ''}`}>
               <div className={`relative aspect-[4/3] bg-stone-100 ${value.length > 1 ? 'touch-none' : ''}`} onPointerDown={(e) => onTilePointerDown(i, url, e)}>
                 <img src={resolveMediaUrl(url)} alt={`Фото ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />
-                {showCover && i === 0 && <span className="absolute left-2 top-2 rounded-lg bg-ink/85 px-2 py-1 text-xs font-medium text-white">Обкладинка</span>}
+                {showCover && i === 0 && <span className="badge-teal absolute left-2 top-2">Обкладинка</span>}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-1 p-2">
                 <span className="text-xs font-medium text-stone-600">Фото {i + 1}</span>
                 <div className="flex items-center gap-1">
-                  <button type="button" className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-lg disabled:opacity-30" disabled={i === 0 || uploading || preparing} onClick={() => move(i, i - 1)} aria-label={`Перемістити фото ${i + 1} раніше`}>←</button>
-                  <button type="button" className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-lg disabled:opacity-30" disabled={i === value.length - 1 || uploading || preparing} onClick={() => move(i, i + 1)} aria-label={`Перемістити фото ${i + 1} пізніше`}>→</button>
+                  <button type="button" className="flex h-9 w-9 items-center justify-center rounded-lg border border-frame text-lg text-teal-deep hover:bg-tint disabled:opacity-30" disabled={i === 0 || uploading || preparing} onClick={() => move(i, i - 1)} aria-label={`Перемістити фото ${i + 1} раніше`}>←</button>
+                  <button type="button" className="flex h-9 w-9 items-center justify-center rounded-lg border border-frame text-lg text-teal-deep hover:bg-tint disabled:opacity-30" disabled={i === value.length - 1 || uploading || preparing} onClick={() => move(i, i + 1)} aria-label={`Перемістити фото ${i + 1} пізніше`}>→</button>
                 </div>
                 {showCover && i > 0 && <button type="button" className="w-full rounded-lg bg-sand-50 px-2 py-2 text-left text-xs font-medium text-ink" onClick={() => move(i, 0)}>Зробити обкладинкою</button>}
                 <button type="button" className="min-h-9 w-full text-left text-xs text-red-700" onClick={() => removeAt(i)} aria-label={`Видалити фото ${i + 1}`}>Видалити фото</button>

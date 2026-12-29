@@ -119,7 +119,7 @@ export function ImageUrlField({
             {uploading ? 'Завантаження…' : preparing ? 'Підготовка…' : simpleUpload ? (value ? 'Змінити фото' : 'Обрати фото') : 'Завантажити та обрізати'}
           </button>
           {value && (
-            <button type="button" className="text-sm text-muted hover:text-ink" onClick={() => { onChange(''); onPersist?.(''); setLastSize(null) }}>
+            <button type="button" className="text-sm text-red-700 hover:underline" onClick={() => { onChange(''); onPersist?.(''); setLastSize(null) }}>
               Видалити
             </button>
           )}
@@ -135,7 +135,7 @@ export function ImageUrlField({
             }}
           />
           {preview && !simpleUpload && (
-            <img src={preview} alt="" className="h-16 w-16 rounded-2xl object-cover border border-border" />
+            <img src={preview} alt="" className="h-16 w-16 rounded-2xl object-cover border border-frame" />
           )}
         </div>
         {lastSize != null && !simpleUpload && (

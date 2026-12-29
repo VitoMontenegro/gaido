@@ -39,7 +39,7 @@ function Faq() {
   return (
     <section aria-labelledby="home-faq">
       <h2 id="home-faq" className="vezu-heading">Часті питання</h2>
-      <div className="mt-3.5 rounded-[19px] bg-surface px-4 py-0.5 shadow-[0_4px_18px_rgba(19,58,73,0.04)] min-[651px]:px-6.5">
+      <div className="mt-3.5 card-flat px-4 py-0.5 shadow-[0_4px_18px_rgba(19,58,73,0.04)] min-[651px]:px-6.5">
         {HOME_FAQ.map((item) => (
           <details key={item.question} className="group border-t border-[#e7eeee] first:border-t-0">
             <summary className="vezu-focus flex focus-visible:outline-offset-0 min-h-11.5 cursor-pointer list-none items-center justify-between gap-3 rounded-md py-2 text-[15px] font-medium leading-[1.4] text-ink min-[651px]:text-base [&::-webkit-details-marker]:hidden">

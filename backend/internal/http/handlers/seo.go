@@ -83,7 +83,7 @@ func (h *Handlers) SitemapXML(w http.ResponseWriter, r *http.Request) {
 	for _, loc := range sitemapHubLocations(h.publicBaseURL()) {
 		writeURL(loc, today)
 	}
-	for _, path := range []string{"/", "/countries", "/guides", "/journal", "/forums", "/about"} {
+	for _, path := range []string{"/", "/countries", "/guides", "/journal", "/forums"} {
 		writeURL(base+path, today)
 	}
 	writeURL(strings.TrimRight(h.publicBaseURL(), "/")+"/news", today)

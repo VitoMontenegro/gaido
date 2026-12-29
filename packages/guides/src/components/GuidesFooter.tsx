@@ -23,7 +23,7 @@ export default function GuidesFooter() {
   return (
     <footer className="pb-5 pt-8">
       <div className="container-site">
-        <div className="rounded-[28px] bg-surface p-7 md:p-9">
+        <div className="rounded-[28px] border border-frame bg-surface p-7 md:p-9">
           <div className="flex flex-wrap items-start gap-8 md:gap-16">
             <div className="w-full shrink-0 md:w-[312px]">
               <BrandLogo className="mb-5" showTagline />
@@ -112,6 +112,7 @@ export default function GuidesFooter() {
             <a href={portalUrl('/')} className="hover:underline">Головна</a>
             <a href={transportUrl('/')} className="hover:underline">Перевезення</a>
             <a href={servicesUrl('/')} className="hover:underline">Сервіси</a>
+            <a href={portalUrl('/#about')} className="hover:underline">Про проєкт</a>
             <FooterSocial />
             <p className="ml-auto text-xs text-muted-light">© {new Date().getFullYear()} {footer?.copyright ?? SITE_NAME}</p>
           </div>

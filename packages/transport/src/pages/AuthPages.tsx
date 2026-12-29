@@ -4,7 +4,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { setAccessToken } from '@gaido/api-client/api/http'
 import ForgotPasswordForm from '@gaido/ui-primitives/ForgotPasswordForm'
 import ResetPasswordForm from '@gaido/ui-primitives/ResetPasswordForm'
-import { LoginForm, RegisterForm } from '@gaido/ui-primitives/AuthForms'
+import { LoginForm } from '@gaido/ui-primitives/AuthForms'
+import RegisterRoleChoice from '@gaido/ui-primitives/RegisterRoleChoice'
+import RegisterRolePage, { RegisterGuestOnly } from '@gaido/ui-primitives/RegisterRolePage'
 import { pageTitle } from '@gaido/site-urls/brand'
 import { transportPostLoginUrl } from '@gaido/site-urls/site'
 import { Seo } from '../lib/seo'
@@ -37,27 +39,55 @@ export default function LoginPage() {
           <Link to="/forgot-password" className="text-brand-700 hover:underline">Забули пароль?</Link>
         </p>
         <p className="mt-4 text-center text-sm text-muted">
-          Немає акаунта? <Link to="/register" className="text-brand-700 hover:underline">Реєстрація</Link>
+          Немає акаунта? <Link to="/register" state={location.state} className="text-brand-700 hover:underline">Реєстрація</Link>
           {' · '}
-          <Link to="/register/driver" className="text-brand-700 hover:underline">Я водій</Link>
+          <Link to="/register/driver" className="text-brand-700 hover:underline">Я перевізник</Link>
         </p>
       </div>
     </>
   )
 }
 
-export function RegisterTouristPage() {
+const isCarrier = (roles: string[]) => roles.includes('ROLE_CARRIER')
+
+/** Крок 0: вибір ролі перед формою реєстрації. */
+export function RegisterChoicePage() {
+  return (
+    <RegisterGuestOnly cabinet={(roles) => (isCarrier(roles) ? '/account/rides' : '/account/bookings')}>
+      <Seo title={pageTitle('Реєстрація')} path="/register" noIndex />
+      <RegisterRoleChoice
+        section="Везу"
+        options={[
+          {
+            to: '/register/passenger',
+            title: 'Я пасажир',
+            description: 'Шукаю рейс і домовляюся про поїздку з перевізником.',
+            bullets: ['Пошук рейсів', 'Вибір перевізника', 'Уточнення місця посадки'],
+          },
+          {
+            to: '/register/driver',
+            title: 'Я перевізник',
+            description: 'Пропоную пасажирам поїздки за своїми маршрутами.',
+            bullets: ['Профіль перевізника', 'Маршрути та розклад', 'Запити пасажирів'],
+            professional: true,
+          },
+        ]}
+      />
+    </RegisterGuestOnly>
+  )
+}
+
+export function RegisterPassengerPage() {
   return (
     <>
-      <Seo title={pageTitle('Реєстрація')} path="/register" noIndex />
-      <div className="container-site max-w-md py-12">
-        <h1 className="section-title-sm mb-2">Реєстрація</h1>
-        <p className="mb-6 text-sm text-muted">Створіть акаунт, щоб бачити контакти для бронювання рейсів.</p>
-        <RegisterForm />
-        <p className="mt-4 text-center text-sm text-muted">
-          Перевозите пасажирів? <Link to="/register/driver" className="text-brand-700 hover:underline">Реєстрація водія</Link>
-        </p>
-      </div>
+      <Seo title={pageTitle('Реєстрація пасажира')} path="/register/passenger" noIndex />
+      <RegisterRolePage
+        role="traveler"
+        label="пасажир"
+        title="Реєстрація пасажира"
+        text="Створіть акаунт, щоб бачити контакти для бронювання рейсів."
+        cabinet={() => '/account/bookings'}
+      />
     </>
   )
 }
@@ -65,15 +95,16 @@ export function RegisterTouristPage() {
 export function RegisterDriverPage() {
   return (
     <>
-      <Seo title={pageTitle('Реєстрація водія')} path="/register/driver" noIndex />
-      <div className="container-site max-w-md py-12">
-        <h1 className="section-title-sm mb-2">Реєстрація водія / перевізника</h1>
-        <p className="mb-6 text-sm text-muted">Після реєстрації заповніть профіль перевізника — тоді можна буде додати рейс.</p>
-        <RegisterForm />
-        <p className="mt-4 text-center text-sm text-muted">
-          Шукаєте поїздку? <Link to="/register" className="text-brand-700 hover:underline">Реєстрація пасажира</Link>
-        </p>
-      </div>
+      <Seo title={pageTitle('Реєстрація перевізника')} path="/register/driver" noIndex />
+      <RegisterRolePage
+        role="carrier"
+        label="перевізник"
+        title="Реєстрація перевізника"
+        step="Крок 1 з 2: акаунт → профіль перевізника"
+        text="Після підтвердження email ви одразу перейдете до заповнення профілю — тоді можна буде додати рейс."
+        cabinet={(roles) => (isCarrier(roles) ? '/account/rides' : '/account/carrier')}
+        loginFrom="/account/carrier"
+      />
     </>
   )
 }

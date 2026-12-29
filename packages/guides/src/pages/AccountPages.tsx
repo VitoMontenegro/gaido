@@ -1,11 +1,13 @@
 import { useSaveNotification } from '@gaido/ui-primitives/SaveNotification'
-import { Link, Navigate } from 'react-router-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authApi, userDisplayName } from '@gaido/api-client/api/client'
 import { ChangePasswordForm } from '@gaido/ui-primitives/ResetPasswordForm'
 import { IdentitiesCard } from '@gaido/ui-primitives/AuthForms'
 import ApiErrorBanner from '../components/ApiErrorBanner'
+import { toursApi } from '@gaido/api-client/api/tours'
+import { isAuthEntry } from '@gaido/site-urls/site'
 import { useHasRole, useMe } from '@gaido/api-client/hooks/useAuth'
 import NotificationsPanel from '../components/NotificationsPanel'
 import { Seo } from '../lib/seo'
@@ -16,8 +18,21 @@ export default function AccountPage() {
   const isGuide = useHasRole('ROLE_GUIDE')
   const isAdmin = useHasRole('ROLE_ADMIN')
 
+  // Окремої ролі в організатора турів немає: після входу впізнаємо його за профілем.
+  const entry = isAuthEntry(useLocation().search)
+  const organizer = useQuery({
+    queryKey: ['organizer-account'],
+    queryFn: () => toursApi.account(),
+    enabled: entry && !!me && !isGuide && !isAdmin,
+    retry: false,
+  })
+
   if (isGuide) {
     return <Navigate to="/account/guide" replace />
+  }
+  if (entry) {
+    if (organizer.isLoading) return <div className="card text-muted">Завантаження…</div>
+    return <Navigate to={organizer.data?.organizer ? '/account/tours' : '/account'} replace />
   }
 
   const name = me ? userDisplayName(me) : 'гість'

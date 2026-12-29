@@ -136,6 +136,16 @@ export function authReturnOrigin(): string {
   return `${window.location.origin}${sectionBasePath()}`
 }
 
+/**
+ * Позначка в адресі кабінету: людина щойно увійшла (лист, Google, Facebook або форма входу).
+ * Розділ спершу веде її туди, звідки вона пішла входити, далі — в кабінет її ролі.
+ */
+export const ACCOUNT_ENTRY_PATH = '/account?entry=auth'
+
+export function isAuthEntry(search: string): boolean {
+  return new URLSearchParams(search).get('entry') === 'auth'
+}
+
 /** Page URL on the current section. `/api/` stays on the apex origin. */
 export function absoluteUrl(path: string): string {
   if (path.startsWith('http://') || path.startsWith('https://')) return path
@@ -220,7 +230,7 @@ export function portalPostLoginUrl(from: unknown, roles: string[]): string {
     ? fromPath
     : roles.includes('ROLE_GUIDE')
       ? '/account/guide'
-      : '/account'
+      : ACCOUNT_ENTRY_PATH
   return guidesUrl(accountPath)
 }
 

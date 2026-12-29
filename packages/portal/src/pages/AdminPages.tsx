@@ -17,7 +17,7 @@ import AdminInquiriesPanel from '../components/AdminInquiriesPanel'
 import AdminToursPanel from '../components/AdminToursPanel'
 import AdminAnalyticsRankings from '../components/AdminAnalyticsRankings'
 import { ArticlesEditor } from '../components/ArticlesEditor'
-import { PlacePagesEditor } from '../components/PlacePagesEditor'
+import AdminSitePages from '../components/AdminSitePages'
 import { formatPrice } from '../components/excursionUi'
 import { getSiteMode, type SiteMode } from '@gaido/site-urls/site'
 import { BODY_FONT_STACK } from '@gaido/ui-primitives/bodyFont'
@@ -44,7 +44,8 @@ const TABS: { id: AdminTab; label: string; siteModes: SiteMode[] }[] = [
   { id: 'inquiries', label: 'Заявки', siteModes: ['portal', 'guides'] },
   { id: 'reviews', label: 'Відгуки', siteModes: ['portal', 'guides'] },
   { id: 'settings', label: 'Налаштування', siteModes: ALL_SITES },
-  { id: 'content', label: 'Контент сайту', siteModes: ALL_SITES },
+  // Головну порталу редагують у «Сторінках», іншого контенту портал не має.
+  { id: 'content', label: 'Контент сайту', siteModes: ['guides', 'transport', 'services'] },
   { id: 'journal', label: 'Журнал', siteModes: ['portal', 'guides'] },
   { id: 'places', label: 'Сторінки', siteModes: ['portal', 'guides'] },
   { id: 'audit', label: 'Аудит', siteModes: ALL_SITES },
@@ -122,6 +123,7 @@ export default function AdminPage() {
             <button
               key={t.id}
               type="button"
+              data-leaves-page={t.id === tab ? undefined : ''}
               onClick={() => {
                 if (t.id === 'guides') setGuidesFilter(undefined)
                 if (t.id === 'carriers') setCarriersFilter(undefined)
@@ -133,8 +135,8 @@ export default function AdminPage() {
                 setTab(t.id)
               }}
               className={tab === t.id
-                ? 'rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white'
-                : 'rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium transition hover:bg-sand-100'}
+                ? 'rounded-xl bg-teal-deep px-4 py-2 text-sm font-medium text-white'
+                : 'rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium transition hover:bg-tint'}
             >
               {t.label}
             </button>
@@ -345,7 +347,7 @@ export default function AdminPage() {
                     className={`min-w-[140px] rounded-2xl border px-4 py-3 text-left transition ${
                       settings?.body_font === opt.id
                         ? 'border-teal bg-teal/5 ring-2 ring-teal/20'
-                        : 'border-border bg-surface hover:bg-sand-50'
+                        : 'border-border bg-surface hover:bg-tint'
                     }`}
                     style={{ fontFamily: BODY_FONT_STACK[opt.id] }}
                     onClick={() => updateSetting({ body_font: opt.id })}
@@ -367,7 +369,7 @@ export default function AdminPage() {
 
         {tab === 'content' && <SiteContentEditor />}
         {tab === 'journal' && <ArticlesEditor apiBase="admin" />}
-        {tab === 'places' && <PlacePagesEditor />}
+        {tab === 'places' && <AdminSitePages />}
         {tab === 'audit' && <AdminAuditLog />}
         {tab === 'cookies' && <AdminCookieConsents />}
       </div>
@@ -984,8 +986,8 @@ export function ModeratorPage() {
                 setSection(s.id)
               }}
               className={section === s.id
-                ? 'rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white'
-                : 'rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium transition hover:bg-sand-100'}
+                ? 'rounded-xl bg-teal-deep px-4 py-2 text-sm font-medium text-white'
+                : 'rounded-xl border border-border bg-surface px-4 py-2 text-sm font-medium transition hover:bg-tint'}
             >
               {s.label}
             </button>

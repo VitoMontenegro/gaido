@@ -53,6 +53,10 @@ func newFixture(t *testing.T) *fixture {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// Копії документів лишилися з часів, коли на фото ставили позначку в куті.
+		if err := os.WriteFile(s.PublicPath(pub), media.PublicCopyOf(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		for _, p := range []string{s.PrivatePath(priv), s.PublicPath(pub)} {
 			if err := os.Chtimes(p, old.Add(age), old.Add(age)); err != nil {
 				t.Fatal(err)

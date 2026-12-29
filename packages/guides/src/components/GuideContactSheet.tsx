@@ -87,7 +87,7 @@ export default function GuideContactSheet({
           {contacts?.response_hours && (
             <p className="text-sm text-stone-600">{contacts.response_hours}</p>
           )}
-          <Link to={profileHref} className="inline-block text-sm font-medium text-teal" onClick={onClose}>
+          <Link to={profileHref} className="inline-block text-sm font-medium text-teal-deep" onClick={onClose}>
             Профіль гіда →
           </Link>
         </div>

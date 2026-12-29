@@ -35,7 +35,7 @@ export default function ReviewsPage() {
         <h1 className="section-title">Відгуки спільноти</h1>
 
         {isPending ? (
-          <div className="mt-5 h-60 animate-pulse rounded-[18px] bg-sand-100" role="status" aria-label="Завантаження" />
+          <div className="mt-5 h-60 animate-pulse rounded-3xl bg-sand-100" role="status" aria-label="Завантаження" />
         ) : isError && !data ? (
           <div className="mt-6 space-y-3" role="alert">
             <p className="text-muted">Не вдалося завантажити відгуки.</p>

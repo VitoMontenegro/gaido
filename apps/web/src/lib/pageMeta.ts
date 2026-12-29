@@ -7,6 +7,7 @@ export type CrawlBody = {
   paragraphs?: string[]
   sections?: CrawlSection[]
   faq?: CrawlFAQ[]
+  faq_title?: string
 }
 
 export type PageMeta = {
@@ -35,7 +36,7 @@ export function siteHostFromEnv(): string {
   }
 }
 
-function apiBase(): string {
+export function apiBase(): string {
   if (typeof window === 'undefined') {
     return (
       process.env.API_INTERNAL_URL?.replace(/\/$/, '') ||
@@ -56,23 +57,37 @@ function fallbackMeta(_path: string): PageMeta {
   }
 }
 
-/** Вакансію чи оголошення знімають і їхній термін спливає, тому стара відповідь не годиться. */
-const LIVE_PATH = /^(?:\/servis)?\/(?:vakansii|forum)(?:\/|$)/
+/**
+ * Вакансію чи оголошення знімають і їхній термін спливає, тому стара відповідь не годиться.
+ * Головну («/») редактор публікує з адмінки, і зміна має бути видна одразу.
+ */
+const LIVE_PATH = /^\/$|^(?:\/servis)?\/(?:vakansii|forum)(?:\/|$)/
+
+/**
+ * Головна не кешується, тому на час збою API тримаємо її останню вдалу відповідь:
+ * інакше головна сайту стала б noindex.
+ */
+let lastHomeMeta: PageMeta | null = null
 
 export async function fetchPageMeta(pathname: string): Promise<PageMeta> {
   const path = pathname.startsWith('/') ? pathname : `/${pathname}`
   const url = `${apiBase()}/api/v1/seo/page-meta?path=${encodeURIComponent(path)}&host=${encodeURIComponent(siteHostFromEnv())}`
   try {
     const res = await fetch(url, LIVE_PATH.test(path) ? { cache: 'no-store' } : { next: { revalidate: 60 } })
-    if (!res.ok) return fallbackMeta(path)
+    if (!res.ok) return failedMeta(path)
     const meta = (await res.json()) as PageMeta
     if (meta.found === false) {
       return { ...fallbackMeta(path), ...meta, canonical: '', no_index: true, found: false, crawl_body: undefined }
     }
+    if (path === '/') lastHomeMeta = meta
     return meta
   } catch {
-    return fallbackMeta(path)
+    return failedMeta(path)
   }
+}
+
+function failedMeta(path: string): PageMeta {
+  return (path === '/' && lastHomeMeta) || fallbackMeta(path)
 }
 
 export function pathnameFromSlug(slug?: string[]): string {

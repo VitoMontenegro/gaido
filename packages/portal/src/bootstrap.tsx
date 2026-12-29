@@ -27,7 +27,6 @@ const queryClient = new QueryClient({
 })
 
 export function mountApp(App: ComponentType) {
-  void import('leaflet/dist/leaflet.css')
   window.addEventListener('unhandledrejection', (event) => {
     if (handleDynamicImportRejection(event.reason)) {
       event.preventDefault()

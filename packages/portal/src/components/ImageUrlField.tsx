@@ -1,11 +1,14 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { adminApi, formatApiError, resolveMediaUrl } from '@gaido/api-client/api/client'
 import {
   createCropImageSource,
+  FULL_SOURCE_DIMENSION,
   formatBytes,
   isLikelyImageFile,
+  photoFileProblem,
   processImageFile,
   type CropImageSource,
+  type PhotoSize,
   type ProcessedImage,
   type RasterFormat,
 } from '../lib/imageProcess'
@@ -26,6 +29,19 @@ export type ImageUrlFieldProps = {
   maxBytes?: number
   /** Примусовий формат для гідів / аватарів */
   outputFormat?: RasterFormat
+  /** Велике фото головної: сувора перевірка файлу, обрізка з оригіналу, розмір не зменшується нижче minWidth. */
+  size?: PhotoSize
+  /** Куди надсилати файл; без цього — загальне сховище медіа. */
+  send?: (file: ProcessedImage) => Promise<{ public_key: string }>
+  /** Обрізати вже наявне фото, не обираючи файл. */
+  cropFrom?: { label: string; load: () => Promise<File> }
+  /** Обраний файл до обрізки, перед onChange: з нього можна вирізати ще один кадр без втрати якості. */
+  onFile?: (file: File) => void
+  inputId?: string
+  /** Помилка поля ззовні, наприклад відповідь сервера. */
+  problem?: string
+  /** false — мініатюру показує сам власник поля. */
+  thumbnail?: boolean
 }
 
 export function ImageUrlField({
@@ -38,6 +54,13 @@ export function ImageUrlField({
   onPersist,
   maxBytes = 150 * 1024,
   outputFormat = 'webp',
+  size,
+  send = adminApi.uploadMedia,
+  cropFrom,
+  onFile,
+  inputId,
+  problem,
+  thumbnail = true,
 }: ImageUrlFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const cropRef = useRef<CropImageSource | null>(null)
@@ -47,6 +70,16 @@ export function ImageUrlField({
   const [currentCrop, setCurrentCrop] = useState<CropImageSource | null>(null)
   const [lastSize, setLastSize] = useState<number | null>(null)
   const preview = value ? resolveMediaUrl(value) : ''
+
+  const selected = useRef<File | null>(null)
+  // Завантаження триває секунди: сусідні поля за цей час змінюються, тому викликаємо свіжі обробники.
+  const latest = useRef({ onChange, onPersist, onFile })
+  latest.current = { onChange, onPersist, onFile }
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
   const revokeCrop = () => {
     cropRef.current?.revoke()
@@ -58,9 +91,12 @@ export function ImageUrlField({
     setUploading(true)
     setError('')
     try {
-      const { public_key } = await adminApi.uploadMedia(file)
-      onChange(public_key)
-      onPersist?.(public_key)
+      const { public_key } = await send(file)
+      // Форму головної закрили: її старий вміст не має перезаписати новіші правки.
+      if (size && !mounted.current) return
+      if (selected.current) latest.current.onFile?.(selected.current)
+      latest.current.onChange(public_key)
+      latest.current.onPersist?.(public_key)
       setLastSize(file.blob.size)
     } catch (e) {
       setError(formatApiError(e))
@@ -69,9 +105,10 @@ export function ImageUrlField({
     }
   }
 
-  const onFileSelected = async (file: File) => {
-    if (!isLikelyImageFile(file)) {
-      setError('Оберіть файл зображення')
+  const onFileSelected = async (file: File, own = true) => {
+    const fileProblem = size ? photoFileProblem(file) : isLikelyImageFile(file) ? '' : 'Оберіть файл зображення'
+    if (fileProblem) {
+      setError(fileProblem)
       return
     }
     setError('')
@@ -90,11 +127,25 @@ export function ImageUrlField({
     setPreparing(true)
     try {
       revokeCrop()
-      const source = await createCropImageSource(file)
+      const source = await createCropImageSource(file, size ? FULL_SOURCE_DIMENSION : undefined)
       cropRef.current = source
       setCurrentCrop(source)
+      selected.current = own ? file : null
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Помилка читання файлу')
+    } finally {
+      setPreparing(false)
+    }
+  }
+
+  const cropExisting = async () => {
+    if (!cropFrom) return
+    setPreparing(true)
+    setError('')
+    try {
+      await onFileSelected(await cropFrom.load(), false)
+    } catch {
+      setError('Не вдалося відкрити це фото для обрізки. Завантажте файл із компʼютера.')
     } finally {
       setPreparing(false)
     }
@@ -112,13 +163,17 @@ export function ImageUrlField({
         <label className="block text-sm text-muted">
           {label}
           <input
+            id={inputId}
             className="input mt-1"
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={problem && inputId ? `${inputId}-error` : undefined}
             value={value}
             placeholder="https://… або завантажте файл"
             onChange={(e) => onChange(e.target.value)}
           />
         </label>
-        <p className="text-xs text-muted-light">{defaultHint}</p>
+        {problem && <p id={inputId && `${inputId}-error`} className="text-sm text-red-700">{problem}</p>}
+        <p className={size ? 'text-sm text-muted' : 'text-xs text-muted-light'}>{defaultHint}</p>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -128,15 +183,20 @@ export function ImageUrlField({
           >
             {uploading ? 'Завантаження…' : preparing ? 'Підготовка…' : crop ? 'Завантажити та обрізати' : 'Завантажити'}
           </button>
+          {cropFrom && (
+            <button type="button" className="btn-secondary py-2 text-sm" disabled={uploading || preparing} onClick={() => void cropExisting()}>
+              {cropFrom.label}
+            </button>
+          )}
           {value && (
-            <button type="button" className="text-sm text-muted hover:text-ink" onClick={() => { onChange(''); onPersist?.(''); setLastSize(null) }}>
+            <button type="button" className="text-sm text-red-700 hover:underline" onClick={() => { onChange(''); onPersist?.(''); setLastSize(null) }}>
               Видалити
             </button>
           )}
           <input
             ref={inputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/heic,image/*"
+            accept={size ? 'image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif' : 'image/jpeg,image/png,image/webp,image/heic,image/*'}
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0]
@@ -144,14 +204,14 @@ export function ImageUrlField({
               e.target.value = ''
             }}
           />
-          {preview && (
-            <img src={preview} alt="" className="h-16 w-16 rounded-2xl object-cover border border-border" />
+          {thumbnail && preview && (
+            <img src={preview} alt="" className="h-16 w-16 rounded-2xl object-cover border border-frame" />
           )}
         </div>
         {lastSize != null && (
           <p className="text-xs text-muted-light">Останнє завантаження: {formatBytes(lastSize)}</p>
         )}
-        {error && <p className="text-xs text-red-600">{error}</p>}
+        {error && <p role="alert" className={size ? 'text-sm text-red-700' : 'text-xs text-red-600'}>{error}</p>}
       </div>
 
       {currentCrop && (
@@ -160,6 +220,7 @@ export function ImageUrlField({
           aspect={cropAspect}
           outputFormat={outputFormat}
           maxBytes={maxBytes}
+          size={size}
           title="Обрізка фото"
           onCancel={revokeCrop}
           onComplete={(file) => {

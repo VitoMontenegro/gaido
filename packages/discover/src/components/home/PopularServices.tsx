@@ -11,8 +11,8 @@ import ServiceIcon from './ServiceIcon'
 
 const COUNT = 3
 const GRID = 'grid gap-4 md:grid-cols-3'
-const CARD = 'rounded-[18px] border border-[#192c35]/6 bg-surface shadow-[0_6px_24px_rgba(19,58,73,0.06)]'
-const PANEL = 'rounded-[18px] border border-divider bg-surface px-5 py-8 text-center'
+const CARD = 'card-flat shadow-[0_6px_24px_rgba(19,58,73,0.06)]'
+const PANEL = 'card-flat px-5 py-8 text-center'
 
 export function usePopularServices() {
   return useQuery({
@@ -98,7 +98,7 @@ export default function PopularServices({ items, loading, failed, onRetry }: Pro
           <span className="sr-only">Завантаження сервісів…</span>
           <div className={GRID} aria-hidden>
             {Array.from({ length: COUNT }, (_, i) => (
-              <div key={i} className="h-96 animate-pulse rounded-[18px] bg-sand-100" />
+              <div key={i} className="h-96 animate-pulse rounded-3xl bg-sand-100" />
             ))}
           </div>
         </div>

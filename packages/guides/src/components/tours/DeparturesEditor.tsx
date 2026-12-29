@@ -102,7 +102,7 @@ function AddDepartures({
 
   return (
     <form
-      className="space-y-3 rounded-2xl border border-border bg-sand-50/40 p-4"
+      className="space-y-3 card-flat p-4"
       onSubmit={(e) => {
         e.preventDefault()
         setResult('')
@@ -198,7 +198,7 @@ function DepartureItem({
   const approved = d.status === 'approved'
 
   return (
-    <li className="rounded-xl border border-border bg-white p-3">
+    <li className="card-flat p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-medium">{formatDateRange(d.start_date, d.end_date)}</p>

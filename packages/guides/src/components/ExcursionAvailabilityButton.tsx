@@ -37,7 +37,7 @@ export function ExcursionAvailabilityDialog({ open, onClose, slug, excursionType
           <h3 className="font-display text-lg font-bold">Доступні дати</h3>
           <button
             type="button"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-stone-600 hover:bg-stone-100"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-stone-600 hover:bg-tint"
             aria-label="Закрити"
             onClick={onClose}
           >
@@ -59,7 +59,7 @@ export function ExcursionAvailabilityButton({ onClick, className = '' }: ButtonP
   return (
     <button
       type="button"
-      className={`inline-flex w-full items-center justify-center gap-2.5 rounded-xl bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-900 transition hover:bg-stone-200 ${className}`}
+      className={`inline-flex w-full items-center justify-center gap-2.5 rounded-xl bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-900 transition hover:bg-tint ${className}`}
       onClick={onClick}
     >
       <CalendarDaysIcon className="h-6 w-6" aria-hidden />

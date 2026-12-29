@@ -233,7 +233,7 @@ function InquiryHeader({ inquiry, viewer }: { inquiry: Inquiry; viewer: Viewer }
   return (
     <div className="card space-y-2">
       {back && (
-        <Link to={back} className="text-sm text-teal hover:underline">
+        <Link to={back} className="text-sm text-teal-deep hover:underline">
           ← До заявок
         </Link>
       )}

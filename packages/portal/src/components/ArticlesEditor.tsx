@@ -137,7 +137,7 @@ export function ArticlesEditor({ apiBase }: Props) {
                   type="button"
                   onClick={() => select(a)}
                   className={`w-full rounded-lg px-3 py-2 text-left text-sm transition ${
-                    selectedId === a.id ? 'bg-ink text-white' : 'bg-sand-50 hover:bg-sand-100'
+                    selectedId === a.id ? 'bg-teal-deep text-white' : 'bg-sand-50 hover:bg-tint'
                   }`}
                 >
                   <span className="line-clamp-2 font-medium">{a.title}</span>

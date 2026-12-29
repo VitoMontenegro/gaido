@@ -115,10 +115,10 @@ export default function TransportHeader() {
                     'inline-flex min-h-11 items-center whitespace-nowrap rounded-xl px-2 py-2 text-sm transition min-[961px]:px-3',
                     navActive(location.pathname, item.to)
                       ? solidHeader
-                        ? 'bg-teal text-white'
+                        ? 'bg-teal-deep text-white'
                         : 'bg-white/15 text-white'
                       : solidHeader
-                        ? 'text-ink hover:bg-sand-100'
+                        ? 'text-ink hover:bg-tint'
                         : 'text-white/90 hover:bg-white/10',
                   )}
                 >
@@ -163,7 +163,7 @@ export default function TransportHeader() {
                 className={cn(
                   'inline-flex h-11 w-11 items-center justify-center rounded-xl border transition min-[851px]:hidden',
                   solidHeader
-                    ? 'border-border bg-surface text-ink hover:bg-sand-100'
+                    ? 'border-border bg-surface text-ink hover:bg-tint'
                     : 'border-white/25 bg-white/10 text-white hover:bg-white/20',
                 )}
                 aria-expanded={menuOpen}
@@ -189,7 +189,7 @@ export default function TransportHeader() {
                     to={item.to}
                     className={cn(
                       'flex min-h-11 items-center rounded-xl px-3 text-base font-medium transition',
-                      navActive(location.pathname, item.to) ? 'bg-ink text-white' : 'text-ink hover:bg-sand-100',
+                      navActive(location.pathname, item.to) ? 'bg-teal-deep text-white' : 'text-ink hover:bg-tint',
                     )}
                   >
                     {item.label}
@@ -198,7 +198,7 @@ export default function TransportHeader() {
               ))}
               {!isStaff && (
                 <li>
-                  <Link to={ride.to} state={ride.state} className="flex min-h-11 items-center rounded-xl px-3 text-base font-medium text-ink transition hover:bg-sand-100">
+                  <Link to={ride.to} state={ride.state} className="flex min-h-11 items-center rounded-xl px-3 text-base font-medium text-ink transition hover:bg-tint">
                     Додати рейс
                   </Link>
                 </li>
@@ -206,11 +206,11 @@ export default function TransportHeader() {
             </ul>
             <div className="mt-4 space-y-1 border-t border-divider pt-4">
               {me ? (
-                <Link to={accountHref(me.roles)} className="flex min-h-11 items-center rounded-xl px-3 text-base font-medium text-ink transition hover:bg-sand-100">
+                <Link to={accountHref(me.roles)} className="flex min-h-11 items-center rounded-xl px-3 text-base font-medium text-ink transition hover:bg-tint">
                   {isStaff ? 'Адмін' : 'Особистий кабінет'}
                 </Link>
               ) : (
-                <Link to="/login" className="flex min-h-11 items-center rounded-xl px-3 text-base font-medium text-ink transition hover:bg-sand-100">
+                <Link to="/login" className="flex min-h-11 items-center rounded-xl px-3 text-base font-medium text-ink transition hover:bg-tint">
                   Вхід
                 </Link>
               )}

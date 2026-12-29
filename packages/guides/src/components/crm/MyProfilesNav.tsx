@@ -81,7 +81,7 @@ function ProfileBtn({
       to={to}
       aria-current={active ? 'page' : undefined}
       className={`flex min-h-11 items-center gap-3 rounded-2xl px-2.5 py-2.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal ${
-        active ? 'bg-[#111418] text-white' : 'bg-white text-ink hover:bg-white/80'
+        active ? 'bg-teal-deep text-white' : 'bg-white text-ink hover:bg-white/80'
       }`}
     >
       <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${active ? `${square} text-white` : idleIcon}`} aria-hidden>

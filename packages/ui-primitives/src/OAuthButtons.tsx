@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { authApi } from '@gaido/api-client/api/auth'
+import { authApi, type RegisterRole } from '@gaido/api-client/api/auth'
 import { Link } from 'react-router-dom'
 import { authReturnOrigin } from '@gaido/site-urls/site'
 import { legalPath } from './legalPaths'
 
 const oauthBtn =
-  'inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-xl border-2 border-ink bg-white px-3 py-2 text-base font-semibold text-ink shadow-sm transition hover:bg-sand-50 focus:outline-none focus:ring-2 focus:ring-ink/20 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white'
+  'inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-xl border-2 border-ink bg-white px-3 py-2 text-base font-semibold text-ink shadow-sm transition hover:bg-tint focus:outline-none focus:ring-2 focus:ring-ink/20 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white'
 
 function GoogleMark() {
   return (
@@ -29,11 +29,17 @@ function FacebookMark() {
 export default function OAuthButtons({
   acceptPrivacy,
   acceptSiteRules,
+  acceptPlacementRules,
+  role,
   intent = 'login',
   showConsentNote = false,
 }: {
   acceptPrivacy: boolean
   acceptSiteRules: boolean
+  /** Лише для реєстрації гіда; undefined — згода не потрібна */
+  acceptPlacementRules?: boolean
+  /** Роль зі сторінки реєстрації: після входу відкриється її кабінет */
+  role?: RegisterRole
   intent?: 'login' | 'link'
   /** Показати текст «Продовжуючи, ви погоджуєтесь…» замість чекбоксів (сторінка входу) */
   showConsentNote?: boolean
@@ -47,8 +53,8 @@ export default function OAuthButtons({
   const facebook = providers.data?.facebook
   if (!google && !facebook) return null
 
-  const blocked = intent !== 'link' && (!acceptPrivacy || !acceptSiteRules)
-  const hint = blocked ? 'Позначте обидві згоди, щоб кнопка стала активною' : undefined
+  const blocked = intent !== 'link' && (!acceptPrivacy || !acceptSiteRules || acceptPlacementRules === false)
+  const hint = blocked ? 'Позначте всі згоди, щоб кнопка стала активною' : undefined
 
   const start = (provider: 'google' | 'facebook') => {
     if (blocked) return
@@ -56,6 +62,8 @@ export default function OAuthButtons({
       return_origin: authReturnOrigin(),
       accept_privacy: acceptPrivacy,
       accept_site_rules: acceptSiteRules,
+      accept_placement_rules: acceptPlacementRules,
+      role,
       intent,
     })
     window.location.assign(url)

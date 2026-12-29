@@ -165,7 +165,7 @@ export default function GuidePage() {
                   <p className="section-title-sm mb-1">Журнал</p>
                   <h2 className="font-display text-2xl font-bold">Статті гіда</h2>
                 </div>
-                <Link to="/journal" className="link-accent text-sm normal-case">
+                <Link to="/journal" className="link-more text-sm normal-case">
                   Увесь журнал →
                 </Link>
               </div>
@@ -191,7 +191,7 @@ export default function GuidePage() {
       />
 
       <div className="container-site pb-10">
-        <Link to="/guides" className="text-brand-700 hover:underline">← Усі гіди</Link>
+        <Link to="/guides" className="text-teal-deep hover:underline">← Усі гіди</Link>
       </div>
     </>
   )
@@ -207,7 +207,7 @@ function ReviewQrCode({ guide }: { guide: PublicGuide }) {
   if (!url) return null
 
   return (
-    <div className="card mt-4 border-brand-200 bg-white text-center shadow-md">
+    <div className="card mt-4 bg-white text-center shadow-md">
       <div id="review-qr-print">
         <p className="font-display text-lg font-bold">Залиште відгук про гіда</p>
         <p className="mt-1 text-sm text-stone-600">{guide.display_name}</p>
@@ -329,7 +329,7 @@ function ContactBlock({
 }) {
   // const telegramBotURL = useTelegramBotURL()
   return (
-    <div className="card border-brand-200 bg-white shadow-md">
+    <div className="card bg-white shadow-md">
       <p className="font-display text-lg font-bold">Зв&apos;язатися з гідом</p>
       <div className="mt-4 space-y-3">
         <GuideContactReveal

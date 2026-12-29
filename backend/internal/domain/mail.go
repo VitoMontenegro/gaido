@@ -13,6 +13,24 @@ const (
 	MailEncryptionNone     = "none"
 )
 
+// Роль, яку людина обирає на сторінці реєстрації. Це не роль доступу:
+// вона вирішує лише, які правила прийняти і який кабінет відкрити.
+const (
+	RegisterRoleTraveler  = "traveler"
+	RegisterRoleGuide     = "guide"
+	RegisterRoleOrganizer = "organizer"
+	RegisterRoleCarrier   = "carrier"
+	RegisterRoleProvider  = "provider"
+)
+
+func IsRegisterRole(role string) bool {
+	switch role {
+	case RegisterRoleTraveler, RegisterRoleGuide, RegisterRoleOrganizer, RegisterRoleCarrier, RegisterRoleProvider:
+		return true
+	}
+	return false
+}
+
 type MailSettings struct {
 	Enabled    bool   `json:"enabled"`
 	Host       string `json:"host"`
@@ -51,6 +69,7 @@ type RegisterEmailPayload struct {
 	FirstName            string `json:"first_name"`
 	LastName             string `json:"last_name"`
 	AsGuide              bool   `json:"as_guide"`
+	Role                 string `json:"role,omitempty"`
 	AcceptPrivacy        bool   `json:"accept_privacy"`
 	AcceptSiteRules      bool   `json:"accept_site_rules"`
 	AcceptPlacementRules bool   `json:"accept_placement_rules"`

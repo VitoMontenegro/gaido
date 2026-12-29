@@ -68,7 +68,7 @@ export default function RoutePage() {
           </p>
           <Link
             to={`/search?from_city_id=${fromCity.id}&to_city_id=${toCity.id}`}
-            className="inline-flex text-sm font-medium text-teal hover:underline"
+            className="inline-flex text-sm font-medium text-teal-deep hover:underline"
           >
             Розширений пошук з фільтрами →
           </Link>
@@ -88,7 +88,7 @@ export default function RoutePage() {
             </div>
           </div>
         ) : (
-          <div className="rounded-xl border border-divider bg-sand-50 px-4 py-6 text-sm text-muted">
+          <div className="card-flat px-4 py-6 text-sm text-muted">
             Рейсів за маршрутом {label} поки немає. Спробуйте іншу дату в{' '}
             <Link to={`/search?from_city_id=${fromCity.id}&to_city_id=${toCity.id}`} className="text-teal hover:underline">
               пошуку
@@ -106,7 +106,7 @@ export default function RoutePage() {
                   <Link
                     key={route.label}
                     to={`/routes/${route.from}/${route.to}`}
-                    className="rounded-full border border-divider bg-surface px-4 py-2 text-sm transition hover:border-brand-300 hover:bg-brand-50"
+                    className="rounded-full border border-frame bg-surface px-4 py-2 text-sm transition hover:bg-tint"
                   >
                     {route.label}
                   </Link>

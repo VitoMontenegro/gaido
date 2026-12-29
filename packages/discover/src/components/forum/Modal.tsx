@@ -39,7 +39,7 @@ export default function Modal({ title, onClose, children }: { title: string; onC
           <button
             type="button"
             aria-label="Закрити"
-            className={cn('-mr-2 -mt-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl hover:bg-sand-100', FOCUS_RING)}
+            className={cn('-mr-2 -mt-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl hover:bg-tint', FOCUS_RING)}
             onClick={onClose}
           >
             <XMarkIcon className="h-5 w-5" aria-hidden />

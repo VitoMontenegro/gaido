@@ -21,7 +21,7 @@ export default function ClassifiedCard({ item, heading: Heading = 'h3' }: Props)
   const photo = item.photos[0]
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-[28px] border border-divider bg-surface shadow-[0_2px_10px_rgba(0,0,0,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)]">
+    <article className="card-flat flex h-full flex-col overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
       {/* Те саме посилання, що й заголовок: з клавіатури й для читача екрана досить одного. */}
       <Link to={path} tabIndex={-1} aria-hidden className="relative block aspect-4/3 bg-sand-100">
         {photo ? (

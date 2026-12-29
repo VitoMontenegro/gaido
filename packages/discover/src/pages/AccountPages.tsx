@@ -1,5 +1,5 @@
 import { Helmet } from 'react-helmet-async'
-import { Link } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authApi, api, type FavoriteItem, userDisplayName } from '@gaido/api-client/api/client'
@@ -9,7 +9,8 @@ import ExcursionCard, { excursionCardPropsFromPartial } from '../components/Excu
 import GuideAvatar from '../components/GuideAvatar'
 import ApiErrorBanner from '../components/ApiErrorBanner'
 import { useHasRole, useMe } from '@gaido/api-client/hooks/useAuth'
-import { guidesUrl } from '@gaido/site-urls/site'
+import { guidesUrl, isAuthEntry } from '@gaido/site-urls/site'
+import { BUSINESS_FORM_PATH, pendingReturn } from '../lib/returnTo'
 import { CATALOG_PATH } from '../lib/catalogUrl'
 import NotificationsPanel from '../components/NotificationsPanel'
 import FavoriteBusinessCard from '@gaido/ui-primitives/FavoriteBusinessCard'
@@ -18,6 +19,8 @@ export default function AccountPage() {
   const { data: me } = useMe()
   const isGuide = useHasRole('ROLE_GUIDE')
   const isAdmin = useHasRole('ROLE_ADMIN')
+  const isProvider = useHasRole('ROLE_PROVIDER')
+  const entry = isAuthEntry(useLocation().search)
   const name = me ? userDisplayName(me) : 'гість'
 
   const { data: favorites } = useQuery({
@@ -28,6 +31,12 @@ export default function AccountPage() {
 
   const favItems = favorites?.items ?? []
   const favCount = favItems.length
+
+  if (entry) {
+    // Є куди повернутися — перехід робить DiscoverAccountLayout.
+    if (pendingReturn()) return null
+    return <Navigate to={isProvider ? BUSINESS_FORM_PATH : '/account'} replace />
+  }
 
   return (
     <>
@@ -90,7 +99,7 @@ async function fetchFavorites() {
 function FavoritePreview({ item }: { item: FavoriteItem }) {
   if (item.target_type === 'PROVIDER' && item.slug) {
     return (
-      <Link to={`/provider/${encodeURIComponent(item.slug)}`} className="flex items-center gap-3 rounded-xl bg-sand-50 p-3 transition hover:bg-sand-100">
+      <Link to={`/provider/${encodeURIComponent(item.slug)}`} className="flex items-center gap-3 rounded-xl bg-sand-50 p-3 transition hover:bg-tint">
         <div className="min-w-0">
           <p className="text-xs text-stone-500">{item.category_name ?? 'Сервіс'}</p>
           <p className="font-medium wrap-anywhere">{item.title}</p>
@@ -118,7 +127,7 @@ function FavoritePreview({ item }: { item: FavoriteItem }) {
   }
   if (item.target_type === 'GUIDE' && item.slug) {
     return (
-      <Link to={`/guide/${item.slug}`} className="flex items-center gap-3 rounded-xl bg-sand-50 p-3 transition hover:bg-sand-100">
+      <Link to={`/guide/${item.slug}`} className="flex items-center gap-3 rounded-xl bg-sand-50 p-3 transition hover:bg-tint">
         <GuideAvatar avatar={item.avatar_url} name={item.title} className="h-10 w-10 rounded-xl" />
         <div>
           <p className="text-xs text-stone-500">Гід</p>
@@ -188,7 +197,7 @@ function FavoriteCard({ item }: { item: FavoriteItem }) {
   }
   if (item.target_type === 'GUIDE' && item.slug && item.title) {
     return (
-      <Link to={`/guide/${item.slug}`} className="card flex items-center gap-3 transition hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+      <Link to={`/guide/${item.slug}`} className="card clickable flex items-center gap-3">
         <GuideAvatar avatar={item.avatar_url} name={item.title} className="h-14 w-14 rounded-2xl" />
         <div>
           <p className="text-xs text-stone-500">Гід</p>

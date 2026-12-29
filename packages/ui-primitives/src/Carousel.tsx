@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Reac
 import { cn } from './cn'
 
 const ARROW =
-  'vezu-focus flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-surface text-teal-deep transition hover:bg-teal-deep hover:text-white'
+  'vezu-focus nav-arrow'
 
 function ArrowIcon({ className }: { className?: string }) {
   return (

@@ -55,7 +55,7 @@ export default function ReviewCardFrame({ rating, body, initials, avatarUrl, ind
   }, [body, expanded])
 
   return (
-    <article className="flex h-full min-w-0 flex-col rounded-[18px] border border-[#173942]/7 bg-surface p-5 min-[1131px]:p-6">
+    <article className="card-flat flex h-full min-w-0 flex-col p-5 min-[1131px]:p-6">
       {rating != null && <ReviewStars rating={rating} className="mb-3.5" />}
       <p
         ref={textRef}

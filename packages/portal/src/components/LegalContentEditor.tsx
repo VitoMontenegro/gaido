@@ -11,7 +11,7 @@ type LegalFieldProps = {
 
 export function LegalPageEditor({ label, page, onChange }: LegalFieldProps) {
   return (
-    <section className="space-y-3 rounded-xl border border-border p-4">
+    <section className="space-y-3 card-flat p-4">
       <h3 className="font-medium text-ink">{label}</h3>
       <input
         className="input"

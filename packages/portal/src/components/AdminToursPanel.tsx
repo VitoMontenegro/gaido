@@ -59,7 +59,7 @@ export default function AdminToursPanel() {
         <>
           <div className="flex flex-wrap gap-2">
             {QUEUES.map((q) => (
-              <button key={q.id} type="button" className={queue === q.id ? 'rounded-xl bg-ink px-3 py-1.5 text-sm text-white' : 'rounded-xl border border-border px-3 py-1.5 text-sm'} onClick={() => setQueue(q.id)}>
+              <button key={q.id} type="button" className={queue === q.id ? 'rounded-xl bg-teal-deep px-3 py-1.5 text-sm text-white' : 'rounded-xl border border-border px-3 py-1.5 text-sm'} onClick={() => setQueue(q.id)}>
                 {q.label}
               </button>
             ))}
@@ -111,7 +111,7 @@ function ToursQueue({ queue }: { queue: string }) {
 
 function FieldsSummary({ f, title }: { f: TourFields; title: string }) {
   return (
-    <div className="rounded-xl border border-border p-3 text-sm">
+    <div className="card-flat p-3 text-sm">
       <p className="mb-1 font-medium">{title}</p>
       <dl className="grid gap-1">
         <Row k="Назва" v={f.title} />
@@ -180,7 +180,7 @@ function TourReview({ id }: { id: number }) {
           ))}
         </ul>
       </div>
-      <a href={previewHref} target="_blank" rel="noreferrer" className="inline-block text-sm text-teal hover:underline">
+      <a href={previewHref} target="_blank" rel="noreferrer" className="inline-block text-sm text-teal-deep hover:underline">
         Відкрити попередній перегляд →
       </a>
       <textarea className="input min-h-20" placeholder="Коментар для організатора (обовʼязковий для відмови)" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -453,7 +453,7 @@ function LongExcursionsMigrationPanel() {
             ) : (
               <ul className="space-y-2 text-sm">
                 {candidates.map((c) => (
-                  <li key={c.id} className="flex items-start gap-3 rounded-xl border border-border p-3">
+                  <li key={c.id} className="flex items-start gap-3 card-flat p-3">
                     <input
                       type="checkbox"
                       className="mt-1"
@@ -527,7 +527,7 @@ function LongExcursionsMigrationPanel() {
         ) : (
           <ul className="space-y-2 text-sm">
             {history.map((h) => (
-              <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+              <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 card-flat p-3">
                 <div>
                   <p className="font-medium text-ink">
                     Екскурсія #{h.excursion_id} «{h.excursion_title}» → Тур #{h.tour_id}

@@ -29,15 +29,15 @@ export default function RideCard({ ride }: { ride: TransportListing }) {
 
   return (
     <article
-      className="group card relative flex overflow-hidden focus-within:outline-2 focus-within:outline-teal transition hover:-translate-y-0.5 hover:shadow-[0_12px_40px_rgba(0,0,0,0.08)]"
+      className="card clickable flex overflow-hidden"
     >
       <img src={photo} alt="" className="hidden h-auto w-36 shrink-0 object-cover sm:block md:w-44 rounded-md" loading="lazy" />
       <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="font-display text-base font-semibold text-ink group-hover:text-teal md:text-lg">
+            <h3 className="font-display text-base font-semibold text-ink md:text-lg">
               {/* Розтягнуте посилання: у картці є ще кнопка значка. */}
-              <Link to={ridePath(ride)} className="outline-none after:absolute after:inset-0">{route}</Link>
+              <Link to={ridePath(ride)} className="clickable-link">{route}</Link>
             </h3>
             <p className="mt-0.5 truncate text-sm text-muted">{carrierName}</p>
           </div>
@@ -56,7 +56,7 @@ export default function RideCard({ ride }: { ride: TransportListing }) {
 
         <CarrierBadge show={ride.documents_complete} className="-my-2" />
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          {typeLabel && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">{typeLabel}</span>}
+          {typeLabel && <span className="badge-teal">{typeLabel}</span>}
           {ride.verified_ukrainian && (
             <span className="rounded-full bg-green-50 px-2 py-0.5 text-green-800">🇺🇦</span>
           )}

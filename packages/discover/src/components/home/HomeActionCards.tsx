@@ -14,7 +14,7 @@ export default function HomeActionCards() {
         <li key={card.to}>
           <Link
             to={card.to}
-            className="vezu-focus flex h-full items-center gap-3 rounded-[18px] border border-[#192c35]/6 bg-surface p-4 text-ink no-underline shadow-[0_6px_24px_rgba(19,58,73,0.06)] transition hover:border-[#0c9991] min-[851px]:gap-4 min-[851px]:px-6 min-[851px]:py-5"
+            className="vezu-focus card-flat clickable flex h-full items-center gap-3 p-4 text-ink no-underline shadow-[0_6px_24px_rgba(19,58,73,0.06)] min-[851px]:gap-4 min-[851px]:px-6 min-[851px]:py-5"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#e3f8f5] text-[#009d95] min-[1051px]:h-14 min-[1051px]:w-14">
               <ServiceIcon name={card.icon} className="min-[1051px]:h-8 min-[1051px]:w-8" />
@@ -23,7 +23,7 @@ export default function HomeActionCards() {
               <h2 className="vezu-heading">{card.title}</h2>
               <span className="mt-1 block text-[15px] leading-[1.3] text-[#4d595e] min-[851px]:text-[17px]">{card.text}</span>
             </span>
-            <ServiceIcon name="chevron" className="h-5 w-5" />
+            <ServiceIcon name="chevron" className="h-5 w-5 text-teal-deep" />
           </Link>
         </li>
       ))}

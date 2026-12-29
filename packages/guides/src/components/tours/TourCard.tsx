@@ -20,7 +20,7 @@ export default function TourCard({ t, priority }: { t: TourCardData; priority?: 
   return (
     <Link
       to={`/tour/${t.slug}`}
-      className="group flex h-full flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_3px_18px_rgba(0,0,0,0.06)] transition hover:shadow-[0_8px_24px_rgba(0,0,0,0.1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
+      className="card-flat clickable flex h-full flex-col overflow-hidden"
     >
       <div className="relative aspect-[16/10] overflow-hidden bg-stone-100">
         {cover ? (
@@ -32,7 +32,6 @@ export default function TourCard({ t, priority }: { t: TourCardData; priority?: 
             loading={priority ? 'eager' : 'lazy'}
             fetchPriority={priority ? 'high' : undefined}
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 290px"
-            className="transition duration-300 group-hover:scale-[1.03]"
           />
         ) : (
           <div className="h-full w-full bg-sand-100" />
@@ -43,7 +42,7 @@ export default function TourCard({ t, priority }: { t: TourCardData; priority?: 
           </span>
         )}
         {t.is_new && (
-          <span className="absolute top-2.5 right-2.5 rounded-full bg-ink px-2.5 py-1 text-[11px] font-semibold text-white">
+          <span className="badge-teal absolute top-2.5 right-2.5">
             Новий
           </span>
         )}
@@ -79,7 +78,7 @@ export default function TourCard({ t, priority }: { t: TourCardData; priority?: 
         </span>
       </div>
       <div className="flex flex-1 flex-col p-3 md:p-4">
-        <h3 className="line-clamp-2 text-[18px] font-semibold leading-[110%] text-ink group-hover:text-teal">{t.title}</h3>
+        <h3 className="line-clamp-2 text-[18px] font-semibold leading-[110%] text-ink">{t.title}</h3>
         <p className="mt-1.5 text-sm text-stone-500">
           {dates}
           {dates ? ' · ' : ''}
@@ -88,7 +87,7 @@ export default function TourCard({ t, priority }: { t: TourCardData; priority?: 
         {t.summary && <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-muted md:line-clamp-3">{t.summary}</p>}
         <div className="mt-auto flex items-center justify-between gap-2 pt-3">
           <p className="text-base font-semibold text-ink">{tourPrice(t.price, t.currency)}</p>
-          <span className="inline-flex h-11 items-center rounded-full bg-teal px-4 text-sm font-semibold text-white">Детальніше</span>
+          <span className="btn-primary h-11 rounded-full px-4 text-sm font-semibold">Детальніше</span>
         </div>
       </div>
     </Link>

@@ -62,7 +62,7 @@ export function GuideExcursionsPage() {
               </p>
               <p className="mt-2 font-semibold text-teal">{formatPrice(e.price_from, e.currency)}</p>
               {e.slug && (
-                <Link to={`/excursion/${e.slug}`} className="mt-2 inline-block text-sm text-teal hover:underline">
+                <Link to={`/excursion/${e.slug}`} className="mt-2 inline-block text-sm text-teal-deep hover:underline">
                   {e.status === 'PUBLISHED' ? 'Переглянути в каталозі →' : 'Попередній перегляд →'}
                 </Link>
               )}

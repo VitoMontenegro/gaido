@@ -229,7 +229,7 @@ func (h *Handlers) ResolveLatestExcursions(ctx context.Context, limit int) []dom
 	if h.Exc == nil || limit <= 0 {
 		return []domain.ExcursionView{}
 	}
-	items, err := h.Exc.ListPublicEnrichedNewest(ctx, limit)
+	items, err := h.Exc.ListPublicEnrichedNewest(ctx, "", limit)
 	if err != nil || items == nil {
 		return []domain.ExcursionView{}
 	}

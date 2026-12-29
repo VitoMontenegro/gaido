@@ -66,7 +66,7 @@ function ExcursionBookingPanel({
     contacts?.visible === false ? (
       <p className="text-sm text-stone-600">Контакти доступні після активації розміщення гіда.</p>
     ) : excursion.guide_slug ? (
-      <Link to={`/guide/${excursion.guide_slug}`} className="text-sm font-medium text-teal hover:underline">
+      <Link to={`/guide/${excursion.guide_slug}`} className="text-sm font-medium text-teal-deep hover:underline">
         Профіль гіда →
       </Link>
     ) : null
@@ -275,7 +275,7 @@ export default function ExcursionPage() {
               {' '}Бачать лише ви як автор.
             </p>
             {isGuideOwner && (
-              <Link to={`/account/guide/excursions/${excursion.id}/edit`} className="mt-2 inline-block font-medium text-teal hover:underline">
+              <Link to={`/account/guide/excursions/${excursion.id}/edit`} className="mt-2 inline-block font-medium text-teal-deep hover:underline">
                 Повернутися до редагування →
               </Link>
             )}
@@ -319,7 +319,7 @@ export default function ExcursionPage() {
               />
           )}
 
-          <div className="rounded-3xl bg-white p-4 shadow-lg sm:p-6">
+          <div className="card-flat p-4 shadow-lg sm:p-6">
             <ExcursionDetailsGrid
               type={excursion.type}
               maxGuests={excursion.max_guests}
@@ -352,7 +352,7 @@ export default function ExcursionPage() {
           {mapUrl && (
             <section className="excursion-parus-section  p-4">
               <h2 className="excursion-parus-section__title">Маршрут на карті</h2>
-              <div className="overflow-hidden rounded-2xl border border-border bg-sand-50 shadow-sm">
+              <div className="preview bg-sand-50 shadow-sm">
                 <iframe
                   title="Маршрут екскурсії"
                   src={mapUrl}
@@ -404,7 +404,7 @@ export default function ExcursionPage() {
 
         <aside className="hidden h-fit lg:block lg:sticky lg:top-26.25">
           <div className="space-y-4">
-            <div className="card space-y-4 border-brand-200 shadow-lg">
+            <div className="card space-y-4 shadow-lg">
               <ExcursionBookingPanel
                 excursion={excursion}
                 contacts={excursion.guide_contacts}
@@ -459,7 +459,7 @@ export default function ExcursionPage() {
       </div>
 
       <div className="container-site pb-10">
-        <Link to="/search" className="text-brand-700 hover:underline">← Усі екскурсії</Link>
+        <Link to="/search" className="text-teal-deep hover:underline">← Усі екскурсії</Link>
       </div>
 
       <ExcursionAvailabilityDialog

@@ -94,6 +94,19 @@ func (h *Handlers) OAuthStart(w http.ResponseWriter, r *http.Request) {
 		h.oauthAbort(w, r, returnURL, "unauthorized")
 		return
 	}
+	role := strings.TrimSpace(r.URL.Query().Get("role"))
+	acceptPlace := parseBoolQuery(r.URL.Query().Get("accept_placement_rules"))
+	if intent == "link" {
+		role = ""
+	}
+	if role != "" && !domain.IsRegisterRole(role) {
+		h.oauthAbort(w, r, returnURL, "role")
+		return
+	}
+	if role == domain.RegisterRoleGuide && !acceptPlace {
+		h.oauthAbort(w, r, returnURL, "consent")
+		return
+	}
 	state, err := oauth.RandomID(16)
 	if err != nil {
 		h.oauthAbort(w, r, returnURL, "internal")
@@ -119,6 +132,8 @@ func (h *Handlers) OAuthStart(w http.ResponseWriter, r *http.Request) {
 		UserID:       uid,
 		AcceptPriv:   parseBoolQuery(r.URL.Query().Get("accept_privacy")),
 		AcceptSite:   parseBoolQuery(r.URL.Query().Get("accept_site_rules")),
+		AcceptPlace:  acceptPlace,
+		Role:         role,
 	}
 	if err := h.OAuth.PutTx(r.Context(), tx); err != nil {
 		h.oauthAbort(w, r, returnURL, "unavailable")
@@ -247,7 +262,7 @@ func (h *Handlers) OAuthCallback(w http.ResponseWriter, r *http.Request) {
 			h.oauthAbort(w, r, tx.ReturnURL, "session")
 			return
 		}
-		h.redirectAuth(w, r, tx.ReturnURL, "/")
+		h.redirectAuth(w, r, "", h.loginLandingURL(r.Context(), tx.ReturnURL, tx.Role, u))
 		return
 	}
 	if tx.Intent == "link" && tx.UserID != 0 {
@@ -282,7 +297,8 @@ func (h *Handlers) OAuthCallback(w http.ResponseWriter, r *http.Request) {
 		ob := oauth.Onboarding{
 			ID: id, Provider: provider, Issuer: issuer, Subject: subject,
 			FirstName: first, LastName: last, ReturnURL: tx.ReturnURL,
-			AcceptPriv: tx.AcceptPriv, AcceptSite: tx.AcceptSite,
+			AcceptPriv: tx.AcceptPriv, AcceptSite: tx.AcceptSite, AcceptPlace: tx.AcceptPlace,
+			Role: tx.Role,
 		}
 		if err := h.OAuth.PutOnboarding(r.Context(), ob); err != nil {
 			h.oauthLog(provider, "unavailable")
@@ -301,13 +317,16 @@ func (h *Handlers) OAuthCallback(w http.ResponseWriter, r *http.Request) {
 		h.oauthAbort(w, r, tx.ReturnURL, "internal")
 		return
 	} else if existing != nil {
-		h.attachIdentityAndLogin(w, r, existing, provider, issuer, subject, tx.ReturnURL, "/")
+		h.attachIdentityAndLogin(w, r, existing, provider, issuer, subject, tx.ReturnURL, tx.Role)
 		return
 	}
-	u, err := h.createOAuthUser(r.Context(), email, first, last, provider, issuer, subject, trusted, tx.AcceptPriv, tx.AcceptSite)
+	u, err := h.createOAuthUser(r.Context(), oauthSignup{
+		email: email, first: first, last: last, provider: provider, issuer: issuer, subject: subject,
+		verified: trusted, priv: tx.AcceptPriv, site: tx.AcceptSite, place: tx.AcceptPlace, role: tx.Role,
+	})
 	if err != nil {
 		if again, gerr := h.Users.GetByEmail(r.Context(), email); gerr == nil && again != nil {
-			h.attachIdentityAndLogin(w, r, again, provider, issuer, subject, tx.ReturnURL, "/")
+			h.attachIdentityAndLogin(w, r, again, provider, issuer, subject, tx.ReturnURL, tx.Role)
 			return
 		}
 		h.oauthLog(provider, "create")
@@ -319,7 +338,7 @@ func (h *Handlers) OAuthCallback(w http.ResponseWriter, r *http.Request) {
 		h.oauthAbort(w, r, tx.ReturnURL, "session")
 		return
 	}
-	h.redirectAuth(w, r, tx.ReturnURL, "/")
+	h.redirectAuth(w, r, "", h.signupLandingURL(r.Context(), tx.ReturnURL, tx.Role, u.ID))
 }
 
 func (h *Handlers) OAuthCompleteEmail(w http.ResponseWriter, r *http.Request) {
@@ -391,12 +410,15 @@ func (h *Handlers) OAuthCompleteConfirm(w http.ResponseWriter, r *http.Request) 
 		h.oauthAbort(w, r, payload.Origin, "internal")
 		return
 	} else if existing != nil {
-		h.attachIdentityAndLogin(w, r, existing, ob.Provider, ob.Issuer, ob.Subject, payload.Origin, "/")
+		h.attachIdentityAndLogin(w, r, existing, ob.Provider, ob.Issuer, ob.Subject, payload.Origin, ob.Role)
 		h.OAuth.DeleteOnboarding(r.Context(), ob.ID)
 		h.clearOAuthCookie(w, oauthOnboardCookie)
 		return
 	}
-	u, err := h.createOAuthUser(r.Context(), email, ob.FirstName, ob.LastName, ob.Provider, ob.Issuer, ob.Subject, true, ob.AcceptPriv, ob.AcceptSite)
+	u, err := h.createOAuthUser(r.Context(), oauthSignup{
+		email: email, first: ob.FirstName, last: ob.LastName, provider: ob.Provider, issuer: ob.Issuer, subject: ob.Subject,
+		verified: true, priv: ob.AcceptPriv, site: ob.AcceptSite, place: ob.AcceptPlace, role: ob.Role,
+	})
 	if err != nil {
 		h.redirectAuth(w, r, payload.Origin, "/login?oauth=invalid")
 		return
@@ -408,7 +430,7 @@ func (h *Handlers) OAuthCompleteConfirm(w http.ResponseWriter, r *http.Request) 
 		h.oauthAbort(w, r, payload.Origin, "session")
 		return
 	}
-	h.redirectAuth(w, r, payload.Origin, "/")
+	h.redirectAuth(w, r, "", h.signupLandingURL(r.Context(), payload.Origin, ob.Role, u.ID))
 }
 
 func (h *Handlers) ListAccountIdentities(w http.ResponseWriter, r *http.Request) {
@@ -484,7 +506,7 @@ func (h *Handlers) FacebookDataDeletion(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-func (h *Handlers) attachIdentityAndLogin(w http.ResponseWriter, r *http.Request, u *domain.User, provider, issuer, subject, returnURL, path string) {
+func (h *Handlers) attachIdentityAndLogin(w http.ResponseWriter, r *http.Request, u *domain.User, provider, issuer, subject, returnURL, role string) {
 	if err := h.Identities.Insert(r.Context(), u.ID, provider, issuer, subject); err != nil {
 		if !isUniqueViolation(err) {
 			h.oauthAbort(w, r, returnURL, "internal")
@@ -505,12 +527,21 @@ func (h *Handlers) attachIdentityAndLogin(w http.ResponseWriter, r *http.Request
 		h.oauthAbort(w, r, returnURL, "session")
 		return
 	}
-	h.redirectAuth(w, r, returnURL, path)
+	h.redirectAuth(w, r, "", h.loginLandingURL(r.Context(), returnURL, role, u))
 }
 
-func (h *Handlers) createOAuthUser(ctx context.Context, email, first, last, provider, issuer, subject string, verified, priv, site bool) (*domain.User, error) {
+// oauthSignup — новий акаунт із Google чи Facebook.
+type oauthSignup struct {
+	email, first, last        string
+	provider, issuer, subject string
+	verified                  bool
+	priv, site, place         bool
+	role                      string
+}
+
+func (h *Handlers) createOAuthUser(ctx context.Context, in oauthSignup) (*domain.User, error) {
 	var verifiedAt *time.Time
-	if verified {
+	if in.verified {
 		now := time.Now()
 		verifiedAt = &now
 	}
@@ -521,7 +552,7 @@ func (h *Handlers) createOAuthUser(ctx context.Context, email, first, last, prov
 		if gerr != nil {
 			return nil, gerr
 		}
-		id, err = h.Users.CreateVerified(ctx, email, login, first, last, nil, []string{domain.RoleTourist}, verifiedAt)
+		id, err = h.Users.CreateVerified(ctx, in.email, login, in.first, in.last, nil, []string{domain.RoleTourist}, verifiedAt)
 		if err == nil {
 			break
 		}
@@ -533,17 +564,27 @@ func (h *Handlers) createOAuthUser(ctx context.Context, email, first, last, prov
 	if id == 0 {
 		return nil, errors.New("login exhausted")
 	}
-	if err := h.Identities.Insert(ctx, id, provider, issuer, subject); err != nil {
+	if err := h.Identities.Insert(ctx, id, in.provider, in.issuer, in.subject); err != nil {
 		return nil, err
 	}
 	ver, _ := h.Identities.LegalVersion(ctx)
-	if priv {
+	if in.priv {
 		_ = h.Identities.RecordConsent(ctx, id, "privacy_policy", ver)
 	}
-	if site {
+	if in.site {
 		_ = h.Identities.RecordConsent(ctx, id, "site_rules", ver)
 	}
-	return h.Users.GetByID(ctx, id)
+	if in.place {
+		_ = h.Identities.RecordConsent(ctx, id, "placement_rules", ver)
+	}
+	u, err := h.Users.GetByID(ctx, id)
+	if err != nil || u == nil || in.role != domain.RegisterRoleGuide {
+		return u, err
+	}
+	if h.grantGuide(ctx, id, in.first, in.last, u.Login) {
+		u.Roles = append(u.Roles, domain.RoleGuide)
+	}
+	return u, nil
 }
 
 func (h *Handlers) setOAuthCookie(w http.ResponseWriter, name, value string, ttl time.Duration) {

@@ -75,7 +75,7 @@ export default function CityHubPage() {
                 <Link
                   key={route.label}
                   to={`/routes/${route.from}/${route.to}`}
-                  className="rounded-full border border-divider bg-surface px-4 py-2 text-sm transition hover:border-brand-300 hover:bg-brand-50"
+                  className="rounded-full border border-frame bg-surface px-4 py-2 text-sm transition hover:bg-tint"
                 >
                   {route.label}
                 </Link>

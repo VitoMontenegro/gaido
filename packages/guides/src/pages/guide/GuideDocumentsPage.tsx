@@ -103,7 +103,7 @@ function DocumentUploadForm({
   }
 
   return (
-    <div className={`card space-y-4 ${active ? 'ring-2 ring-brand-200' : ''}`}>
+    <div className={`card space-y-4 ${active ? 'ring-2 ring-frame' : ''}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-bold">{title}</h2>

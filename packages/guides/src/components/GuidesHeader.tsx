@@ -109,19 +109,19 @@ export default function GuidesHeader() {
           {!solidHeader && <SectionTopNav current="guides" />}
           <div className="flex h-14 min-w-0 items-center gap-2 md:h-18 md:gap-6">
             <BrandLogo compactOnMobile className="min-w-0" homeTo="/" variant={solidHeader ? 'default' : 'inverse'} />
-            <nav className="ml-auto hidden items-center gap-1 md:flex" aria-label="Головна навігація">
+            <nav className="ml-auto hidden items-center gap-1 lg:flex" aria-label="Головна навігація">
               {navItems.map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
                   className={cn(
-                    'rounded-xl px-3 py-2 text-sm transition',
+                    'whitespace-nowrap rounded-xl px-2 py-2 text-sm transition xl:px-3',
                     navActive(location.pathname, item.to)
                       ? solidHeader
-                        ? 'bg-teal text-white'
+                        ? 'bg-teal-deep text-white'
                         : 'bg-white/15 text-white [text-shadow:0_1px_2px_rgba(15,26,40,0.75),0_2px_12px_rgba(15,26,40,0.5)]'
                       : solidHeader
-                        ? 'text-ink hover:bg-sand-200/90 hover:text-ink'
+                        ? 'text-ink hover:bg-tint hover:text-ink'
                         : 'text-white [text-shadow:0_1px_2px_rgba(15,26,40,0.75),0_2px_12px_rgba(15,26,40,0.5)] hover:bg-white/20',
                   )}
                 >
@@ -129,7 +129,7 @@ export default function GuidesHeader() {
                 </Link>
               ))}
             </nav>
-            <div className="ml-auto flex h-9 shrink-0 items-center justify-end gap-1.5 md:ml-0 md:gap-2">
+            <div className="ml-auto flex h-9 shrink-0 items-center justify-end gap-1.5 md:gap-2 lg:ml-0">
               {me ? (
                 <NotificationBell solidHeader={solidHeader} />
               ) : (
@@ -138,7 +138,7 @@ export default function GuidesHeader() {
                   className={cn(
                     'relative inline-flex h-9 w-9 items-center justify-center rounded-xl transition',
                     solidHeader
-                      ? 'text-ink hover:bg-sand-200/90'
+                      ? 'text-ink hover:bg-tint'
                       : 'text-white drop-shadow-[0_1px_3px_rgba(15,26,40,0.65)] hover:bg-white/20',
                   )}
                   aria-label="Сповіщення"
@@ -166,7 +166,7 @@ export default function GuidesHeader() {
                   >
                     <UserAvatar avatar={profileAvatar} name={profileName} className="h-9 w-9" />
                   </Link>
-                  <span className={cn('hidden text-sm lg:inline', solidHeader ? 'text-muted' : 'text-white [text-shadow:0_1px_2px_rgba(15,26,40,0.75)]')}>
+                  <span className={cn('hidden text-sm xl:inline', solidHeader ? 'text-muted' : 'text-white [text-shadow:0_1px_2px_rgba(15,26,40,0.75)]')}>
                     {userDisplayName(me)}
                   </span>
                   <Link
@@ -190,9 +190,9 @@ export default function GuidesHeader() {
               <button
                 type="button"
                 className={cn(
-                  'inline-flex h-9 w-9 items-center justify-center rounded-xl border transition md:hidden',
+                  'inline-flex h-9 w-9 items-center justify-center rounded-xl border transition lg:hidden',
                   solidHeader
-                    ? 'border-border bg-surface text-ink hover:bg-sand-100'
+                    ? 'border-border bg-surface text-ink hover:bg-tint'
                     : 'border-white/25 bg-white/10 text-white drop-shadow-[0_1px_3px_rgba(15,26,40,0.65)] hover:bg-white/20',
                 )}
                 aria-expanded={menuOpen}
@@ -208,9 +208,9 @@ export default function GuidesHeader() {
       </header>
       {!homeOverlay && <div className="site-header-spacer h-14 shrink-0 md:h-18" aria-hidden />}
       {menuOpen && (
-        <div className="fixed inset-0 z-40 md:hidden" role="presentation">
+        <div className="fixed inset-0 z-40 lg:hidden" role="presentation">
           <button type="button" className="absolute inset-0 bg-ink/25 backdrop-blur-[2px]" aria-label="Закрити меню" onClick={() => setMenuOpen(false)} />
-          <nav id="mobile-nav" className={cn('absolute inset-x-0 overflow-y-auto border-b border-divider bg-page px-5 py-4 shadow-[0_16px_40px_rgba(0,0,0,0.08)]', solidHeader ? 'top-14 max-h-[calc(100dvh-3.5rem)]' : 'top-[5.5rem] max-h-[calc(100dvh-5.5rem)]')} aria-label="Мобільна навігація">
+          <nav id="mobile-nav" className={cn('absolute inset-x-0 overflow-y-auto border-b border-divider bg-page px-5 py-4 shadow-[0_16px_40px_rgba(0,0,0,0.08)]', solidHeader ? 'top-14 max-h-[calc(100dvh-3.5rem)] md:top-18 md:max-h-[calc(100dvh-4.5rem)]' : 'top-22 max-h-[calc(100dvh-5.5rem)] md:top-26 md:max-h-[calc(100dvh-6.5rem)]')} aria-label="Мобільна навігація">
             <ul className="space-y-1">
               {navItems.map((item) => (
                 <li key={item.to}>
@@ -218,7 +218,7 @@ export default function GuidesHeader() {
                     to={item.to}
                     className={cn(
                       'flex min-h-11 items-center rounded-xl px-3 text-base font-medium transition',
-                      navActive(location.pathname, item.to) ? 'bg-ink text-white' : 'text-ink hover:bg-sand-200/90',
+                      navActive(location.pathname, item.to) ? 'bg-teal-deep text-white' : 'text-ink hover:bg-tint',
                     )}
                   >
                     {item.label}
@@ -226,7 +226,7 @@ export default function GuidesHeader() {
                 </li>
               ))}
               <li>
-                <Link to="/favorites" className={cn('flex min-h-11 items-center rounded-xl px-3 text-base font-medium transition', navActive(location.pathname, '/favorites') ? 'bg-ink text-white' : 'text-ink hover:bg-sand-100')}>
+                <Link to="/favorites" className={cn('flex min-h-11 items-center rounded-xl px-3 text-base font-medium transition', navActive(location.pathname, '/favorites') ? 'bg-teal-deep text-white' : 'text-ink hover:bg-tint')}>
                   Обране{count > 0 ? ` (${count})` : ''}
                 </Link>
               </li>
@@ -238,7 +238,7 @@ export default function GuidesHeader() {
                 <>
                   <Link
                     to={accountHref}
-                    className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-base font-medium text-ink transition hover:bg-sand-100"
+                    className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-base font-medium text-ink transition hover:bg-tint"
                   >
                     <UserAvatar avatar={profileAvatar} name={profileName} className="h-8 w-8 shrink-0" />
                     <span>Особистий кабінет</span>
@@ -247,7 +247,7 @@ export default function GuidesHeader() {
                   <AccountExitButton onExit={() => setMenuOpen(false)} />
                 </>
               ) : (
-                <Link to="/login" className="flex min-h-11 items-center rounded-xl px-3 text-base font-medium text-ink transition hover:bg-sand-100">
+                <Link to="/login" className="flex min-h-11 items-center rounded-xl px-3 text-base font-medium text-ink transition hover:bg-tint">
                   Вхід
                 </Link>
               )}

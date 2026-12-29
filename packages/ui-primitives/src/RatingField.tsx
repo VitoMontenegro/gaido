@@ -9,7 +9,7 @@ export default function RatingField({ name, value, onChange }: { name: string; v
         {RATINGS.map((n) => (
           <label
             key={n}
-            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border px-3 has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2"
+            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border px-3 has-[:checked]:border-teal-deep has-[:checked]:bg-teal-deep has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2"
           >
             <input
               type="radio"

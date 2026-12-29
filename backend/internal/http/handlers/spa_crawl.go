@@ -33,6 +33,8 @@ type CrawlBody struct {
 	Paragraphs []string       `json:"paragraphs"`
 	Sections   []CrawlSection `json:"sections"`
 	FAQ        []CrawlFAQ     `json:"faq"`
+	// FAQTitle — заголовок блока запитань, якщо він відрізняється від звичайного.
+	FAQTitle string `json:"faq_title,omitempty"`
 }
 
 var htmlTagRe = regexp.MustCompile(`(?s)<[^>]*>`)

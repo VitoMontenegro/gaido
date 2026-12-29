@@ -69,7 +69,7 @@ export function GuideInquiriesPage() {
           <li key={inq.id}>
             <Link
               to={`/account/guide/inquiries/${inq.id}`}
-              className="card flex items-start justify-between gap-3 transition hover:bg-sand-50"
+              className="card flex items-start justify-between gap-3 transition hover:bg-tint"
             >
               <div className="min-w-0">
                 <p className="font-medium">{inq.tourist_name}</p>

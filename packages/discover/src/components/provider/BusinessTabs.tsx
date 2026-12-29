@@ -45,7 +45,7 @@ export default function BusinessTabs({ tabs, active, onSelect }: Props) {
               onClick={() => onSelect(tab.id)}
               className={cn(
                 'inline-flex min-h-12 items-center rounded-xl border px-4 text-base font-medium transition',
-                selected ? 'border-ink bg-ink text-white' : 'border-border bg-surface text-ink hover:bg-sand-100',
+                selected ? 'border-teal-deep bg-teal-deep text-white' : 'border-border bg-surface text-ink hover:bg-tint',
                 FOCUS_RING,
               )}
             >

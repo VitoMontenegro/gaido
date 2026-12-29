@@ -1,7 +1,9 @@
-import { guidesUrl, servicesUrl, transportUrl } from '@gaido/site-urls/site'
+import type { HomeLink } from '@gaido/api-client/api/types/home'
+import { guidesUrl } from '@gaido/site-urls/site'
 
-export const PORTAL_SECTION_NAV = [
-  { id: 'guides', href: () => guidesUrl('/'), label: 'Екскурсії' },
-  { id: 'transport', href: () => transportUrl('/'), label: 'Перевезення' },
-  { id: 'services', href: () => servicesUrl('/'), label: 'Послуги' },
-] as const
+/** Меню, коли GET /home не відповів. Розділів тут немає: серед них можуть бути закриті. */
+export const PORTAL_FALLBACK_LINKS: HomeLink[] = [
+  { id: 'home', visible: true, section: '', label: 'Головна', url: '/' },
+  { id: 'forum', visible: true, section: '', label: 'Форум', url: guidesUrl('/forums') },
+  { id: 'login', visible: true, section: '', label: 'Увійти', url: guidesUrl('/login') },
+]

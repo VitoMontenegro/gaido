@@ -43,7 +43,7 @@ export function AdminCarrierDocuments({ providerId }: { providerId: number }) {
         Документи для значка
       </button>
       {open && (
-        <div className="mt-2 space-y-2 rounded-xl border border-divider p-3">
+        <div className="mt-2 space-y-2 card-flat p-3">
           {isLoading && <p className="text-stone-500">Завантаження…</p>}
           {error && <p className="text-red-600">{error.message}</p>}
           {data && (

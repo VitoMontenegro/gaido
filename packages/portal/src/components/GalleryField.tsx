@@ -154,12 +154,12 @@ export default function GalleryField({
       {value.length > 0 && (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {value.map((url, i) => (
-            <li key={`${url}-${i}`} className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-stone-100">
+            <li key={`${url}-${i}`} className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-frame bg-stone-100">
               <img src={resolveMediaUrl(url)} alt="" className="h-full w-full object-cover" />
               <div className="absolute inset-x-0 bottom-0 flex justify-between gap-0.5 bg-black/50 p-1 opacity-0 transition group-hover:opacity-100">
                 <button
                   type="button"
-                  className="rounded bg-white/90 px-1.5 py-0.5 text-xs"
+                  className="rounded bg-white/90 px-1.5 py-0.5 text-xs text-teal-deep"
                   disabled={i === 0}
                   onClick={() => move(i, i - 1)}
                   aria-label="Вліво"
@@ -168,7 +168,7 @@ export default function GalleryField({
                 </button>
                 <button
                   type="button"
-                  className="rounded bg-white/90 px-1.5 py-0.5 text-xs text-red-700"
+                  className="rounded bg-white/90 px-1.5 py-0.5 text-xs text-teal-deep text-red-700"
                   onClick={() => {
                     const next = value.filter((_, j) => j !== i)
                     valueRef.current = next
@@ -180,7 +180,7 @@ export default function GalleryField({
                 </button>
                 <button
                   type="button"
-                  className="rounded bg-white/90 px-1.5 py-0.5 text-xs"
+                  className="rounded bg-white/90 px-1.5 py-0.5 text-xs text-teal-deep"
                   disabled={i === value.length - 1}
                   onClick={() => move(i, i + 1)}
                   aria-label="Вправо"

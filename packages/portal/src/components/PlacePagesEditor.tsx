@@ -278,7 +278,7 @@ function PlacePageForm({
             {isCountriesIndex ? 'Каталог' : draft.place_type === 'city' ? 'Місто' : 'Країна'} · {draft.public_path}
           </p>
         </div>
-        <a className="text-sm text-teal hover:underline" href={guidesUrl(draft.public_path)} target="_blank" rel="noreferrer">
+        <a className="text-sm text-teal-deep hover:underline" href={guidesUrl(draft.public_path)} target="_blank" rel="noreferrer">
           Відкрити на сайті →
         </a>
       </div>
@@ -411,7 +411,7 @@ function FaqEditor({
         </button>
       </div>
       {items.map((item, i) => (
-        <div key={i} className="space-y-2 rounded-xl border border-border p-3">
+        <div key={i} className="space-y-2 card-flat p-3">
           <input
             className="input w-full"
             placeholder="Питання"

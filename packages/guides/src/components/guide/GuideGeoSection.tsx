@@ -117,7 +117,7 @@ export default function GuideGeoSection({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-sand-50/80 p-4">
+    <div className="space-y-3 card-flat p-4">
       <p className="font-medium">Географія роботи</p>
       <p className="text-base text-stone-500">
         Оберіть країни та міста, де ви працюєте. Вас покажуть у каталозі в кожній обраній країні.
@@ -147,7 +147,7 @@ export default function GuideGeoSection({
                   className="space-y-2 rounded-lg border border-border bg-white p-3"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 flex-1 font-medium">{country.name}</span>
+                    <span className="min-w-24 flex-1 font-medium wrap-anywhere">{country.name}</span>
                     {country.is_primary ? (
                       <span className="text-xs text-brand-700">Основна</span>
                     ) : (
@@ -198,7 +198,7 @@ export default function GuideGeoSection({
                                 ↓
                               </button>
                             </div>
-                            <span className="min-w-0 flex-1 text-sm">{city.name}</span>
+                            <span className="min-w-24 flex-1 text-sm wrap-anywhere">{city.name}</span>
                             {city.is_primary ? (
                               <span className="text-xs text-brand-700">Основне місто</span>
                             ) : (

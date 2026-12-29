@@ -59,7 +59,7 @@ export default function ForumRulesPage() {
             </button>
           </div>
         ) : (
-          <div className="h-96 animate-pulse rounded-[28px] bg-sand-100" role="status" aria-label="Завантаження" />
+          <div className="h-96 animate-pulse rounded-3xl bg-sand-100" role="status" aria-label="Завантаження" />
         )}
         <div className="flex flex-wrap gap-3">
           <Link to={NEW_CLASSIFIED_PATH} className={cn('btn-primary px-5', FOCUS_RING)}>Додати оголошення</Link>

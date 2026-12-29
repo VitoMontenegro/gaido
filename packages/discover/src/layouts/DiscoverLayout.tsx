@@ -10,10 +10,11 @@ import CookieBanner from '../components/CookieBanner'
 import { useTelegramBotURL } from '../hooks/useTelegramBotURL'
 import { LocationProvider } from '../contexts/LocationContext'
 import { userDisplayName } from '@gaido/api-client/api/auth'
+import { isAuthEntry } from '@gaido/site-urls/site'
 import { BUSINESS_FORM_PATH, forgetReturn, pendingReturn, rememberReturn } from '../lib/returnTo'
 import { MY_CLASSIFIEDS_PATH } from '../lib/classifieds'
 
-/** Після листа підтвердження чи OAuth людина опиняється на головній — ведемо назад, куди вона йшла. */
+/** Після листа підтвердження чи OAuth людина опиняється на головній або в кабінеті — ведемо назад, куди вона йшла. */
 function useReturnAfterLogin() {
   const { data: me } = useMe()
   const { pathname, search } = useLocation()
@@ -23,7 +24,7 @@ function useReturnAfterLogin() {
     const target = pendingReturn()
     if (!target) return
     if (target === pathname + search) forgetReturn()
-    else if (pathname === '/') navigate(target, { replace: true })
+    else if (pathname === '/' || (pathname === '/account' && isAuthEntry(search))) navigate(target, { replace: true })
   }, [me, pathname, search, navigate])
 }
 
@@ -33,7 +34,7 @@ function AccountNavLink({ to, children, end }: { to: string; children: React.Rea
       to={to}
       end={end}
       className={({ isActive }) =>
-        `flex min-h-11 items-center rounded-xl px-3 py-2 text-sm transition ${isActive ? 'bg-sand-100 font-medium text-ink' : 'text-ink hover:bg-sand-100'}`
+        `flex min-h-11 items-center rounded-xl px-3 py-2 text-sm transition ${isActive ? 'bg-teal-deep font-medium text-white' : 'text-ink hover:bg-tint'}`
       }
     >
       {children}
@@ -92,7 +93,7 @@ export function DiscoverAccountLayout() {
         <DiscoverHeader />
         <div className="container-site grid gap-6 py-8 md:grid-cols-[240px_1fr]">
           <aside className="card h-fit space-y-1 p-4">
-            <Link to="/" className="mb-1 flex min-h-11 items-center font-display text-lg font-medium text-ink transition hover:opacity-75">
+            <Link to="/" className="mb-1 flex min-h-11 items-center font-display text-lg font-medium text-teal-deep transition hover:opacity-75">
               ← На головну
             </Link>
             <p className="section-title-sm mb-4">Кабінет</p>
@@ -163,7 +164,7 @@ export function DiscoverAdminLayout() {
       <DiscoverHeader />
       <div className="container-site grid gap-6 py-8 md:grid-cols-[240px_1fr]">
         <aside className="card h-fit space-y-1 p-4">
-          <Link to="/" className="mb-3 block font-display text-lg font-medium text-ink transition hover:opacity-75">
+          <Link to="/" className="mb-3 block font-display text-lg font-medium text-teal-deep transition hover:opacity-75">
             ← На головну Servis
           </Link>
           {isModerator && <AccountNavLink to="/moderator">Модератор</AccountNavLink>}

@@ -27,7 +27,7 @@ export default function CategoryGroupGrid({ groups, loading, failed, onRetry }: 
         </Link>
       </div>
       {failed ? (
-        <div className="rounded-[18px] border border-divider bg-surface px-5 py-8 text-center" role="alert">
+        <div className="card-flat px-5 py-8 text-center" role="alert">
           <p className="font-medium">Не вдалося завантажити категорії</p>
           <button type="button" className="vezu-btn vezu-btn--outline mt-4" onClick={onRetry}>
             Спробувати ще раз
@@ -38,7 +38,7 @@ export default function CategoryGroupGrid({ groups, loading, failed, onRetry }: 
           <span className="sr-only">Завантаження категорій…</span>
           <div className={GRID} aria-hidden>
             {Array.from({ length: SKELETON_COUNT }, (_, i) => (
-              <div key={i} className="h-18 animate-pulse rounded-[18px] bg-sand-100" />
+              <div key={i} className="h-18 animate-pulse rounded-3xl bg-sand-100" />
             ))}
           </div>
         </div>
@@ -48,7 +48,7 @@ export default function CategoryGroupGrid({ groups, loading, failed, onRetry }: 
             <li key={group.id}>
               <Link
                 to={group.path}
-                className="vezu-focus flex h-full min-h-18 items-center gap-2 rounded-[18px] border border-[#192c35]/6 bg-surface px-2.5 py-3 text-ink no-underline shadow-[0_6px_24px_rgba(19,58,73,0.06)] transition hover:border-[#0c9991] sm:gap-3 sm:px-3.5 xl:gap-2 xl:px-2.5"
+                className="vezu-focus card-flat clickable flex h-full min-h-18 items-center gap-2 px-2.5 py-3 text-ink no-underline shadow-[0_6px_24px_rgba(19,58,73,0.06)] sm:gap-3 sm:px-3.5 xl:gap-2 xl:px-2.5"
               >
                 <ServiceIcon name={group.icon_key} className="h-7 w-7 text-[#009d95]" />
                 <span className="min-w-0 text-sm font-medium leading-snug wrap-break-word">{group.name}</span>

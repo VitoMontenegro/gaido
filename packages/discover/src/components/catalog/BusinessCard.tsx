@@ -57,7 +57,7 @@ export default function BusinessCard({ item, icon }: { item: BusinessListItem; i
   }, [contacts])
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-[28px] border border-divider bg-surface shadow-[0_2px_10px_rgba(0,0,0,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)]">
+    <article className="card-flat flex h-full flex-col overflow-hidden shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
       <div className="relative aspect-16/10 overflow-hidden bg-sand-100">
         <Cover key={item.cover_url} item={item} icon={icon} />
         <FavoriteButton

@@ -38,7 +38,7 @@ export default function CitiesPage() {
               <Link
                 key={city.id}
                 to={`/cities/${city.slug}`}
-                className="card flex items-center justify-between p-4 transition hover:-translate-y-0.5 hover:shadow-[0_12px_40px_rgba(0,0,0,0.08)]"
+                className="card clickable flex items-center justify-between p-4"
               >
                 <div>
                   <p className="font-medium text-ink">{city.name}</p>

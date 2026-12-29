@@ -540,7 +540,7 @@ export default function ExcursionForm({ initial, submitLabel, successMessage = '
               <option value="INDIVIDUAL">Індивідуальна</option>
               <option value="GROUP">Групова</option>
             </select>
-            <div id="excursion-format-help" className="mt-2 space-y-2 rounded-xl border border-border bg-sand-50 px-4 py-3 text-sm text-stone-700">
+            <div id="excursion-format-help" className="mt-2 space-y-2 card-flat px-4 py-3 text-sm text-stone-700">
               <p><strong>Індивідуальна:</strong> ціна за всю екскурсію для групи гостей.</p>
               <p><strong>Групова:</strong> ціна за одну людину.</p>
             </div>
@@ -700,7 +700,7 @@ export default function ExcursionForm({ initial, submitLabel, successMessage = '
       )}
 
       {tab === 'media' && (
-        <div className="space-y-4 rounded-xl border border-border bg-white p-4">
+        <div className="space-y-4 card-flat p-4">
           <h2 className="font-display text-lg font-bold">Відео екскурсії</h2>
           <ExcursionVideoField
             value={structured.video}
@@ -771,7 +771,7 @@ export default function ExcursionForm({ initial, submitLabel, successMessage = '
       )}
 
       {tab === 'review' && (
-        <section className="space-y-3 rounded-xl border border-border bg-sand-50 p-4">
+        <section className="space-y-3 card-flat p-4">
           <h2 className="font-semibold">Перевірте основну інформацію</h2>
           <p>Назва: <strong>{title || 'Не вказано'}</strong></p>
           <p>Опис: {descriptionFromHtml(bodyHtml) || 'Не вказано'}</p>
@@ -797,7 +797,7 @@ export default function ExcursionForm({ initial, submitLabel, successMessage = '
 
       <div className="space-y-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {tab !== 'review' && tabRequirements.length > 0 && (
-          <div className="rounded-xl border border-border bg-sand-50 px-4 py-3 text-sm">
+          <div className="card-flat px-4 py-3 text-sm">
             <p className="font-semibold">Обовʼязково на цьому кроці:</p>
             <ul className="mt-1 space-y-1">
               {tabRequirements.map((r) => (

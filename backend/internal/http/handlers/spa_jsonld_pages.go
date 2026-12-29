@@ -11,57 +11,6 @@ import (
 	guidesvc "github.com/vitomonte/experts-tourister/internal/service/guide"
 )
 
-func portalHomeFAQ() []faqItem {
-	return []faqItem{
-		{question: portalFaqGuidesQ, answer: portalFaqGuidesA},
-		{question: portalFaqSearchQ, answer: portalFaqSearchA},
-		{question: portalFaqTransportQ, answer: portalFaqTransportA},
-		{question: portalFaqServicesQ, answer: portalFaqServicesA},
-		{question: portalFaqJoinQ, answer: portalFaqJoinA},
-	}
-}
-
-func buildPortalHomeJSON(apex, guidesBase string, guides []domain.PublicGuideDTO, excursions []domain.ExcursionView, countries []countryGuideEntry) []string {
-	apex = strings.TrimRight(apex, "/") + "/"
-	search := strings.TrimRight(guidesBase, "/") + "/search?q={search_term_string}"
-	blocks := []any{
-		buildOrganizationJSON(apex),
-		buildWebSiteSearchJSON(apex, search),
-	}
-	blocks = append(blocks, excursionListingBlocks(excursions, guidesBase, "Екскурсії українською на Gaido", seoPortalHomeDescription)...)
-	if list := buildPublicGuideItemListJSON(guides, guidesBase, "Україномовні гіди"); list != nil {
-		blocks = append(blocks, list)
-	}
-	if list := buildCountryGuideItemListJSON(countries, guidesBase); list != nil {
-		blocks = append(blocks, list)
-	}
-	if faq := buildFaqPageJSON(portalHomeFAQ()); faq != nil {
-		blocks = append(blocks, faq)
-	}
-	return appendJsonLd(nil, blocks...)
-}
-
-func (h *Handlers) portalHomePageJsonLd(ctx context.Context, apex, guidesBase string) []string {
-	var guides []domain.PublicGuideDTO
-	var featured []domain.ExcursionView
-	if h.Featured != nil && h.Guides != nil {
-		guides = h.ResolveFeaturedGuides(ctx, 4)
-	}
-	if h.Exc != nil {
-		featured = h.ResolveLatestExcursions(ctx, 8)
-	}
-	var countries []countryGuideEntry
-	if h.Geo != nil {
-		rows, _ := h.Geo.ListCountriesWithGuideCount(ctx)
-		for _, c := range rows {
-			if c.GuideCount > 0 {
-				countries = append(countries, countryGuideEntry{Name: c.Name, Slug: c.Slug})
-			}
-		}
-	}
-	return buildPortalHomeJSON(apex, guidesBase, guides, featured, countries)
-}
-
 func (h *Handlers) homePageJsonLd(ctx context.Context, base string, content domain.HomeContent) []string {
 	featured := h.ResolveLatestExcursions(ctx, 8)
 	if len(featured) == 0 {

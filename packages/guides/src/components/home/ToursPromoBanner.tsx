@@ -17,12 +17,10 @@ export default function ToursPromoBanner() {
 
   return (
     <section className="container-site pt-6 md:pt-8" aria-label="Новий розділ Тури">
-      <div className="relative overflow-hidden rounded-3xl border border-teal/25 bg-linear-to-br from-teal/10 via-white to-sand-50 p-5 shadow-xs md:p-7">
+      <div className="card relative overflow-hidden bg-linear-to-br from-teal/10 via-white to-sand-50 p-5 shadow-xs md:p-7">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <div className="min-w-0">
-            <span className="inline-flex items-center rounded-full bg-teal px-2.5 py-0.5 text-xs font-semibold text-white">
-              Новинка
-            </span>
+            <span className="badge-teal">Новинка</span>
             <h2 className="mt-2 font-display text-xl font-bold text-ink md:text-2xl">
               Тури від українських організаторів
             </h2>
@@ -43,7 +41,7 @@ export default function ToursPromoBanner() {
                 <Link
                   key={t.id}
                   to={`/tour/${t.slug}`}
-                  className="group overflow-hidden rounded-2xl border border-border/70 bg-white transition hover:border-teal"
+                  className="preview clickable"
                 >
                   <div className="aspect-4/3 w-full overflow-hidden bg-sand-100">
                     {cover && (
@@ -51,12 +49,12 @@ export default function ToursPromoBanner() {
                         src={cover}
                         alt={t.title}
                         loading="lazy"
-                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        className="h-full w-full object-cover"
                       />
                     )}
                   </div>
                   <div className="p-2">
-                    <p className="line-clamp-1 text-xs font-semibold text-ink group-hover:text-teal">{t.title}</p>
+                    <p className="line-clamp-1 text-xs font-semibold text-ink">{t.title}</p>
                     <p className="mt-0.5 text-[11px] text-muted">
                       {tourDays(t.duration_days)} · {tourPrice(t.price, t.currency)}
                     </p>

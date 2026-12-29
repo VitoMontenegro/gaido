@@ -3,31 +3,18 @@ import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   adminApi,
-  type AboutPageContent,
   type FooterContent,
   type HomeContent,
   type HomeCta,
   type LegalContent,
-  type PortalHubContent,
+  type SiteContentPayload,
 } from '@gaido/api-client/api/client'
 import { DEFAULT_OG_IMAGE_KEY } from '@gaido/site-urls/brand'
 import { getSiteMode } from '@gaido/site-urls/site'
 import { ImageUrlField } from './ImageUrlField'
 import { LegalPageEditor } from './LegalContentEditor'
-import { normalizeAboutContent } from '../lib/aboutPageContent'
 import { normalizeCategoryTiles } from '../lib/categoryTiles'
 import { normalizeLegalContent } from '../lib/legalContent'
-import { normalizePortalHub } from '../lib/hubSeo'
-
-type SiteContentPayload = {
-  home: HomeContent
-  portal_hub: PortalHubContent
-  footer: FooterContent
-  footer_transport: FooterContent
-  footer_services: FooterContent
-  legal: LegalContent
-  about: AboutPageContent
-}
 
 function normalizeFooter(footer?: Partial<FooterContent> | null): FooterContent {
   return {
@@ -62,10 +49,14 @@ function normalizeHome(home: HomeContent): HomeContent {
     about_title: home.about_title || 'Про нас',
     about_text: home.about_text || '',
     about_button_label: home.about_button_label || 'Дізнатися більше',
-    about_button_url: home.about_button_url || '/about',
+    about_button_url: home.about_button_url || '/#about',
   }
 }
 
+/**
+ * Поля portal_hub і about тут не редагуються: головна має власний редактор, сторінки «Про нас» немає.
+ * Вони лишаються в draft такими, як прийшли, і повертаються під час збереження, інакше сервер їх затре.
+ */
 export function SiteContentEditor() {
   const notify = useSaveNotification()
   const qc = useQueryClient()
@@ -77,12 +68,10 @@ export function SiteContentEditor() {
     adminApi.siteContent().then((data) => setDraft({
       ...data,
       home: normalizeHome(data.home),
-      portal_hub: normalizePortalHub(data.portal_hub),
       footer: normalizeFooter(data.footer),
       footer_transport: normalizeFooter(data.footer_transport),
       footer_services: normalizeFooter(data.footer_services),
       legal: normalizeLegalContent(data.legal),
-      about: normalizeAboutContent(data.about),
     })).catch(() => setMessage('Не вдалося завантажити контент сайту'))
   }, [])
 
@@ -95,12 +84,10 @@ export function SiteContentEditor() {
       setDraft({
         ...saved,
         home: normalizeHome(saved.home),
-        portal_hub: normalizePortalHub(saved.portal_hub),
         footer: normalizeFooter(saved.footer),
         footer_transport: normalizeFooter(saved.footer_transport),
         footer_services: normalizeFooter(saved.footer_services),
         legal: normalizeLegalContent(saved.legal),
-        about: normalizeAboutContent(saved.about),
       })
       qc.invalidateQueries({ queryKey: ['site'] })
       setMessage('Збережено')
@@ -118,20 +105,14 @@ export function SiteContentEditor() {
   }
 
   const home = draft.home
-  const portalHub = draft.portal_hub
   const footer = draft.footer
   const legal = draft.legal
-  const about = draft.about
 
   const updateHome = (patch: Partial<HomeContent>) => setDraft({ ...draft, home: { ...home, ...patch } })
-  const updatePortalHub = (patch: Partial<PortalHubContent>) =>
-    setDraft({ ...draft, portal_hub: { ...portalHub, ...patch } })
   const updateFooter = (patch: Partial<FooterContent>) => setDraft({ ...draft, footer: { ...footer, ...patch } })
   const updateLegal = (patch: Partial<LegalContent>) => setDraft({ ...draft, legal: { ...legal, ...patch } })
-  const updateAbout = (patch: Partial<AboutPageContent>) => setDraft({ ...draft, about: { ...about, ...patch } })
   const updateCta = (patch: Partial<HomeCta>) => updateHome({ cta: { ...home.cta, ...patch } })
   const mode = getSiteMode()
-  const guides = mode === 'guides'
   const sectionFooter = mode === 'transport' ? draft.footer_transport : mode === 'services' ? draft.footer_services : footer
   const updateSectionFooter = (patch: Partial<FooterContent>) => {
     if (mode === 'transport') setDraft({ ...draft, footer_transport: { ...draft.footer_transport, ...patch } })
@@ -160,86 +141,19 @@ export function SiteContentEditor() {
   return (
     <div className="card space-y-6">
       <div>
-        <h2 className="section-title-sm">{guides ? 'Контент svit' : 'Контент головної'}</h2>
+        <h2 className="section-title-sm">Контент svit</h2>
         <p className="mt-1 text-sm text-muted">
-          {guides
-            ? 'Футер, тексти головної svit, юридичні сторінки та /about.'
-            : 'Заголовок, вступ і три картки розділів на gaido-ua.com.'}
+          Футер, тексти головної svit та юридичні сторінки. Головну gaido-ua.com змінюйте у вкладці «Сторінки → Головна».
         </p>
       </div>
 
-      {!guides && <section className="space-y-3 rounded-xl border border-border p-4">
-        <h3 className="font-medium text-ink">Головна gaido-ua.com</h3>
-        <p className="text-sm text-muted">
-          Заголовок, вступ і три картки розділів. Порожнє поле підставляє текст і фото за замовчуванням.
-        </p>
-        <label className="block text-sm text-muted">
-          Заголовок
-          <input
-            className="input mt-1"
-            value={portalHub.title}
-            onChange={(e) => updatePortalHub({ title: e.target.value })}
-          />
-        </label>
-        <label className="block text-sm text-muted">
-          Вступ
-          <textarea
-            className="input mt-1 min-h-24"
-            value={portalHub.lead}
-            onChange={(e) => updatePortalHub({ lead: e.target.value })}
-          />
-        </label>
-        {portalHub.cards.map((card, i) => (
-          <div key={card.id} className="space-y-2 rounded-xl border border-border p-3">
-            <p className="text-sm font-medium text-ink">{card.id === 'guides' ? 'Гіди' : card.id === 'transport' ? 'Перевезення' : 'Послуги'}</p>
-            <label className="block text-sm text-muted">
-              Назва картки
-              <input
-                className="input mt-1"
-                value={card.title}
-                onChange={(e) => {
-                  const cards = [...portalHub.cards]
-                  cards[i] = { ...cards[i], title: e.target.value }
-                  updatePortalHub({ cards })
-                }}
-              />
-            </label>
-            <label className="block text-sm text-muted">
-              Опис
-              <textarea
-                className="input mt-1 min-h-40"
-                value={card.text}
-                onChange={(e) => {
-                  const cards = [...portalHub.cards]
-                  cards[i] = { ...cards[i], text: e.target.value }
-                  updatePortalHub({ cards })
-                }}
-              />
-            </label>
-            <ImageUrlField
-              label="Фото"
-              hint="Обкладинка картки. Рекомендовано 16:10."
-              value={card.image_url}
-              cropAspect={16 / 10}
-              maxBytes={250 * 1024}
-              onChange={(image_url) => {
-                const cards = [...portalHub.cards]
-                cards[i] = { ...cards[i], image_url }
-                updatePortalHub({ cards })
-              }}
-            />
-          </div>
-        ))}
-      </section>}
-
-      {guides && <>
       <section className="space-y-3 border-t border-border pt-6">
         <h3 className="font-medium text-ink">Футер</h3>
         <p className="text-sm text-muted">Контакти, опис і колонки посилань у підвалі svit.</p>
         <FooterFields footer={footer} onChange={updateFooter} />
       </section>
 
-      <section className="space-y-3 rounded-xl border border-border p-4">
+      <section className="space-y-3 card-flat p-4">
         <h3 className="font-medium text-ink">SEO головної сторінки</h3>
         <p className="text-sm text-muted">
           Title, description і картинка для Google та соцмереж (Open Graph) на gaido-ua.com/svit.
@@ -308,7 +222,7 @@ export function SiteContentEditor() {
           </button>
         </div>
         {home.category_tiles.map((tile, i) => (
-          <div key={i} className="rounded-xl border border-border p-3 space-y-2">
+          <div key={i} className="card-flat p-3 space-y-2">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm text-muted">
                 Назва
@@ -358,8 +272,9 @@ export function SiteContentEditor() {
         ))}
       </section>
 
-      <section className="space-y-3 rounded-xl border border-border p-4">
+      <section className="space-y-3 card-flat p-4">
         <h3 className="font-medium text-ink">Блок «Про нас»</h3>
+        <p className="text-sm text-muted">Показ блока вмикається у вкладці «Сторінки → Головна».</p>
         <input
           className="input"
           value={home.about_title}
@@ -395,13 +310,13 @@ export function SiteContentEditor() {
               className="input mt-1"
               value={home.about_button_url}
               onChange={(e) => updateHome({ about_button_url: e.target.value })}
-              placeholder="/about"
+              placeholder="/#about"
             />
           </label>
         </div>
       </section>
 
-      <section className="space-y-3 rounded-xl border border-border p-4">
+      <section className="space-y-3 card-flat p-4">
         <h3 className="font-medium text-ink">Блок «Зʼявились питання?»</h3>
         <input className="input" value={home.cta.title} onChange={(e) => updateCta({ title: e.target.value })} placeholder="Заголовок" />
         <textarea className="input min-h-16" value={home.cta.text} onChange={(e) => updateCta({ text: e.target.value })} placeholder="Текст" />
@@ -497,112 +412,6 @@ export function SiteContentEditor() {
         />
       </section>
 
-      <section className="space-y-4 border-t border-divider pt-6">
-        <div>
-          <h2 className="section-title-sm">Сторінка /about</h2>
-          <p className="mt-1 text-sm text-muted">
-            Структура секцій збережена: hero → історія → цитата → аудиторія → disclaimer → CTA. Публічний URL: /about на svit.
-          </p>
-        </div>
-        <div className="space-y-3">
-          <h3 className="font-medium text-ink">Hero</h3>
-          <input className="input" value={about.hero_eyebrow} onChange={(e) => updateAbout({ hero_eyebrow: e.target.value })} placeholder="Eyebrow (Про Gaido)" />
-          <input className="input" value={about.hero_title} onChange={(e) => updateAbout({ hero_title: e.target.value })} placeholder="Заголовок" />
-          <textarea className="input min-h-20" value={about.hero_lead} onChange={(e) => updateAbout({ hero_lead: e.target.value })} placeholder="Лід / meta description" />
-        </div>
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="font-medium text-ink">Історія / місія (абзаци)</h3>
-            <button
-              type="button"
-              className="text-sm text-teal hover:underline"
-              onClick={() => updateAbout({ story: [...about.story, ''] })}
-            >
-              + Абзац
-            </button>
-          </div>
-          {about.story.map((paragraph, i) => (
-            <div key={i} className="space-y-2 rounded-xl border border-border p-3">
-              <textarea
-                className="input min-h-24"
-                value={paragraph}
-                onChange={(e) => {
-                  const story = [...about.story]
-                  story[i] = e.target.value
-                  updateAbout({ story })
-                }}
-                placeholder={`Абзац ${i + 1}`}
-              />
-              <button
-                type="button"
-                className="text-xs text-red-600 hover:underline"
-                onClick={() => updateAbout({ story: about.story.filter((_, j) => j !== i) })}
-              >
-                Видалити
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="space-y-3">
-          <h3 className="font-medium text-ink">Цитата (belief)</h3>
-          <textarea className="input min-h-20" value={about.belief} onChange={(e) => updateAbout({ belief: e.target.value })} />
-        </div>
-        <div className="space-y-3">
-          <h3 className="font-medium text-ink">Аудиторія</h3>
-          <input className="input" value={about.audience_title} onChange={(e) => updateAbout({ audience_title: e.target.value })} placeholder="Заголовок блоку" />
-          <textarea className="input min-h-16" value={about.audience_lead} onChange={(e) => updateAbout({ audience_lead: e.target.value })} placeholder="Підзаголовок" />
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-muted">Картки</p>
-            <button
-              type="button"
-              className="text-sm text-teal hover:underline"
-              onClick={() => updateAbout({ audience: [...about.audience, { title: '', description: '' }] })}
-            >
-              + Картка
-            </button>
-          </div>
-          {about.audience.map((item, i) => (
-            <div key={i} className="space-y-2 rounded-xl border border-border p-3">
-              <input
-                className="input"
-                value={item.title}
-                onChange={(e) => {
-                  const audience = [...about.audience]
-                  audience[i] = { ...audience[i], title: e.target.value }
-                  updateAbout({ audience })
-                }}
-                placeholder="Заголовок картки"
-              />
-              <textarea
-                className="input min-h-16"
-                value={item.description}
-                onChange={(e) => {
-                  const audience = [...about.audience]
-                  audience[i] = { ...audience[i], description: e.target.value }
-                  updateAbout({ audience })
-                }}
-                placeholder="Опис"
-              />
-              <button
-                type="button"
-                className="text-xs text-red-600 hover:underline"
-                onClick={() => updateAbout({ audience: about.audience.filter((_, j) => j !== i) })}
-              >
-                Видалити
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="space-y-3">
-          <h3 className="font-medium text-ink">Disclaimer / місія / CTA</h3>
-          <textarea className="input min-h-20" value={about.disclaimer} onChange={(e) => updateAbout({ disclaimer: e.target.value })} placeholder="Важливо (disclaimer)" />
-          <textarea className="input min-h-16" value={about.mission} onChange={(e) => updateAbout({ mission: e.target.value })} placeholder="Місія (під disclaimer)" />
-          <input className="input" value={about.tagline} onChange={(e) => updateAbout({ tagline: e.target.value })} placeholder="Tagline в CTA" />
-          <input className="input" value={about.closing} onChange={(e) => updateAbout({ closing: e.target.value })} placeholder="Закриття під tagline" />
-        </div>
-      </section>
-      </>}
-
       <div className="flex items-center gap-3">
         <button type="button" className="btn-primary" disabled={saving} onClick={save}>
           {saving ? 'Збереження…' : 'Зберегти контент'}
@@ -637,7 +446,7 @@ function ListEditor<T extends Record<string, string>>({
         </button>
       </div>
       {items.map((item, i) => (
-        <div key={i} className="rounded-xl border border-border p-3 space-y-2">
+        <div key={i} className="card-flat p-3 space-y-2">
           {fields.map((f) => (
             <label key={f.key} className="block text-sm text-muted">
               {f.label}
@@ -703,7 +512,7 @@ function FooterColumnsEditor({
         </button>
       </div>
       {columns.map((col, ci) => (
-        <div key={ci} className="rounded-xl border border-border p-3 space-y-2">
+        <div key={ci} className="card-flat p-3 space-y-2">
           <input
             className="input"
             value={col.title}

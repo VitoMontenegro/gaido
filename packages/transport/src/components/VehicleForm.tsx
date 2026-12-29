@@ -64,7 +64,7 @@ export default function VehicleForm({ initial, onSaved, onCancel }: Props) {
       return next
     })
 
-  const button = 'min-h-11 min-w-11 rounded-lg border border-sand-200 px-2 text-sm disabled:opacity-40'
+  const button = 'min-h-11 min-w-11 rounded-lg border border-current px-2 text-sm transition-colors hover:bg-tint disabled:opacity-40'
 
   return (
     <form
@@ -109,20 +109,20 @@ export default function VehicleForm({ initial, onSaved, onCancel }: Props) {
         <legend className="text-sm font-medium">Фото кузова та салону (до {MAX_PHOTOS})</legend>
         <ul className="grid gap-3 sm:grid-cols-2">
           {photos.map((key, i) => (
-            <li key={key} className="space-y-2 rounded-lg border border-sand-200 p-2">
+            <li key={key} className="card-flat space-y-2 p-2">
               <img src={resolveMediaUrl(key)} alt={`Фото ${i + 1}`} className="h-32 w-full rounded object-cover" />
               <label className="flex min-h-11 items-center gap-2 text-sm">
                 <input type="radio" name={`cover-${initial?.id ?? 'new'}`} checked={coverKey === key} onChange={() => setCover(key)} />
                 Обкладинка
               </label>
               <div className="flex gap-2">
-                <button type="button" className={button} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Фото ${i + 1}: раніше`}>
+                <button type="button" className={`${button} text-teal-deep`} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Фото ${i + 1}: раніше`}>
                   ←
                 </button>
-                <button type="button" className={button} disabled={i === photos.length - 1} onClick={() => move(i, 1)} aria-label={`Фото ${i + 1}: пізніше`}>
+                <button type="button" className={`${button} text-teal-deep`} disabled={i === photos.length - 1} onClick={() => move(i, 1)} aria-label={`Фото ${i + 1}: пізніше`}>
                   →
                 </button>
-                <button type="button" className={button} onClick={() => setPhotos((prev) => prev.filter((k) => k !== key))}>
+                <button type="button" className={`${button} text-red-700`} onClick={() => setPhotos((prev) => prev.filter((k) => k !== key))}>
                   Видалити
                 </button>
               </div>

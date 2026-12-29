@@ -90,14 +90,14 @@ func (h *Handlers) ConfirmRegister(w http.ResponseWriter, r *http.Request) {
 			_ = h.Identities.RecordConsent(r.Context(), id, "placement_rules", ver)
 		}
 	}
-	redirectPath := "/"
-	if payload.AsGuide {
-		if err := h.createGuideProfileTx(r.Context(), id, payload.FirstName, payload.LastName, login); err != nil {
-			h.Log.Warn("guide profile creation failed", "user_id", id, "error", err)
-		} else if err := h.Users.AddRole(r.Context(), id, domain.RoleGuide); err != nil {
-			h.Log.Warn("guide role after profile failed", "user_id", id, "error", err)
-		} else {
-			roles = append(roles, domain.RoleGuide)
+	origin, redirectPath := payload.Origin, "/"
+	if payload.Role != "" {
+		// До видачі ролі: новий гід починає з профілю, а не з порожнього кабінету.
+		origin, redirectPath = "", h.registerCabinetURL(r.Context(), payload.Origin, payload.Role, id, roles)
+	}
+	if payload.AsGuide && h.grantGuide(r.Context(), id, payload.FirstName, payload.LastName, login) {
+		roles = append(roles, domain.RoleGuide)
+		if payload.Role == "" {
 			redirectPath = "/account/guide/profile"
 		}
 	}
@@ -106,7 +106,7 @@ func (h *Handlers) ConfirmRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.sendWelcomeMail(r.Context(), tok.Email, payload.FirstName, payload.AsGuide)
-	h.redirectAuth(w, r, payload.Origin, redirectPath)
+	h.redirectAuth(w, r, origin, redirectPath)
 }
 
 func (h *Handlers) ResendRegister(w http.ResponseWriter, r *http.Request) {

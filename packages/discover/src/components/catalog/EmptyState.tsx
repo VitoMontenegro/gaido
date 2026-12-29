@@ -18,7 +18,7 @@ export default function EmptyState({
   action = { to: '/account/provider', label: 'Додати бізнес' },
 }: Props) {
   return (
-    <div className="rounded-[28px] border border-divider bg-surface px-5 py-12 text-center">
+    <div className="card-flat px-5 py-12 text-center">
       <p className="text-4xl" aria-hidden>{filtered ? '🔎' : '🌻'}</p>
       <p className="mx-auto mt-3 max-w-md text-lg font-medium text-ink">
         {title}

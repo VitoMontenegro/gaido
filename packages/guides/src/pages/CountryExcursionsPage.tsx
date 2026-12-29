@@ -179,7 +179,7 @@ export default function CountryExcursionsPage() {
         ]}
       />
       <div className="container-site py-5 md:py-8">
-        <Link to="/countries" className="mb-4 inline-block text-sm text-teal hover:underline md:hidden">
+        <Link to="/countries" className="mb-4 inline-block text-sm text-teal-deep hover:underline md:hidden">
           ← Усі країни
         </Link>
         <h1 className={cn('section-title mb-1 text-2xl md:text-[28px]', !country && 'capitalize')}>
@@ -202,7 +202,7 @@ export default function CountryExcursionsPage() {
             <h2 className="mb-4 text-xl font-semibold">Міста</h2>
             <div className="c-city flex flex-wrap gap-2.5 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {cities.map((city) => (
-                <Link key={city.slug} to={`/city/${city.slug}`} className="card hover:shadow-md">
+                <Link key={city.slug} to={`/city/${city.slug}`} className="card clickable">
                   {city.name}
                 </Link>
               ))}

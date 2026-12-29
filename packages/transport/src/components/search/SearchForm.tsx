@@ -31,7 +31,7 @@ export default function SearchForm({ value, errors, onChange, onSubmit }: Props)
       noValidate
       role="search"
       aria-label="Пошук рейсів"
-      className="grid gap-4 rounded-3xl bg-surface p-4 shadow-[0_6px_28px_rgba(21,61,71,0.08)] sm:p-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,11rem)_7rem_auto] lg:items-start"
+      className="card-flat grid gap-4 p-4 shadow-[0_6px_28px_rgba(21,61,71,0.08)] sm:p-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,11rem)_7rem_auto] lg:items-start"
     >
       <CityCombobox id="search-from" label="Звідки" value={value.from} onChange={(from) => onChange({ from })} error={errors.from_city_id} />
       <button

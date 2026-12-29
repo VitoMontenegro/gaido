@@ -25,6 +25,9 @@ export function userDisplayName(me: Pick<MeUser, 'first_name' | 'last_name' | 'l
   return name || me.login
 }
 
+/** Роль зі сторінки реєстрації: вирішує, який кабінет відкрити. Прав доступу не дає. */
+export type RegisterRole = 'traveler' | 'guide' | 'organizer' | 'carrier' | 'provider'
+
 export type RegisterPending = {
   email: string
   expires_in: number
@@ -35,12 +38,21 @@ export const authApi = {
   oauthProviders: () => api<{ google: boolean; facebook: boolean }>('/api/v1/auth/oauth/providers'),
   oauthStartUrl: (
     provider: 'google' | 'facebook',
-    q: { return_origin?: string; accept_privacy: boolean; accept_site_rules: boolean; intent?: string },
+    q: {
+      return_origin?: string
+      accept_privacy: boolean
+      accept_site_rules: boolean
+      accept_placement_rules?: boolean
+      role?: RegisterRole
+      intent?: string
+    },
   ) => {
     const params = new URLSearchParams()
     if (q.return_origin) params.set('return_origin', q.return_origin)
     params.set('accept_privacy', q.accept_privacy ? '1' : '0')
     params.set('accept_site_rules', q.accept_site_rules ? '1' : '0')
+    if (q.accept_placement_rules !== undefined) params.set('accept_placement_rules', q.accept_placement_rules ? '1' : '0')
+    if (q.role) params.set('role', q.role)
     if (q.intent) params.set('intent', q.intent)
     return `/api/v1/auth/oauth/${provider}/start?${params.toString()}`
   },
@@ -57,7 +69,9 @@ export const authApi = {
     accept_privacy: boolean
     accept_site_rules?: boolean
     accept_placement_rules?: boolean
+    /** @deprecated використовуйте role: 'guide' */
     as_guide?: boolean
+    role?: RegisterRole
     return_origin?: string
   }) =>
     api<RegisterPending>('/api/v1/auth/register', { method: 'POST', body: JSON.stringify(body) }),

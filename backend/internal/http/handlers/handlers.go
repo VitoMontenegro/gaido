@@ -11,6 +11,7 @@ import (
 	"github.com/vitomonte/experts-tourister/internal/auth/oauth"
 	redisclient "github.com/vitomonte/experts-tourister/internal/cache/redis"
 	"github.com/vitomonte/experts-tourister/internal/config"
+	"github.com/vitomonte/experts-tourister/internal/homepage"
 	"github.com/vitomonte/experts-tourister/internal/http/response"
 	"github.com/vitomonte/experts-tourister/internal/media"
 	"github.com/vitomonte/experts-tourister/internal/rbac"
@@ -78,6 +79,8 @@ type Handlers struct {
 	Turnstile         *turnstile.Service
 	// Tours — багатоденні тури, організатори, заїзди, заявки.
 	Tours *tour.Repo
+	// HomePage — зміст головної порталу: чернетка й опубліковані версії.
+	HomePage *homepage.Repo
 }
 
 // serverError пише збій у журнал і відповідає 500. Запит, який скасував сам відвідувач

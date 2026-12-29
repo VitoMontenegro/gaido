@@ -5,6 +5,12 @@ export const queryKeys = {
   excursions: (params?: Record<string, string>) => ['excursions', params] as const,
   excursion: (slug: string) => ['excursion', slug] as const,
   site: ['site'] as const,
+  home: ['home'] as const,
+  homeFeed: ['home', 'feed'] as const,
+  /** Дані редактора головної: не під 'home', щоб публікація їх не скидала. */
+  adminHomeFeed: (revision: number) => ['admin-home', 'feed', revision] as const,
+  adminHomeVersions: ['admin-home', 'versions'] as const,
+  adminHomeSettings: ['admin-home', 'settings'] as const,
   favorites: ['favorites'] as const,
   reviews: (params: Record<string, string>) => ['reviews', params] as const,
   guideDashboard: ['guide', 'dashboard'] as const,

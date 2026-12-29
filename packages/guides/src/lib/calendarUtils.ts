@@ -94,7 +94,7 @@ export function groupDatesByMonth(dates: CalendarDateItem[]) {
 }
 
 export const PARUS_CALENDAR_SHELL =
-  'flex flex-col gap-4 rounded-[32px] sm:border sm:border-[#eeeeee] bg-white sm:py-3 sm:px-4 sm:shadow-[0_0_20px_0_rgba(15,26,40,0.04)]'
+  'flex flex-col gap-4 rounded-[32px] sm:border sm:border-frame bg-white sm:py-3 sm:px-4 sm:shadow-[0_0_20px_0_rgba(15,26,40,0.04)]'
 
 export function isWeekend(dateKey: string): boolean {
   const { year, month, day } = parseDateKey(dateKey)

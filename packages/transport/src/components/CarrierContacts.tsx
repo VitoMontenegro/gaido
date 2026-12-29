@@ -47,7 +47,7 @@ export default function CarrierContacts({ rideId }: { rideId: number }) {
               <li key={key}>
                 <button
                   type="button"
-                  className="vezu-focus min-h-11 min-w-11 rounded-xl bg-teal-deep px-4 text-sm font-medium text-white aria-pressed:bg-ink"
+                  className="vezu-focus min-h-11 min-w-11 rounded-xl bg-teal-deep px-4 text-sm font-medium text-white aria-pressed:bg-teal-deep-active"
                   aria-pressed={channel === key}
                   onClick={() => {
                     setChannel(key)

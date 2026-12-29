@@ -73,7 +73,7 @@ function TocLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a
       href={href}
-      className="block rounded-lg px-3 py-1.5 text-sm text-stone-700 transition hover:bg-sand-100 hover:text-teal"
+      className="block rounded-lg px-3 py-1.5 text-sm text-stone-700 transition hover:bg-tint hover:text-teal"
     >
       {children}
     </a>
@@ -162,7 +162,7 @@ function NumberedList({ items }: { items: string[] }) {
 
 function SubStep({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="space-y-2 rounded-2xl border border-border bg-surface p-4">
+    <div className="space-y-2 card-flat p-4">
       <h4 className="font-semibold text-ink">{title}</h4>
       <div className="space-y-2 text-sm leading-relaxed text-stone-700">{children}</div>
     </div>
@@ -868,7 +868,7 @@ export function GuideInstructionsPage() {
             href="https://t.me/gaido_ua_bot"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-10 items-center rounded-xl bg-teal px-4 text-sm font-medium text-white transition hover:bg-teal-dark"
+            className="btn-primary px-4 text-sm"
           >
             Telegram @gaido_ua_bot
           </a>

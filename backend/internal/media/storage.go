@@ -52,7 +52,20 @@ func (s *Storage) randomKey(ext string) string {
 	return hex.EncodeToString(b) + ext
 }
 
+// SaveUpload keeps the original in private/ and a re-encoded copy in public/:
+// re-encoding strips hidden photo data such as the GPS position.
 func (s *Storage) SaveUpload(r io.Reader, mime string, maxBytes int64) (privateKey, publicKey string, size int64, err error) {
+	return s.save(r, mime, maxBytes, true)
+}
+
+// SaveCleanImage stores a photo byte for byte, without re-encoding.
+// Only readable images are accepted, since nothing else checks the content.
+func (s *Storage) SaveCleanImage(r io.Reader, mime string, maxBytes int64) (publicKey string, err error) {
+	_, publicKey, _, err = s.save(r, mime, maxBytes, false)
+	return publicKey, err
+}
+
+func (s *Storage) save(r io.Reader, mime string, maxBytes int64, reencode bool) (privateKey, publicKey string, size int64, err error) {
 	limited := io.LimitReader(r, maxBytes+1)
 	data, err := io.ReadAll(limited)
 	if err != nil {
@@ -83,19 +96,23 @@ func (s *Storage) SaveUpload(r io.Reader, mime string, maxBytes int64) (privateK
 		}
 	}
 
+	if !reencode && (!decodable || !strings.HasPrefix(mime, "image/")) {
+		return "", "", 0, fmt.Errorf("unsupported mime type")
+	}
+
 	privateKey = s.randomKey(ext)
 	publicKey = s.randomKey(ext)
 	if err := os.WriteFile(filepath.Join(s.BasePath, "private", privateKey), data, 0o600); err != nil {
 		return "", "", 0, err
 	}
 
-	wm := data
-	if decodable {
-		if out, err := applyWatermark(data, mime); err == nil {
-			wm = out
+	public := data
+	if reencode && decodable {
+		if out, err := publicCopy(data, mime, false); err == nil {
+			public = out
 		}
 	}
-	if err := os.WriteFile(filepath.Join(s.BasePath, "public", publicKey), wm, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(s.BasePath, "public", publicKey), public, 0o644); err != nil {
 		return "", "", 0, err
 	}
 	return privateKey, publicKey, int64(len(data)), nil
@@ -135,9 +152,12 @@ func (s *Storage) safeFilePath(dir, key string) string {
 	return filepath.Join(s.BasePath, dir, safe)
 }
 
-func applyWatermark(data []byte, mime string) ([]byte, error) {
+// publicCopy re-encodes an image as JPEG; other files stay as they are.
+// legacyMark adds the light corner mark that uploads had before 2026-12-29:
+// guide-doc-audit still has to recognise those files.
+func publicCopy(data []byte, mime string, legacyMark bool) ([]byte, error) {
 	if !strings.HasPrefix(mime, "image/") {
-		return watermarkPDFPlaceholder(data), nil
+		return data, nil
 	}
 	img, err := decodeUploadImage(data, mime)
 	if err != nil {
@@ -147,7 +167,19 @@ func applyWatermark(data []byte, mime string) ([]byte, error) {
 	rgba := image.NewRGBA(bounds)
 	draw.Draw(rgba, bounds, img, bounds.Min, draw.Src)
 
-	// Subtle corner mark only — grid of white bars looked like broken progressive load.
+	if legacyMark {
+		drawLegacyMark(rgba)
+	}
+
+	var buf bytes.Buffer
+	if err := jpegEncode(&buf, rgba, 88); err != nil {
+		return data, err
+	}
+	return buf.Bytes(), nil
+}
+
+func drawLegacyMark(rgba *image.RGBA) {
+	bounds := rgba.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
 	markW, markH := min(160, w/4), min(36, h/12)
 	x0 := bounds.Max.X - markW - max(12, w/80)
@@ -160,12 +192,6 @@ func applyWatermark(data []byte, mime string) ([]byte, error) {
 			}
 		}
 	}
-
-	var buf bytes.Buffer
-	if err := jpegEncode(&buf, rgba, 88); err != nil {
-		return data, err
-	}
-	return buf.Bytes(), nil
 }
 
 func blend(base, overlay color.RGBA) color.RGBA {
@@ -176,8 +202,4 @@ func blend(base, overlay color.RGBA) color.RGBA {
 		B: uint8(float64(base.B)*(1-a) + float64(overlay.B)*a),
 		A: 255,
 	}
-}
-
-func watermarkPDFPlaceholder(data []byte) []byte {
-	return data
 }

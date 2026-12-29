@@ -21,7 +21,7 @@ function CountryCoverRow({
   }, [country.cover_image_url])
 
   return (
-    <li className="rounded-2xl border border-divider p-4">
+    <li className="card">
       <p className="mb-3 font-medium">
         {country.name} <span className="text-sm font-normal text-muted">{country.slug}</span>
       </p>

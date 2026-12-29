@@ -149,7 +149,7 @@ export default function DeployPage() {
               onClick={() => setPageTab(t.id)}
               className={`border-b-2 px-3 py-2 text-sm font-medium transition ${
                 pageTab === t.id
-                  ? 'border-brand-600 text-brand-800'
+                  ? 'border-teal-deep text-teal-deep'
                   : 'border-transparent text-stone-500 hover:text-ink'
               }`}
             >
@@ -286,7 +286,7 @@ export default function DeployPage() {
                   <button
                     type="button"
                     onClick={() => setPageTab('logs')}
-                    className="text-brand-700 underline hover:text-brand-900"
+                    className="text-teal-deep underline"
                   >
                     Відкрити логи →
                   </button>
@@ -309,7 +309,7 @@ export default function DeployPage() {
                     className={`rounded-lg px-3 py-1.5 font-mono text-xs ${
                       logKind === k.id
                         ? 'bg-brand-700 text-white'
-                        : 'border border-border bg-surface text-stone-600 hover:border-brand-300'
+                        : 'border border-border bg-surface text-stone-600 hover:bg-tint'
                     }`}
                   >
                     {k.label}
@@ -387,7 +387,7 @@ export default function DeployPage() {
         )}
 
         <p className="text-sm text-muted">
-          <Link to="/admin" className="underline hover:text-ink">← Адмін-панель</Link>
+          <Link to="/admin" className="underline text-teal-deep">← Адмін-панель</Link>
         </p>
       </div>
     </>

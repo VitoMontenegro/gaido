@@ -134,7 +134,7 @@ function DayInquiryRow({ inq }: { inq: Inquiry }) {
   return (
     <Link
       to={`/account/guide/inquiries/${inq.id}`}
-      className={`flex items-start justify-between gap-2 rounded-xl px-3 py-2 hover:bg-sand-100 ${
+      className={`flex items-start justify-between gap-2 rounded-xl px-3 py-2 hover:bg-tint ${
         inq.status === 'booked' ? 'bg-ink/5' : inq.status === 'pending' ? 'bg-amber-50' : 'bg-sand-50'
       }`}
     >

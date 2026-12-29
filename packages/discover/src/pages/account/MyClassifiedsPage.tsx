@@ -152,7 +152,7 @@ function Row({ item, onStart, onDone }: { item: OwnClassified; onStart: () => vo
         <div className="space-y-3 rounded-xl bg-red-50 p-4" role="group" aria-label={`Видалення оголошення ${item.title}`}>
           <p className="text-sm text-ink">Видалити оголошення назавжди? Відновити його не вдасться.</p>
           <div className="flex flex-wrap gap-3">
-            <button type="button" className={cn('btn-primary px-4', FOCUS_RING)} aria-disabled={mut.isPending} onClick={() => run('remove')}>
+            <button type="button" className={cn('btn-primary btn-danger px-4', FOCUS_RING)} aria-disabled={mut.isPending} onClick={() => run('remove')}>
               {mut.isPending ? 'Видаляємо…' : 'Так, видалити'}
             </button>
             <button ref={cancelRef} type="button" className={cn('btn-secondary px-4', FOCUS_RING)} onClick={() => setConfirming(false)}>

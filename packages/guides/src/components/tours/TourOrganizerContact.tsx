@@ -41,7 +41,7 @@ function ContactOptions({
     if (!contacts) {
       return (
         <div className="space-y-3 p-3">
-          <button type="button" className="min-h-11 text-sm text-teal hover:underline" onClick={() => setMenu('options')}>
+          <button type="button" className="min-h-11 text-sm text-teal-deep hover:underline" onClick={() => setMenu('options')}>
             ← Назад
           </button>
           <RevealContactsButton loading={loading} error={error} onClick={reveal} />
@@ -54,7 +54,7 @@ function ContactOptions({
     <>
       <button
         type="button"
-        className="flex min-h-11 w-full items-start gap-3 rounded-xl px-3 py-3 text-left hover:bg-sand-50"
+        className="flex min-h-11 w-full items-start gap-3 rounded-xl px-3 py-3 text-left hover:bg-tint"
         onClick={() => setMenu('chat')}
       >
         <span className="mt-0.5 text-teal" aria-hidden>
@@ -68,7 +68,7 @@ function ContactOptions({
       {hasDirect && (
         <button
           type="button"
-          className="flex min-h-11 w-full items-start gap-3 rounded-xl px-3 py-3 text-left hover:bg-sand-50"
+          className="flex min-h-11 w-full items-start gap-3 rounded-xl px-3 py-3 text-left hover:bg-tint"
           onClick={() => {
             setMenu('contacts')
             reveal()
@@ -199,7 +199,7 @@ export default function TourOrganizerContact({
           </div>
         )}
       </div>
-      <div className="rounded-xl border border-sand-200 bg-sand-50/70 p-3 text-xs text-stone-700">
+      <div className="rounded-xl bg-sand-50 p-3 text-xs text-stone-700">
         <p className="font-semibold text-ink">Оплата туру — напряму організатору</p>
         <p className="mt-1">
           Онлайн-оплати на сайті немає. Напишіть організатору в чат або напряму, щоб узгодити передоплату, спосіб і строки оплати.
@@ -245,7 +245,7 @@ function DirectContacts({
     <div className="space-y-3 p-1">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-ink">Контакти організатора</p>
-        <button type="button" className="min-h-11 px-1 text-sm text-teal hover:underline" onClick={onBack}>
+        <button type="button" className="min-h-11 px-1 text-sm text-teal-deep hover:underline" onClick={onBack}>
           ← Назад
         </button>
       </div>
@@ -412,7 +412,7 @@ function TourChatDrawer({
             </p>
             <p className="text-xs text-stone-500">Організатор туру</p>
           </div>
-          <button type="button" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-sand-50" aria-label="Закрити" onClick={onClose}>
+          <button type="button" className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-tint" aria-label="Закрити" onClick={onClose}>
             ×
           </button>
         </header>

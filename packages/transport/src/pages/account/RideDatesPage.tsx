@@ -91,7 +91,7 @@ function DatesList({ ride, items, account }: { ride: MyTransportListing; items: 
   return (
     <div className="space-y-5">
       <div className="space-y-2">
-        <Link to="/account/rides" className="inline-flex min-h-11 items-center text-sm text-brand-700 hover:underline">← До списку рейсів</Link>
+        <Link to="/account/rides" className="inline-flex min-h-11 items-center text-sm text-teal-deep hover:underline">← До списку рейсів</Link>
         <h1 className="section-title-sm">Керувати датами</h1>
         <p className="flex flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere]">
           {ride.stops.length > 1 && `${ride.stops[0].city_name} → ${ride.stops[ride.stops.length - 1].city_name}`}
@@ -124,7 +124,7 @@ function DatesList({ ride, items, account }: { ride: MyTransportListing; items: 
               <p className="flex flex-wrap items-center gap-2">
                 <strong className={`text-base ${d.status === 'cancelled' ? 'text-muted line-through' : ''}`}>{weekdayName(d.depart_on)}, {formatDay(d.depart_on)}</strong>
                 {d.status === 'cancelled' && <span className="rounded-full bg-sand-100 px-2 py-0.5 text-xs">Скасовано</span>}
-                {d.customized && d.status === 'scheduled' && <span className="rounded-full bg-teal/15 px-2 py-0.5 text-xs">Окремі умови</span>}
+                {d.customized && d.status === 'scheduled' && <span className="badge-teal">Окремі умови</span>}
                 {d.departed && <span className="rounded-full bg-sand-100 px-2 py-0.5 text-xs">Уже вирушив</span>}
               </p>
               {d.status === 'scheduled' && (

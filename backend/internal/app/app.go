@@ -13,6 +13,7 @@ import (
 	redisclient "github.com/vitomonte/experts-tourister/internal/cache/redis"
 	"github.com/vitomonte/experts-tourister/internal/config"
 	"github.com/vitomonte/experts-tourister/internal/domain"
+	"github.com/vitomonte/experts-tourister/internal/homepage"
 	httpx "github.com/vitomonte/experts-tourister/internal/http"
 	"github.com/vitomonte/experts-tourister/internal/http/handlers"
 	"github.com/vitomonte/experts-tourister/internal/media"
@@ -109,6 +110,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		SlugAliases:       postgres.NewProfileSlugAliasRepo(db),
 		OAuth:             oauth.NewStore(rdb.Session),
 		Tours:             tour.NewRepo(db.Pool),
+		HomePage:          homepage.NewRepo(db.Pool),
 	}
 	h.Mail = mailsvc.NewService(h.Settings)
 	h.AIWriter = aiwriter.New(aiwriter.Options{

@@ -102,7 +102,7 @@ export function OrganizerOverviewPage() {
 
 function Stat({ label, value, to }: { label: string; value: number; to: string }) {
   return (
-    <Link to={to} className="card hover:bg-sand-50">
+    <Link to={to} className="card hover:bg-tint">
       <p className="text-sm text-stone-500">{label}</p>
       <p className="font-display text-2xl font-bold">{value}</p>
     </Link>
@@ -348,9 +348,9 @@ export function TourInquiryList({ items, hrefFor, viewer }: { items: TourInquiry
   return (
     <ul className="space-y-2">
       {items.map((inq) => (
-        <li key={inq.id} className="card space-y-2 transition hover:bg-sand-50/70">
+        <li key={inq.id} className="card clickable space-y-2">
           <div className="flex items-start justify-between gap-3">
-            <Link to={hrefFor(inq)} className="min-w-0 flex-1">
+            <Link to={hrefFor(inq)} className="clickable-link min-w-0 flex-1">
               <p className="font-medium text-ink">{inq.tour_title}</p>
               <p className="mt-0.5 text-sm text-stone-600">
                 {viewer === 'organizer' ? inq.tourist_name || 'Мандрівник' : `Організатор: ${inq.organizer_name}`}
@@ -376,11 +376,11 @@ export function TourInquiryList({ items, hrefFor, viewer }: { items: TourInquiry
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3 border-t border-divider/60 pt-2 text-xs">
-            <Link to={hrefFor(inq)} className="font-medium text-teal hover:underline">
+            <Link to={hrefFor(inq)} className="relative z-10 font-medium text-teal-deep hover:underline">
               Відкрити чат заявки →
             </Link>
             {inq.tour_slug && (
-              <Link to={`/tour/${inq.tour_slug}`} className="text-stone-600 hover:text-teal hover:underline">
+              <Link to={`/tour/${inq.tour_slug}`} className="relative z-10 text-stone-600 hover:text-teal-deep hover:underline">
                 Сторінка туру
               </Link>
             )}

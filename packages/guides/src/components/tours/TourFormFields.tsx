@@ -77,7 +77,7 @@ export function ListField({
                 onChange={(e) => onChange(value.map((v, j) => (j === i ? e.target.value : v)))}
                 aria-label={`${label}: пункт ${i + 1}`}
               />
-              <button type="button" className="h-11 w-11 shrink-0 rounded-xl border border-border text-stone-500 hover:bg-sand-50" aria-label="Видалити пункт" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+              <button type="button" className="h-11 w-11 shrink-0 rounded-xl border border-red-200 text-red-700 hover:bg-red-50" aria-label="Видалити пункт" onClick={() => onChange(value.filter((_, j) => j !== i))}>
                 ✕
               </button>
             </li>
@@ -132,7 +132,7 @@ export function ProgramField({
       </p>
       {n < 2 && <p className="text-xs text-stone-500">Вкажіть тривалість тура — тут зʼявляться поля для кожного дня.</p>}
       {days.map((d) => (
-        <div key={d.day} className="space-y-2 rounded-xl border border-border p-3">
+        <div key={d.day} className="card-flat p-3">
           <div className="flex items-center gap-2">
             <span className="shrink-0 font-medium">День {d.day}</span>
             <input className="input flex-1" placeholder="Заголовок дня (необовʼязково)" value={d.title} onChange={(e) => set(d.day, { title: e.target.value })} />
@@ -166,10 +166,10 @@ export function ExtraSectionsField({ value, onChange }: { value: TourExtraSectio
       <p className="font-medium">Додаткові розділи</p>
       <p className="text-xs text-stone-500">Наприклад: «Страхування», «Візи», «Умови скасування», «Часті запитання».</p>
       {value.map((x, i) => (
-        <div key={i} className="space-y-2 rounded-xl border border-border p-3">
+        <div key={i} className="card-flat p-3">
           <div className="flex gap-2">
             <input className="input flex-1" placeholder="Назва розділу" value={x.title} onChange={(e) => set(i, { title: e.target.value })} />
-            <button type="button" className="h-11 w-11 shrink-0 rounded-xl border border-border text-stone-500 hover:bg-sand-50" aria-label="Видалити розділ" onClick={() => onChange(value.filter((_, j) => j !== i))}>
+            <button type="button" className="h-11 w-11 shrink-0 rounded-xl border border-red-200 text-red-700 hover:bg-red-50" aria-label="Видалити розділ" onClick={() => onChange(value.filter((_, j) => j !== i))}>
               ✕
             </button>
           </div>

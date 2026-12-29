@@ -1,10 +1,11 @@
-import { Suspense, type ReactNode } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { Navigate, Route, useLocation } from 'react-router-dom'
 import { useHasRole } from '@gaido/api-client/hooks/useAuth'
 import { RoleGate } from '@gaido/ui-primitives/RoleGate'
 import ExternalRedirect from '@gaido/ui-primitives/ExternalRedirect'
 import { lazyImport } from '@gaido/ui-primitives/lazyImport'
-import { redirectToGuides } from '@gaido/site-urls/site'
+import { isAuthEntry, redirectToGuides } from '@gaido/site-urls/site'
+import { pendingReturn } from './lib/returnTo'
 
 export function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<div className="container-site py-8 text-muted">Завантаження…</div>}>{children}</Suspense>
@@ -17,7 +18,10 @@ function GuidesCanonicalRedirect() {
 
 function AccountHomeRedirect() {
   const isCarrier = useHasRole('ROLE_CARRIER')
-  return <Navigate to={isCarrier ? '/account/rides' : '/account/bookings'} replace />
+  const { search } = useLocation()
+  // Адресу запамʼятовуємо до переходу: кабінет стирає її, щойно відкриється.
+  const [target] = useState(() => (isAuthEntry(search) ? pendingReturn() : null))
+  return <Navigate to={target ?? (isCarrier ? '/account/rides' : '/account/bookings')} replace />
 }
 
 const HomePage = lazyImport(() => import('@gaido/transport/pages/HomePage'))
@@ -29,7 +33,8 @@ const RoutePage = lazyImport(() => import('@gaido/transport/pages/RoutePage'))
 const RideDetailPage = lazyImport(() => import('@gaido/transport/pages/RideDetailPage'))
 const ReviewsPage = lazyImport(() => import('@gaido/transport/pages/ReviewsPage'))
 const LoginPage = lazyImport(() => import('@gaido/transport/pages/AuthPages'))
-const RegisterTouristPage = lazyImport(() => import('@gaido/transport/pages/AuthPages').then((m) => ({ default: m.RegisterTouristPage })))
+const RegisterChoicePage = lazyImport(() => import('@gaido/transport/pages/AuthPages').then((m) => ({ default: m.RegisterChoicePage })))
+const RegisterPassengerPage = lazyImport(() => import('@gaido/transport/pages/AuthPages').then((m) => ({ default: m.RegisterPassengerPage })))
 const RegisterDriverPage = lazyImport(() => import('@gaido/transport/pages/AuthPages').then((m) => ({ default: m.RegisterDriverPage })))
 const ForgotPasswordPage = lazyImport(() => import('@gaido/transport/pages/AuthPages').then((m) => ({ default: m.ForgotPasswordPage })))
 const ResetPasswordPage = lazyImport(() => import('@gaido/transport/pages/AuthPages').then((m) => ({ default: m.ResetPasswordPage })))
@@ -59,7 +64,8 @@ export function transportPublicRoutes() {
       <Route path="rides/:id" element={<Lazy><RideDetailPage /></Lazy>} />
       <Route path="reviews" element={<Lazy><ReviewsPage /></Lazy>} />
       <Route path="login" element={<Lazy><LoginPage /></Lazy>} />
-      <Route path="register" element={<Lazy><RegisterTouristPage /></Lazy>} />
+      <Route path="register" element={<Lazy><RegisterChoicePage /></Lazy>} />
+      <Route path="register/passenger" element={<Lazy><RegisterPassengerPage /></Lazy>} />
       <Route path="register/driver" element={<Lazy><RegisterDriverPage /></Lazy>} />
       <Route path="forgot-password" element={<Lazy><ForgotPasswordPage /></Lazy>} />
       <Route path="reset-password" element={<Lazy><ResetPasswordPage /></Lazy>} />

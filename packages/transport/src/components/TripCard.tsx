@@ -56,7 +56,7 @@ export default function TripCard({ item, link }: { item: Item; link?: CardLink }
   return (
     // Колонки залежать від ширини місця для картки: у редакторі вона вужча, ніж у пошуку.
     <div className="@container">
-      <article className="grid gap-4 rounded-3xl bg-surface p-4 shadow-[0_6px_28px_rgba(21,61,71,0.08)] @2xl:grid-cols-[200px_minmax(0,1fr)] @6xl:grid-cols-[260px_minmax(0,1fr)_300px]">
+      <article className="card-flat grid gap-4 p-4 shadow-[0_6px_28px_rgba(21,61,71,0.08)] @2xl:grid-cols-[200px_minmax(0,1fr)] @6xl:grid-cols-[260px_minmax(0,1fr)_300px]">
         <div className="min-w-0">
           {vehicle.photos.length ? (
             <PhotoGallery photos={vehicle.photos} alt={vehicleName} thumbClassName="h-48 @6xl:h-52" />

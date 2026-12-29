@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { authApi } from '@gaido/api-client/api/auth'
+import { authApi, type RegisterRole } from '@gaido/api-client/api/auth'
 import { formatApiError, setAccessToken } from '@gaido/api-client/api/http'
 import { validateRegisterForm, validateOAuthConsents, type RegisterFormData } from './authValidation'
 import CheckEmailNotice from './CheckEmailNotice'
@@ -38,7 +38,8 @@ const emptyRegisterForm = (): RegisterFormData => ({
   accept_site_rules: true,
 })
 
-export function RegisterForm({ asGuide = false }: { asGuide?: boolean } = {}) {
+export function RegisterForm({ role }: { role: RegisterRole }) {
+  const asGuide = role === 'guide'
   const [form, setForm] = useState<RegisterFormData>(() => ({ ...emptyRegisterForm(), accept_placement_rules: asGuide }))
   const [error, setError] = useState('')
   const [pendingEmail, setPendingEmail] = useState('')
@@ -59,6 +60,7 @@ export function RegisterForm({ asGuide = false }: { asGuide?: boolean } = {}) {
         last_name: form.last_name.trim(),
         accept_privacy: form.accept_privacy,
         accept_site_rules: form.accept_site_rules,
+        role,
         ...(asGuide ? { as_guide: true, accept_placement_rules: !!form.accept_placement_rules } : {}),
         return_origin: authReturnOrigin(),
       })
@@ -105,7 +107,12 @@ export function RegisterForm({ asGuide = false }: { asGuide?: boolean } = {}) {
       <button type="submit" className="btn-accent w-full" disabled={!canSubmit}>
         Створити акаунт
       </button>
-      <OAuthButtons acceptPrivacy={form.accept_privacy} acceptSiteRules={form.accept_site_rules} />
+      <OAuthButtons
+        role={role}
+        acceptPrivacy={form.accept_privacy}
+        acceptSiteRules={form.accept_site_rules}
+        acceptPlacementRules={asGuide ? !!form.accept_placement_rules : undefined}
+      />
     </form>
   )
 }

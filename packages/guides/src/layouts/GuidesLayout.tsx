@@ -85,7 +85,7 @@ export function GuidesAccountLayout() {
       )}
       <div className="container-site grid gap-6 py-8 md:grid-cols-[240px_1fr]">
         <aside className={`${isGuide && pathname.startsWith('/account/guide') ? 'hidden md:block' : ''} card h-fit space-y-1 p-4`}>
-          <Link to="/" className="mb-3 block font-display text-lg font-medium text-ink transition hover:opacity-75">
+          <Link to="/" className="mb-3 block font-display text-lg font-medium text-teal-deep transition hover:opacity-75">
             ← На головну
           </Link>
           <p className="section-title-sm mb-4">Кабінет</p>
@@ -139,9 +139,6 @@ export function GuidesAccountLayout() {
           >
             {me.impersonation?.active ? 'Повернутися в адмінку' : 'Вийти'}
           </button>
-          {!isGuide && (
-              <AccountNavLink to="/account/guide/profile">Стати гідом</AccountNavLink>
-          )}
         </aside>
         <div className="min-w-0">
           {isGuide && pathname.startsWith('/account/guide') && (
@@ -198,7 +195,7 @@ export function GuidesAdminLayout() {
       <GuidesHeader />
       <div className="container-site grid gap-6 py-8 md:grid-cols-[240px_1fr]">
         <aside className="card h-fit space-y-1 p-4">
-          <Link to="/" className="mb-3 block font-display text-lg font-medium text-ink transition hover:opacity-75">
+          <Link to="/" className="mb-3 block font-display text-lg font-medium text-teal-deep transition hover:opacity-75">
             ← На головну
           </Link>
           {isModerator && <AccountNavLink to="/moderator">Модератор</AccountNavLink>}
