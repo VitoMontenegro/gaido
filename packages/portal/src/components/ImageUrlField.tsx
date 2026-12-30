@@ -151,6 +151,27 @@ export function ImageUrlField({
     }
   }
 
+  const editExisting = async () => {
+    if (!preview) return
+    setPreparing(true)
+    setError('')
+    try {
+      const res = await fetch(preview)
+      if (!res.ok) throw new Error('Не вдалося завантажити фото')
+      const blob = await res.blob()
+      const file = new File([blob], 'photo.jpg', { type: blob.type || 'image/jpeg' })
+      revokeCrop()
+      const source = await createCropImageSource(file, size ? FULL_SOURCE_DIMENSION : undefined)
+      cropRef.current = source
+      setCurrentCrop(source)
+      selected.current = null
+    } catch {
+      setError('Не вдалося відкрити фото для редагування. Оберіть файл із пристрою.')
+    } finally {
+      setPreparing(false)
+    }
+  }
+
   const defaultHint =
     hint ??
     (crop
@@ -188,6 +209,16 @@ export function ImageUrlField({
               {cropFrom.label}
             </button>
           )}
+          {value && crop && !cropFrom && (
+            <button
+              type="button"
+              className="btn-secondary py-2 text-sm"
+              disabled={uploading || preparing}
+              onClick={() => void editExisting()}
+            >
+              Редагувати фото
+            </button>
+          )}
           {value && (
             <button type="button" className="text-sm text-red-700 hover:underline" onClick={() => { onChange(''); onPersist?.(''); setLastSize(null) }}>
               Видалити
@@ -221,7 +252,7 @@ export function ImageUrlField({
           outputFormat={outputFormat}
           maxBytes={maxBytes}
           size={size}
-          title="Обрізка фото"
+          title="Редагування фото"
           onCancel={revokeCrop}
           onComplete={(file) => {
             revokeCrop()

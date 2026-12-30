@@ -72,6 +72,14 @@ export function ImageUrlField({
     }
   }
 
+  const openCropForFile = async (file: File) => {
+    revokeCrop()
+    const source = await createCropImageSource(file)
+    cropRef.current = source
+    setCurrentCrop(source)
+    setCurrentRawFile(file)
+  }
+
   const onFileSelected = async (file: File) => {
     if (!isLikelyImageFile(file)) {
       setError('Оберіть файл зображення')
@@ -80,13 +88,26 @@ export function ImageUrlField({
     setError('')
     setPreparing(true)
     try {
-      revokeCrop()
-      const source = await createCropImageSource(file)
-      cropRef.current = source
-      setCurrentCrop(source)
-      setCurrentRawFile(file)
+      await openCropForFile(file)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Помилка читання файлу')
+    } finally {
+      setPreparing(false)
+    }
+  }
+
+  const editExisting = async () => {
+    if (!preview) return
+    setPreparing(true)
+    setError('')
+    try {
+      const res = await fetch(preview)
+      if (!res.ok) throw new Error('Не вдалося завантажити фото')
+      const blob = await res.blob()
+      const file = new File([blob], 'photo.jpg', { type: blob.type || 'image/jpeg' })
+      await openCropForFile(file)
+    } catch {
+      setError('Не вдалося відкрити фото для редагування. Оберіть файл із пристрою.')
     } finally {
       setPreparing(false)
     }
@@ -118,6 +139,16 @@ export function ImageUrlField({
           >
             {uploading ? 'Завантаження…' : preparing ? 'Підготовка…' : simpleUpload ? (value ? 'Змінити фото' : 'Обрати фото') : 'Завантажити та обрізати'}
           </button>
+          {value && (
+            <button
+              type="button"
+              className="btn-secondary py-2 text-sm"
+              disabled={uploading || preparing}
+              onClick={() => void editExisting()}
+            >
+              Редагувати фото
+            </button>
+          )}
           {value && (
             <button type="button" className="text-sm text-red-700 hover:underline" onClick={() => { onChange(''); onPersist?.(''); setLastSize(null) }}>
               Видалити
@@ -152,7 +183,7 @@ export function ImageUrlField({
           allowFreeAspect={!simpleUpload}
           outputFormat={outputFormat}
           maxBytes={maxBytes}
-          title="Обрізка фото"
+          title="Редагування фото"
           onCancel={revokeCrop}
           onComplete={(file) => {
             revokeCrop()

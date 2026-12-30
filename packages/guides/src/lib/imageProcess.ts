@@ -219,3 +219,34 @@ export function formatBytes(n: number): string {
   if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`
   return `${(n / (1024 * 1024)).toFixed(1)} MB`
 }
+
+export async function encodeEditedCanvas(
+  canvas: HTMLCanvasElement,
+  exportedFile: File,
+  opts: ProcessImageOptions = {},
+): Promise<ProcessedImage> {
+  const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES
+  const maxDimension = opts.maxDimension ?? DEFAULT_MAX_DIMENSION
+  const picked = pickMime(opts.format)
+  const baseName = opts.filename ?? 'photo'
+  const longest = Math.max(canvas.width, canvas.height)
+  const sameMime = !opts.format || exportedFile.type === picked.mime
+
+  if (sameMime && longest <= maxDimension && exportedFile.size <= maxBytes) {
+    return processedFromBlob(exportedFile, baseName, picked)
+  }
+
+  let sourceCanvas = canvas
+  if (longest > maxDimension) {
+    const ratio = maxDimension / longest
+    const resized = document.createElement('canvas')
+    resized.width = Math.max(1, Math.round(canvas.width * ratio))
+    resized.height = Math.max(1, Math.round(canvas.height * ratio))
+    const rctx = resized.getContext('2d')
+    if (!rctx) throw new Error('Canvas недоступний')
+    rctx.drawImage(canvas, 0, 0, resized.width, resized.height)
+    sourceCanvas = resized
+  }
+
+  return encodeCanvas(sourceCanvas, opts)
+}
