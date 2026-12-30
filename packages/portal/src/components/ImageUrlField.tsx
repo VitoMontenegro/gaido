@@ -7,11 +7,15 @@ import {
   isLikelyImageFile,
   photoFileProblem,
   processImageFile,
+  processCroppedImage,
   type CropImageSource,
   type PhotoSize,
   type ProcessedImage,
   type RasterFormat,
 } from '../lib/imageProcess'
+import type { HomePhoto, PhotoCrop } from '@gaido/api-client/api/types/home'
+import { homePhotoSrc } from '@gaido/ui-primitives/homeImage'
+import BannerCropModal from './BannerCropModal'
 import { ImageCropModal } from './ImageCropModal'
 
 export type ImageUrlFieldProps = {
@@ -42,6 +46,11 @@ export type ImageUrlFieldProps = {
   problem?: string
   /** false — мініатюру показує сам власник поля. */
   thumbnail?: boolean
+  banner?: {
+    photo: HomePhoto
+    desktopOriginal?: string
+    onSave: (photo: HomePhoto) => void
+  }
 }
 
 export function ImageUrlField({
@@ -61,6 +70,7 @@ export function ImageUrlField({
   inputId,
   problem,
   thumbnail = true,
+  banner,
 }: ImageUrlFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const cropRef = useRef<CropImageSource | null>(null)
@@ -73,12 +83,17 @@ export function ImageUrlField({
 
   const selected = useRef<File | null>(null)
   // Завантаження триває секунди: сусідні поля за цей час змінюються, тому викликаємо свіжі обробники.
-  const latest = useRef({ onChange, onPersist, onFile })
-  latest.current = { onChange, onPersist, onFile }
+  const originalUrl = useRef('')
+  const editing = useRef(false)
+  const latest = useRef({ onChange, onPersist, onFile, banner })
+  latest.current = { onChange, onPersist, onFile, banner }
   const mounted = useRef(false)
   useEffect(() => {
     mounted.current = true
-    return () => { mounted.current = false }
+    return () => {
+      mounted.current = false
+      cropRef.current?.revoke()
+    }
   }, [])
 
   const revokeCrop = () => {
@@ -105,6 +120,34 @@ export function ImageUrlField({
     }
   }
 
+  const saveBanner = async (crop?: PhotoCrop) => {
+    if (!banner || !currentCrop || !size) return
+    const file = selected.current
+    if (!originalUrl.current && file) {
+      // Для великих файлів і HEIC/AVIF зберігаємо повний кадр із тими самими координатами.
+      const original = file.size <= 10 * 1024 * 1024 && /image\/(png|jpe?g|webp)$/i.test(file.type)
+        ? { blob: file, filename: file.name }
+        : await processImageFile(file, { maxDimension: Infinity, keepSize: true, maxBytes })
+      originalUrl.current = (await send(original)).public_key
+    }
+    const original = originalUrl.current
+    if (!original) throw new Error('Не вдалося зберегти оригінал.')
+    const existing = editing.current ? banner.photo : undefined
+    let url = existing && !existing.crop ? existing.url : original
+    if (crop) {
+      const output = await processCroppedImage(currentCrop.url, crop, {
+        maxDimension: size.maxWidth, keepSize: true, maxBytes, format: outputFormat,
+      })
+      url = (await send(output)).public_key
+    }
+    if (!mounted.current) return
+    const focus = editing.current ? latest.current.banner?.photo : undefined
+    latest.current.banner?.onSave({
+      url, original_url: original, crop, focus_x: focus?.focus_x ?? 50, focus_y: focus?.focus_y ?? 50,
+    })
+    revokeCrop()
+  }
+
   const onFileSelected = async (file: File, own = true) => {
     const fileProblem = size ? photoFileProblem(file) : isLikelyImageFile(file) ? '' : 'Оберіть файл зображення'
     if (fileProblem) {
@@ -127,7 +170,13 @@ export function ImageUrlField({
     setPreparing(true)
     try {
       revokeCrop()
-      const source = await createCropImageSource(file, size ? FULL_SOURCE_DIMENSION : undefined)
+      const source = await createCropImageSource(file, banner ? Infinity : size ? FULL_SOURCE_DIMENSION : undefined)
+      if (!mounted.current) {
+        source.revoke()
+        return
+      }
+      editing.current = false
+      originalUrl.current = own ? '' : banner?.desktopOriginal ?? ''
       cropRef.current = source
       setCurrentCrop(source)
       selected.current = own ? file : null
@@ -156,15 +205,22 @@ export function ImageUrlField({
     setPreparing(true)
     setError('')
     try {
-      const res = await fetch(preview)
+      const original = banner?.photo.original_url || value
+      const res = await fetch(banner ? homePhotoSrc(original) : preview)
       if (!res.ok) throw new Error('Не вдалося завантажити фото')
       const blob = await res.blob()
       const file = new File([blob], 'photo.jpg', { type: blob.type || 'image/jpeg' })
       revokeCrop()
-      const source = await createCropImageSource(file, size ? FULL_SOURCE_DIMENSION : undefined)
+      const source = await createCropImageSource(file, banner ? Infinity : size ? FULL_SOURCE_DIMENSION : undefined)
+      if (!mounted.current) {
+        source.revoke()
+        return
+      }
       cropRef.current = source
       setCurrentCrop(source)
       selected.current = null
+      originalUrl.current = original
+      editing.current = true
     } catch {
       setError('Не вдалося відкрити фото для редагування. Оберіть файл із пристрою.')
     } finally {
@@ -209,7 +265,7 @@ export function ImageUrlField({
               {cropFrom.label}
             </button>
           )}
-          {value && crop && !cropFrom && (
+          {value && crop && (banner || !cropFrom) && (
             <button
               type="button"
               className="btn-secondary py-2 text-sm"
@@ -245,7 +301,16 @@ export function ImageUrlField({
         {error && <p role="alert" className={size ? 'text-sm text-red-700' : 'text-xs text-red-600'}>{error}</p>}
       </div>
 
-      {currentCrop && (
+      {currentCrop && banner && size ? (
+        <BannerCropModal
+          imageSrc={currentCrop.url}
+          aspect={cropAspect}
+          initialCrop={editing.current ? banner.photo.crop : undefined}
+          minWidth={size.minWidth}
+          onCancel={revokeCrop}
+          onSave={saveBanner}
+        />
+      ) : currentCrop && (
         <ImageCropModal
           imageSrc={currentCrop.url}
           aspect={cropAspect}

@@ -6,6 +6,7 @@ import type { CropHandle, EditorState, NormalizedRect } from './types'
 type CropStageProps = {
   img: HTMLImageElement
   state: EditorState
+  zoom?: number
   lockInitialAspect?: number | null
   onCropChange: (nextCrop: NormalizedRect) => void
 }
@@ -32,6 +33,7 @@ const HANDLES: { id: CropHandle; className: string }[] = [
 export function CropStage({
   img,
   state,
+  zoom,
   lockInitialAspect,
   onCropChange,
 }: CropStageProps) {
@@ -51,8 +53,9 @@ export function CropStage({
     const el = containerRef.current
     if (!el) return
     const rect = el.getBoundingClientRect()
-    const maxW = Math.max(40, rect.width)
-    const maxH = Math.max(40, rect.height)
+    const margin = zoom ? 40 : 0
+    const maxW = Math.max(40, rect.width - margin)
+    const maxH = Math.max(40, rect.height - margin)
     const ratio = oriented.width / oriented.height
     let w = maxW
     let h = w / ratio
@@ -60,8 +63,8 @@ export function CropStage({
       h = maxH
       w = h * ratio
     }
-    setBoxSize({ w: Math.round(w), h: Math.round(h) })
-  }, [oriented.width, oriented.height])
+    setBoxSize({ w: Math.round(w * (zoom ?? 1)), h: Math.round(h * (zoom ?? 1)) })
+  }, [oriented.width, oriented.height, zoom])
 
   useEffect(() => {
     updateBoxSize()
@@ -130,10 +133,12 @@ export function CropStage({
   return (
     <div
       ref={containerRef}
-      className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-3 py-3 sm:px-6 sm:py-5"
+      className={zoom
+        ? 'relative flex min-h-0 flex-1 overflow-auto p-5'
+        : 'relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-3 py-3 sm:px-6 sm:py-5'}
     >
       <div
-        className="relative touch-none select-none"
+        className={zoom ? 'relative m-auto shrink-0 touch-none select-none' : 'relative touch-none select-none'}
         style={{ width: boxSize.w || undefined, height: boxSize.h || undefined }}
       >
         <canvas

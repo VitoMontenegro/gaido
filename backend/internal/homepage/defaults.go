@@ -20,10 +20,7 @@ func Default() Content {
 				Eyebrow: "Для українців — від українців",
 				Title:   "Будь своїм серед своїх",
 				Text:    "Знаходьте потрібні послуги за кордоном. Спілкуйтеся рідною мовою, обирайте та домовляйтеся без посередників.",
-				Image: Image{
-					Desktop: asset("portal-hero-584"), Mobile: emptyPhoto(),
-					Alt: "Друзі радісно зустрічаються на набережній біля гірського озера",
-				},
+				Image:   BannerImage("home"),
 			}},
 			{ID: "tiles", Type: TypeTiles, Visible: true, Data: &Tiles{Background: "mint", Items: []Tile{
 				{
@@ -180,4 +177,29 @@ func defaultFAQ() []FAQItem {
 			Question: "Як додати свою пропозицію на Gaido UA?",
 			Answer:   "У блоці «Долучайтеся до Gaido UA» оберіть свою роль і заповніть відповідну форму реєстрації. Після реєстрації відкриється ваш особистий кабінет, де ви зможете додати пропозицію."},
 	}
+}
+
+// Банери за замовчуванням. У редакторі доступний також оригінал у повному розмірі.
+func BannerImage(page string) Image {
+	alt := map[string]string{
+		"home":   "Друзі обіймаються на березі гірського озера",
+		"svit":   "Мандрівники з українським прапором на площі в Празі",
+		"servis": "Дві жінки спілкуються за столиком у кафе на площі в Празі",
+	}
+	photo := func(device string) Photo {
+		path := "/images/home/banner-" + page + "-" + device
+		return Photo{URL: path + ".webp", OriginalURL: path + ".png", FocusX: 50, FocusY: 50}
+	}
+	image := Image{Desktop: photo("desktop"), Mobile: photo("mobile"), Alt: alt[page]}
+	if page != "home" {
+		image.Desktop.FocusY = 0
+	}
+	return image
+}
+
+func DefaultForPage(page string) Content {
+	if page == "" {
+		return Default()
+	}
+	return Content{Blocks: []Block{{ID: TypeHero, Type: TypeHero, Visible: true, Data: &Hero{Image: BannerImage(page)}}}}
 }

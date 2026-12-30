@@ -660,7 +660,7 @@
 
   /* Головна /vezu/: банер, кнопки та заголовки секцій */
   .vezu-hero {
-    min-height: calc(256px + 53vw);
+    min-height: calc(180px + 53vw);
     background: #0b252e;
   }
 
@@ -675,7 +675,7 @@
   .vezu-hero__shade {
     position: absolute;
     inset: 0;
-    background: linear-gradient(#0b252e, #102e38 220px, transparent calc(235px + 12vw));
+    background: linear-gradient(#0b252e, #102e38 144px, transparent calc(159px + 12vw));
   }
 
   @media (min-width: 850.02px) {
@@ -703,41 +703,124 @@
     }
   }
 
-  /*
-   * Головна /servis/: банер під прозорою шапкою, як на /vezu і /svit.
-   * На телефоні вертикальний кадр лежить під меню, текст — нижче обличчя.
-   */
-  .servis-hero {
-    /* Підказки пошуку мають бути вище карток під банером. */
-    @apply relative text-white;
-    background: #0b252e;
+  /* Мобільний кадр займає власний рядок. Перехід закінчується точно кольором секції. */
+  .banner-media {
+    position: relative;
+    isolation: isolate;
+    aspect-ratio: var(--banner-ratio);
+    overflow: hidden;
   }
 
-  .servis-hero__img {
-    position: absolute;
-    top: 88px;
-    left: 0;
+  .banner-media img {
+    display: block;
     width: 100%;
-    height: auto;
-    max-height: calc(100% - 88px);
+    height: 100%;
     object-fit: cover;
-    object-position: top;
+    object-position: var(--banner-phone-focus);
   }
 
-  .servis-hero__shade {
+  .banner-media::after {
+    content: '';
     position: absolute;
-    inset: 0;
-    background: linear-gradient(#0b252e 88px, transparent 150px, transparent calc(60px + 36vw), #0b252e calc(88px + 56vw));
+    pointer-events: none;
+    inset: 75% 0 0;
+    background: linear-gradient(transparent, var(--banner-bg) calc(100% - 1px));
+  }
+
+  .servis-hero,
+  .portal-hero,
+  .home-hero-v2 {
+    --banner-bg: #0b252e;
+    background-color: var(--banner-bg);
+  }
+
+  .servis-hero {
+    --banner-bg: #e6f0f2;
+    --banner-ratio: 1100 / 724;
+    --banner-fade: 55%;
+    @apply relative text-ink;
+  }
+
+  .home-hero-v2 {
+    --banner-bg: #0f3d55;
+    --banner-ratio: 1000 / 724;
+    --banner-fade: 56%;
   }
 
   .servis-hero__content {
     position: relative;
-    padding-top: calc(88px + 46vw);
+    padding-top: 1rem;
     padding-bottom: calc(24px + 4vw);
   }
 
+  .home-hero-v2__copy {
+    padding-block: 1rem 2.5rem;
+  }
+
+  .home-hero-v2__copy > h1 {
+    font-size: clamp(24px, 7.8vw, 28px);
+  }
+
+  /* Верхній градієнт, як у .vezu-hero__shade. Він не впливає на різкість фото. */
+  .banner-nav-shade {
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    display: none;
+    pointer-events: none;
+    background: linear-gradient(rgb(9 25 35 / 66%), transparent);
+  }
+
+  @media (min-width: 851px) {
+    .servis-hero .banner-nav-shade {
+      display: block;
+      height: 115px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .home-hero-v2 .banner-nav-shade,
+    .portal-hero--first .banner-nav-shade,
+    .servis-hero .banner-nav-shade {
+      display: block;
+      height: min(32%, 156px);
+      background: linear-gradient(rgb(9 25 35 / 67%), rgb(9 25 35 / 50%) 45%, transparent);
+    }
+
+    .servis-hero .banner-nav-shade {
+      background: linear-gradient(rgb(9 25 35 / 72%), rgb(9 25 35 / 56%) 52%, transparent);
+      mask-image: linear-gradient(90deg, transparent 22%, black 40%);
+    }
+
+    .portal-hero--first .banner-nav-shade {
+      height: clamp(72px, 7vw, 122px);
+    }
+
+    .portal-hero .banner-media::after {
+      background: rgb(3 37 24 / 72%);
+      mask-image: linear-gradient(90deg, black 0%, rgb(0 0 0 / 92%) 29%, transparent 41%);
+    }
+  }
+
+  .banner-nav :is(nav a, button, a:not(:has(img))) {
+    text-shadow: 0 1px 3px rgb(0 15 24 / 75%);
+  }
+
+  .banner-nav :is(svg, img, a:has(img) span.text-white) {
+    filter: drop-shadow(0 1px 4px rgb(0 18 24 / 45%));
+  }
+
+  .servis-hero__content > p:first-child {
+    color: #265d67;
+    letter-spacing: 0.04em;
+  }
+
+  .servis-hero__subtitle {
+    @apply mt-3 max-w-[34em] text-[15px] leading-[1.55];
+  }
+
   .servis-hero__title {
-    @apply mt-2.5 text-[clamp(20px,5.65vw,34px)] leading-[1.13] tracking-[-0.035em] text-white;
+    @apply mt-2.5 text-[clamp(20px,5.65vw,34px)] leading-[1.13] tracking-[-0.035em] text-ink;
   }
 
   .servis-hero__search {
@@ -762,50 +845,92 @@
     }
   }
 
-  @media (min-width: 850.02px) {
-    .servis-hero {
-      /* Висота банера /svit/. */
-      min-height: 502px;
+  @media (min-width: 1024px) {
+    .servis-hero,
+    .home-hero-v2,
+    .portal-hero {
+      display: grid;
+      align-items: center;
+      min-height: clamp(390px, 34vw, 502px);
     }
 
-    /* Жінка праворуч у кадрі, тому обрізається лівий, розмитий край. */
-    .servis-hero__img {
-      top: 0;
-      height: 100%;
-      max-height: none;
-      object-position: right center;
+    .portal-hero {
+      min-height: calc(100vw / 3);
     }
 
-    .servis-hero__shade {
-      /* До 100px лежить шапка: білі пункти меню мають читатися і поверх світлих місць фото. */
-      background:
-        linear-gradient(rgb(9 25 35 / 74%), rgb(9 25 35 / 68%) 100px, transparent 220px),
-        linear-gradient(90deg, rgb(6 27 35 / 88%), rgb(6 27 35 / 70%) 38%, transparent 66%);
+    .banner-media {
+      position: absolute;
+      inset: 0;
+      aspect-ratio: auto;
+    }
+
+    .banner-media img {
+      object-position: var(--banner-focus);
+    }
+
+    .banner-media::after {
+      inset: 0;
+      backdrop-filter: blur(4.5px);
+      background: rgb(5 28 40 / 57%);
+      mask-image: linear-gradient(90deg, black 0%, rgb(0 0 0 / 94%) calc(var(--banner-fade) - 16%), transparent var(--banner-fade));
+    }
+
+    .servis-hero .banner-media::after {
+      backdrop-filter: blur(5px);
+      background: rgb(238 246 247 / 78%);
+      mask-image: linear-gradient(90deg, black 0%, rgb(0 0 0 / 96%) 36%, transparent var(--banner-fade));
+    }
+
+    .home-hero-v2__copy {
+      padding-block: 108px 12px;
+    }
+
+    .home-hero-v2__copy > :is(h1, p, .home-hero-v2__stats) {
+      max-width: min(45vw, 42rem);
+    }
+
+    .home-hero-v2__copy > h1 {
+      font-size: clamp(24px, 2.25vw, 36px);
     }
 
     .servis-hero__content {
-      padding-top: 112px;
-      /* 3vw — на стільки картки під банером заходять на нього. */
-      padding-bottom: calc(20px + 3vw);
+      padding-block: 108px calc(10px + 3vw);
+    }
+
+    .servis-hero__subtitle {
+      max-width: min(41vw, 37em);
+      font-size: clamp(16px, 1.05vw, 17px);
     }
 
     .servis-hero__title {
       @apply mt-2;
-      /* Три рядки: довший рядок заходить на білий рукав. */
-      max-width: 17.5em;
-      font-size: clamp(24px, 2.65vw, 36px);
+      max-width: min(41vw, 40rem);
+      color: #0b2938;
+      font-weight: 700;
+      font-size: clamp(24px, 2.25vw, 34px);
     }
 
     .servis-hero__search {
-      @apply mt-4.5;
-      width: min(100%, clamp(640px, 56vw, 760px));
+      @apply mt-4;
+      width: min(100%, clamp(570px, 44vw, 720px));
     }
-  }
 
-  /* Тут фото вже досить далеко праворуч, щоб заголовок став у два рядки. */
-  @media (min-width: 1380px) {
-    .servis-hero__title {
-      max-width: 23.5em;
+    .servis-hero__search .servis-search {
+      border-radius: 2rem;
+      padding: 0.375rem;
+      gap: 0.25rem;
+      background: white;
+      box-shadow: 0 6px 20px rgb(19 58 73 / 14%);
+    }
+
+    .servis-hero__search .servis-search__btn {
+      border-radius: 2rem;
+      min-height: 46px;
+      padding-inline: clamp(18px, 2vw, 36px);
+    }
+
+    .servis-hero__search .servis-search__where {
+      border-left: 1px solid var(--color-divider);
     }
   }
 
@@ -825,23 +950,15 @@
     @apply scroll-mt-14 outline-none md:scroll-mt-18;
   }
 
-  /*
-   * Банер порталу. До 1023px фото зверху, текст нижче на темному.
-   * На компʼютері фото праворуч від тексту, лівий край розчиняється в темному тлі.
-   */
   .portal-hero {
+    --banner-ratio: 1448 / 622;
+    --banner-fade: 41%;
     --hero-overlap: 0px;
     @apply relative isolate text-white;
-    background: #0b252e;
   }
 
   .portal-hero--overlapped {
     --hero-overlap: 2.25rem;
-  }
-
-  .portal-hero__media {
-    @apply overflow-hidden;
-    aspect-ratio: 584 / 251;
   }
 
   .portal-hero__copy {
@@ -866,59 +983,26 @@
   }
 
   @media (min-width: 1024px) {
-    .portal-hero {
-      --hero-text: min(30rem, 36vw);
-      display: grid;
-      align-items: center;
-      min-height: clamp(27rem, 34vw, 38rem);
-    }
-
     .portal-hero--overlapped {
-      --hero-overlap: 6rem;
-    }
-
-    .portal-hero__media {
-      position: absolute;
-      z-index: -20;
-      /* 1460px і 30px — ширина та відступ .container-site. */
-      inset: 0 0 0 calc(max(0px, (100vw - 1460px) / 2) + 30px + var(--hero-text));
-      aspect-ratio: auto;
-      mask-image: linear-gradient(90deg, transparent, #000 22%);
-    }
-
-    /* Під шапкою темніше: білі пункти меню читаються і поверх світлих місць фото. */
-    .portal-hero__shade {
-      position: absolute;
-      inset: 0;
-      z-index: -10;
-      background: linear-gradient(rgb(9 25 35 / 78%), rgb(9 25 35 / 62%) 72px, transparent 150px);
+      --hero-overlap: clamp(4rem, 6.5vw, 8rem);
     }
 
     .portal-hero__copy {
-      max-width: var(--hero-text);
-      padding-top: 1.5rem;
-      padding-bottom: calc(1.5rem + var(--hero-overlap));
+      position: relative;
+      max-width: min(32vw, 29rem);
+      padding-block: 1.25rem calc(1rem + var(--hero-overlap));
     }
 
     .portal-hero--first .portal-hero__copy {
-      padding-top: 5.5rem;
+      padding-top: clamp(4.5rem, 6vw, 7rem);
     }
 
     .portal-hero__title {
-      font-size: clamp(32px, 3.2vw, 48px);
+      font-size: clamp(30px, 3.1vw, 48px);
     }
 
     .home-tiles--overlap {
-      margin-top: -6rem;
-    }
-  }
-
-  /* Вузький компʼютер: нижчий кадр ширший, тому крайні обличчя не обрізаються. Низ закривають плитки. */
-  @media (min-width: 1024px) and (max-width: 1279px) {
-    .portal-hero--overlapped .portal-hero__media {
-      bottom: 4rem;
-      mask-image: linear-gradient(90deg, transparent, #000 22%), linear-gradient(#000 80%, transparent);
-      mask-composite: intersect;
+      margin-top: clamp(-8rem, -6.5vw, -4rem);
     }
   }
 
@@ -986,68 +1070,34 @@
     outline-offset: 2px;
   }
 
-  /*
-   * Банер /svit. До 1023px кадр вертикальний: люди зверху, текст нижче на темній частині.
-   * Фон секції — колір нижнього краю фото.
-   */
-  .home-hero-v2 {
-    background-color: #0f3d55;
-  }
-
-  .home-hero-v2__photo,
-  .home-hero-v2__shade {
-    position: absolute;
-    inset: 0 0 auto;
-    width: 100%;
-    height: min(166vw, 35rem);
-  }
-
-  .home-hero-v2__photo {
-    object-fit: cover;
-    object-position: 50% 10%;
-  }
-
-  .home-hero-v2__shade {
-    background: linear-gradient(to bottom, transparent 68%, #0f3d55);
-  }
-
-  .home-hero-v2__copy {
-    padding-top: min(82vw, 29rem);
-  }
-
-  /* Компʼютер: фото на весь банер, люди праворуч, текст ліворуч на темній частині. */
-  @media (min-width: 1023.02px) {
-    .home-hero-v2__shade {
-      height: 100%;
-    }
-
-    /*
-     * Праворуч унизу. На вузьких екранах фото нижче за банер (але на всю ширину),
-     * щоб люди стояли правіше за текст; на широких займає всю висоту.
-     */
-    .home-hero-v2__photo {
-      inset: auto 0 0;
-      height: min(100%, max(31.7vw, (100vw - 40rem) * 0.85));
-      object-position: 100% 40%;
-    }
-
-    .home-hero-v2__shade {
-      background: linear-gradient(to right, rgb(15 26 40 / 0.45), rgb(15 26 40 / 0.15) 45%, transparent 60%);
-    }
-
+  @media (min-width: 1024px) and (max-width: 1399px) {
+    .servis-hero__content,
     .home-hero-v2__copy {
-      min-height: clamp(28rem, 29vw, 36rem);
-      padding-top: 7rem;
-    }
-  }
-
-  @media (min-width: 1023.02px) and (max-width: 1279px) {
-    .home-hero-v2__photo {
-      mask-image: linear-gradient(to bottom, transparent, #000 16%);
+      padding-top: 102px;
     }
 
-    .home-hero-v2__stats {
-      max-width: 36rem;
+    .home-hero-v2__copy > p,
+    .servis-hero__subtitle {
+      line-height: 1.35;
+      font-size: 16px;
+    }
+
+    .servis-hero__search {
+      margin-top: 0.625rem;
+    }
+
+    .servis-hero__title {
+      font-size: clamp(22px, 2.25vw, 31px);
+    }
+
+    .servis-hero__subtitle {
+      max-width: 43vw;
+      margin-top: 8px;
+      font-size: 15px;
+    }
+
+    .home-hero-v2__stats > div {
+      margin-top: 12px;
     }
   }
 
@@ -1752,5 +1802,24 @@ button {
     display: block;
     max-width: 100%;
     overflow-x: auto;
+  }
+}
+
+
+/* Поля підказок у спільному рядку пошуку банера. */
+@media (min-width: 1024px) {
+  .servis-hero__search input[role="combobox"] {
+    min-height: 46px;
+    padding-block: 0.5rem;
+    padding-right: 0.75rem;
+    border-radius: 2rem;
+  }
+
+  .servis-hero__search input[role="combobox"]:not([aria-invalid="true"]) {
+    border-color: transparent;
+  }
+
+  .servis-hero__search input[role="combobox"]:not(:placeholder-shown) {
+    padding-right: 3rem;
   }
 }

@@ -335,3 +335,47 @@ func TestHomePage_svitAboutSetting(t *testing.T) {
 		t.Fatal("the /svit setting must not affect the home page block")
 	}
 }
+
+func TestHomePage_bannerIsolation(t *testing.T) {
+	e := newHomeEnv(t)
+	home := e.save(0, withTitle("Чернетка головної"))
+	const base = "/api/v1/admin/home/banners/"
+	rev := func(n int) map[string]int { return map[string]int{"revision": n} }
+	publish := func(page, alt string, revision int) {
+		t.Helper()
+		c := homepage.DefaultForPage(page)
+		img := &c.Blocks[0].Data.(*homepage.Hero).Image
+		img.Alt = alt
+		img.Mobile.Crop = &homepage.Crop{X: 20, Width: 500, Height: 300}
+		saved := decodeJSON[homeDraftView](t, e.call("PUT", base+page+"/draft", map[string]any{"revision": revision, "content": c}, 200).body)
+		if saved.Revision != revision+1 || saved.Content.Blocks[0].Data.(*homepage.Hero).Image.Mobile.Crop == nil {
+			t.Fatal("Змінилися координати або номер версії")
+		}
+		e.call("POST", base+page+"/publish", rev(saved.Revision), 200)
+	}
+	publish("svit", "Перше фото", 0)
+	publish("servis", "Кафе", 0)
+	publish("svit", "Друге фото", 1)
+	e.call("POST", base+"svit/publish", rev(1), 409)
+	history := decodeJSON[struct {
+		Items []homepage.Version `json:"items"`
+	}](t, e.call("GET", base+"svit/versions", nil, 200).body)
+	if len(history.Items) != 2 {
+		t.Fatal("Сторонні версії в історії")
+	}
+	restore := fmt.Sprintf("/versions/%d/restore", history.Items[1].ID)
+	e.call("POST", base+"servis"+restore, rev(1), 404)
+	draft := decodeJSON[homeDraftView](t, e.call("POST", base+"svit"+restore, rev(2), 200).body)
+	if draft.Content.Blocks[0].Data.(*homepage.Hero).Image.Alt != "Перше фото" || draft.Status != "draft" {
+		t.Fatal("Не відновлено чернетку")
+	}
+	for page, alt := range map[string]string{"svit": "Друге фото", "servis": "Кафе"} {
+		image := decodeJSON[homepage.Image](t, e.call("GET", homePublic+"/banners/"+page, nil, 200).body)
+		if image.Alt != alt || image.Mobile.OriginalURL != "" || image.Mobile.Crop != nil {
+			t.Fatalf("Публічний банер %s: %+v", page, image)
+		}
+	}
+	if got := e.draft(); got.Revision != home.Revision || got.Status != "draft" || heroTitle(got.Content.Blocks) != "Чернетка головної" {
+		t.Fatal("Змінилася головна")
+	}
+}

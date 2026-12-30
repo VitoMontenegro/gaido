@@ -38,3 +38,7 @@ export function homeImageSources(image: HomeImage): { desktop: HomePhotoSource; 
   const separate = image.mobile.url && image.mobile !== main
   return { desktop: photoSource(main), phone: separate ? photoSource(image.mobile) : null }
 }
+
+/** Межа відповідає розташуванню тексту в банері. Для плиток лишається 768 px. */
+export const BANNER_PHONE_MEDIA = '(width < 1024px)'
+export const BANNER_DESKTOP_MEDIA = '(min-width: 1024px)'

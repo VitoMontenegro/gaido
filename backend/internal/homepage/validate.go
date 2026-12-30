@@ -215,6 +215,14 @@ func (v *validator) photo(p *Photo, field string) {
 	if !mediaKeyRe.MatchString(p.URL) && !staticRe.MatchString(p.URL) && !external {
 		v.fail(field+".url", "bad_image", "Завантажте фото або вкажіть адресу з https://")
 	}
+	if p.OriginalURL != "" || p.Crop != nil {
+		if v.blockType != TypeHero || !(mediaKeyRe.MatchString(p.OriginalURL) || staticRe.MatchString(p.OriginalURL) || (strings.HasPrefix(p.OriginalURL, "https://") && validLink(p.OriginalURL))) {
+			v.fail(field+".url", "bad_image", "Перевірте адресу оригіналу")
+		}
+		if c := p.Crop; c != nil && (c.X < 0 || c.Y < 0 || c.Width <= 0 || c.Height <= 0 || c.X > 100000-c.Width || c.Y > 100000-c.Height) {
+			v.fail(field+".url", "bad_crop", "Перевірте розміри рамки")
+		}
+	}
 	if p.FocusX < 0 || p.FocusX > 100 || p.FocusY < 0 || p.FocusY > 100 {
 		v.fail(field, "bad_focus", "Точка фокуса має бути в межах фото")
 	}
@@ -233,7 +241,7 @@ func (v *validator) imageReady(img Image, field string) {
 	}
 	v.required(img.Desktop.URL, field+".desktop.url", "Додайте фото для компʼютера")
 	v.required(img.Alt, field+".alt", "Додайте опис фото")
-	for _, p := range []struct{ name, url string }{{"desktop", img.Desktop.URL}, {"mobile", img.Mobile.URL}} {
+	for _, p := range []struct{ name, url string }{{"desktop", img.Desktop.URL}, {"mobile", img.Mobile.URL}, {"desktop", img.Desktop.OriginalURL}, {"mobile", img.Mobile.OriginalURL}} {
 		if v.mediaExists != nil && mediaKeyRe.MatchString(p.url) && !v.mediaExists(p.url) {
 			v.fail(field+"."+p.name+".url", "missing_file", "Файл фото не знайдено, завантажте його ще раз")
 		}
@@ -482,4 +490,34 @@ func (f *Footer) ready(v *validator) {
 	v.itemID = ""
 	v.linksReady(f.Contacts.Links)
 	v.linksReady(f.Legal)
+}
+
+// У розділах редактор керує лише фото. Заголовок, пошук і меню належать самій сторінці.
+func (c *Content) CleanForPage(page string) []FieldError {
+	if page == "" {
+		return c.Clean()
+	}
+	v := &validator{blockID: TypeHero, blockType: TypeHero}
+	if len(c.Blocks) != 1 || c.Blocks[0].ID != TypeHero || c.Blocks[0].Type != TypeHero || c.Blocks[0].Data == nil {
+		v.fail("image", "bad_banner", "Вкажіть один банер сторінки")
+		return v.errs
+	}
+	img := c.Blocks[0].Data.(*Hero).Image
+	v.image(&img, "image")
+	*c = DefaultForPage(page)
+	c.Blocks[0].Data.(*Hero).Image = img
+	return v.errs
+}
+
+func (c Content) ReadyForPage(page string, exists func(string) bool) []FieldError {
+	if page == "" {
+		return c.Ready(exists)
+	}
+	v := &validator{blockID: TypeHero, blockType: TypeHero, mediaExists: exists}
+	img := c.Blocks[0].Data.(*Hero).Image
+	if img.Desktop.URL == "" && img.Mobile.URL == "" {
+		v.fail("image.desktop.url", "required", "Додайте фото для компʼютера")
+	}
+	v.imageReady(img, "image")
+	return v.errs
 }

@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatApiError } from '@gaido/api-client/api/client'
-import { getHomeConflict, getHomeFieldErrors, homeAdminApi } from '@gaido/api-client/api/home'
+import { getHomeConflict, getHomeFieldErrors, homeAdminApi, pageEditorApi } from '@gaido/api-client/api/home'
 import { getApiErrorCode } from '@gaido/api-client/api/http'
 import { queryKeys } from '@gaido/api-client/api/queryKeys'
-import type { HomeBlock, HomeConflict, HomeDraft, HomeFieldError, HomePageContent, HomeVersion } from '@gaido/api-client/api/types/home'
+import type { BannerPage, HomeBlock, HomeConflict, HomeDraft, HomeFieldError, HomePageContent, HomeVersion } from '@gaido/api-client/api/types/home'
 import { cn } from '@gaido/ui-primitives/cn'
 import { useSaveNotification } from '@gaido/ui-primitives/SaveNotification'
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard'
 import { blockName, blockState, closedSections, errorKey, errorPlace, FOOTER_ID, HEADER_ID, isStaleError, mergeContent, moveItem, sameContent, type BlockState } from '../../lib/homeEditor'
 import { BlockForm, FooterForm, HeaderForm } from './BlockForm'
 import { EditorContext, fieldId, ScopeContext } from './context'
+import HomePhotoField, { PHOTO_SPECS } from './HomePhotoField'
 import HomePreview from './HomePreview'
 import HomeVersions, { formatMoment } from './HomeVersions'
 import SortableList from './SortableList'
@@ -24,27 +25,27 @@ const STATE_LABEL: Record<BlockState, string> = {
   empty: 'Не видно: нічого показати',
 }
 const STATUS_LABEL: Record<HomeDraft['status'], string> = {
-  default: 'На сайті стандартні тексти',
+  default: 'На сайті стандартний вміст',
   published: 'Опубліковано, чернетки немає',
   draft: 'Є чернетка, яку ще не опубліковано',
 }
 
 /** Незбережені правки переживають перезавантаження, вихід із редактора й повторний вхід у цій вкладці. */
-const STASH_KEY = 'gaido-home-editor'
+const PAGE_NAMES = { home: 'Головна', svit: 'Світ', servis: 'Сервіси' }
 type Stash = { revision: number; base: HomePageContent; content: HomePageContent }
 
-function readStash(): Stash | null {
+function readStash(key: string): Stash | null {
   try {
-    const stash = JSON.parse(sessionStorage.getItem(STASH_KEY) ?? 'null') as Stash | null
+    const stash = JSON.parse(sessionStorage.getItem(key) ?? 'null') as Stash | null
     return stash?.content?.blocks && stash.base?.blocks ? stash : null
   } catch {
     return null
   }
 }
-function writeStash(stash: Stash | null) {
+function writeStash(key: string, stash: Stash | null) {
   try {
-    if (stash) sessionStorage.setItem(STASH_KEY, JSON.stringify(stash))
-    else sessionStorage.removeItem(STASH_KEY)
+    if (stash) sessionStorage.setItem(key, JSON.stringify(stash))
+    else sessionStorage.removeItem(key)
   } catch {
     // Сховище заборонене або повне: лишається попередження про незбережені зміни.
   }
@@ -89,7 +90,10 @@ function SvitAboutToggle() {
   )
 }
 
-export default function HomeEditor() {
+export default function HomeEditor({ page }: { page: BannerPage }) {
+  const api = useMemo(() => pageEditorApi(page), [page])
+  const stashKey = page === 'home' ? 'gaido-home-editor' : `gaido-home-editor-${page}`
+  const bannerOnly = page !== 'home'
   const notify = useSaveNotification()
   const qc = useQueryClient()
   const [draft, setDraft] = useState<HomeDraft | null>(null)
@@ -116,8 +120,8 @@ export default function HomeEditor() {
   const load = useCallback(async () => {
     setLoadError('')
     try {
-      const fresh = await homeAdminApi.draft()
-      const stash = readStash()
+      const fresh = await api.draft()
+      const stash = readStash(stashKey)
       setErrors(fresh.problems)
       if (stash && !sameContent(stash.content, fresh.content)) {
         // Стара revision: якщо хтось уже зберіг своє, сервер відповість конфліктом, і правки зведуться.
@@ -125,19 +129,19 @@ export default function HomeEditor() {
         setContent(stash.content)
         setNote('Відновлено незбережені зміни з цієї вкладки.')
       } else {
-        writeStash(null)
+        writeStash(stashKey, null)
         setDraft(fresh)
         setContent(fresh.content)
       }
     } catch (e) {
       setLoadError(formatApiError(e))
     }
-  }, [])
+  }, [api, stashKey])
   useEffect(() => { void load() }, [load])
 
   useEffect(() => {
-    if (draft && content) writeStash(dirty ? { revision: draft.revision, base: draft.content, content } : null)
-  }, [draft, content, dirty])
+    if (draft && content) writeStash(stashKey, dirty ? { revision: draft.revision, base: draft.content, content } : null)
+  }, [draft, content, dirty, stashKey])
 
   // Після «Редагувати» фокус іде на заголовок форми, а після повернення — на ту саму кнопку.
   useEffect(() => {
@@ -181,11 +185,11 @@ export default function HomeEditor() {
       <div className="card space-y-3">
         {loadError ? (
           <>
-            <p role="alert" className="text-red-700">Не вдалося завантажити головну: {loadError}</p>
+            <p role="alert" className="text-red-700">Не вдалося завантажити сторінку: {loadError}</p>
             <button type="button" className="btn-primary" onClick={() => void load()}>Спробувати ще раз</button>
           </>
         ) : (
-          <p className="text-muted">Завантаження головної…</p>
+          <p className="text-muted">Завантаження сторінки…</p>
         )}
       </div>
     )
@@ -223,7 +227,7 @@ export default function HomeEditor() {
   }
 
   const saveDraft = async () => {
-    const next = await homeAdminApi.saveDraft(draft.revision, content)
+    const next = await api.saveDraft(draft.revision, content)
     accept(next, content)
     return next
   }
@@ -239,13 +243,13 @@ export default function HomeEditor() {
   })
 
   const publish = () => {
-    if (!window.confirm('Опублікувати головну? Зміни одразу побачать усі відвідувачі.')) return
+    if (!window.confirm(`Опублікувати зміни на сторінці «${PAGE_NAMES[page]}»? Їх одразу побачать усі відвідувачі.`)) return
     void run('publish', async () => {
       const saved = dirty ? await saveDraft() : draft
-      accept(await homeAdminApi.publish(saved.revision), saved.content)
-      void qc.invalidateQueries({ queryKey: queryKeys.home })
-      void qc.invalidateQueries({ queryKey: queryKeys.adminHomeVersions })
-      notify('Головну опубліковано.')
+      accept(await api.publish(saved.revision), saved.content)
+      void qc.invalidateQueries({ queryKey: bannerOnly ? queryKeys.banner(page) : queryKeys.home })
+      void qc.invalidateQueries({ queryKey: queryKeys.adminHomeVersions(page) })
+      notify(`Зміни на сторінці «${PAGE_NAMES[page]}» опубліковано.`)
     })
   }
 
@@ -253,7 +257,7 @@ export default function HomeEditor() {
     const loses = dirty ? 'Незбережені зміни та поточну чернетку буде замінено.' : draft.status === 'draft' ? 'Поточну чернетку буде замінено.' : ''
     if (!window.confirm([`Відновити версію від ${formatMoment(version.published_at)} у чернетку?`, loses].filter(Boolean).join('\n\n'))) return
     void run('restore', async () => {
-      accept(await homeAdminApi.restore(version.id, draft.revision))
+      accept(await api.restore(version.id, draft.revision))
       setView({ kind: 'list' })
       setNote('Версію відновлено в чернетку. Перевірте її та опублікуйте.')
       notify('Версію відновлено в чернетку.')
@@ -262,7 +266,7 @@ export default function HomeEditor() {
 
   /** Після конфлікту: беремо чужу чернетку й накладаємо на неї свої правки. */
   const merge = () => run('merge', async () => {
-    const theirs = await homeAdminApi.draft()
+    const theirs = await api.draft()
     const { content: merged, overlaps } = mergeContent(draft.content, content, theirs.content)
     setDraft(theirs)
     setContent(merged)
@@ -278,7 +282,7 @@ export default function HomeEditor() {
   const takeTheirs = () => {
     if (dirty && !window.confirm('Відкинути ваші зміни та взяти збережене іншим редактором?')) return
     void run('merge', async () => {
-      accept(await homeAdminApi.draft())
+      accept(await api.draft())
       setNote('Завантажено останню збережену чернетку.')
     })
   }
@@ -286,7 +290,7 @@ export default function HomeEditor() {
   const discard = () => {
     if (!window.confirm('Скасувати всі незбережені зміни?')) return
     // Не з памʼяті: відновлені зміни могли початися зі старішої чернетки.
-    writeStash(null)
+    writeStash(stashKey, null)
     setNote('')
     setConflict(null)
     void load()
@@ -356,7 +360,7 @@ export default function HomeEditor() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2 border-t border-divider pt-3">
-            <button type="button" className={cn(view.kind === 'list' || view.kind === 'edit' ? 'btn-primary' : 'btn-secondary', 'text-sm')} onClick={backToList}>Блоки</button>
+            <button type="button" className={cn(view.kind === 'list' || view.kind === 'edit' ? 'btn-primary' : 'btn-secondary', 'text-sm')} onClick={backToList}>{bannerOnly ? 'Банер' : 'Блоки'}</button>
             <button type="button" className={cn(view.kind === 'preview' ? 'btn-primary' : 'btn-secondary', 'text-sm')} disabled={Boolean(busy)} onClick={() => void preview()}>
               {dirty ? 'Зберегти й переглянути' : 'Передперегляд'}
             </button>
@@ -366,7 +370,7 @@ export default function HomeEditor() {
 
         {conflict && (
           <div role="alert" className="card space-y-3 border-amber-300 bg-amber-50">
-            <p className="font-medium">Головну вже змінив інший редактор або інша вкладка</p>
+            <p className="font-medium">Сторінку вже змінив інший редактор або інша вкладка</p>
             <p className="text-sm">
               {conflict.author && `Автор змін: ${conflict.author}. `}
               {conflict.updated_at && `Час: ${formatMoment(conflict.updated_at)}. `}
@@ -398,7 +402,22 @@ export default function HomeEditor() {
           </section>
         )}
 
-        {view.kind === 'list' && (
+        {bannerOnly && (view.kind === 'list' || view.kind === 'edit') && content.blocks.map((hero) => (
+          hero.type === 'hero' && (
+            <ScopeContext.Provider key={hero.id} value={{ blockId: hero.id, itemId: '' }}>
+              <div className="card space-y-4">
+                <h2 className="section-title-sm">Банер «{PAGE_NAMES[page]}»</h2>
+                <HomePhotoField
+                  image={hero.data.image}
+                  spec={PHOTO_SPECS[page]}
+                  onChange={(image) => setBlock({ ...hero, data: { ...hero.data, image } })}
+                />
+              </div>
+            </ScopeContext.Provider>
+          )
+        ))}
+
+        {!bannerOnly && view.kind === 'list' && (
           <>
             <div className="card space-y-3">
               <div>
@@ -452,7 +471,7 @@ export default function HomeEditor() {
           </>
         )}
 
-        {view.kind === 'edit' && (
+        {!bannerOnly && view.kind === 'edit' && (
           <div className="card space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 ref={headingRef} tabIndex={-1} className="section-title-sm outline-none">{blockName(view.id)}</h2>
@@ -469,10 +488,10 @@ export default function HomeEditor() {
         {view.kind === 'preview' && (
           <div className="card">
             {dirty && <p className="mb-3 text-sm text-amber-900">Тут збережена чернетка. Щоб побачити останні зміни, натисніть «Зберегти й переглянути».</p>}
-            <HomePreview draft={draft} />
+            <HomePreview page={page} draft={draft} />
           </div>
         )}
-        {view.kind === 'versions' && <div className="card"><HomeVersions busy={Boolean(busy)} onRestore={restore} /></div>}
+        {view.kind === 'versions' && <div className="card"><HomeVersions page={page} busy={Boolean(busy)} onRestore={restore} /></div>}
       </div>
     </EditorContext.Provider>
   )

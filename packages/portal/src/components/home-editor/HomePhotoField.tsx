@@ -8,11 +8,19 @@ import { TextField } from './fields'
 import { useField } from './context'
 
 type Slot = PhotoSize & { aspect: number }
-export type PhotoSpec = { desktop: Slot; phone: Slot }
+export type PhotoSpec = { desktop: Slot; phone: Slot; banner?: boolean }
+
+const bannerSpec = (width: number, height: number): PhotoSpec => ({
+  banner: true,
+  desktop: { aspect: 3, minWidth: 1920, maxWidth: 2560 },
+  phone: { aspect: width / height, minWidth: Math.min(1080, width), maxWidth: 1600 },
+})
 
 /** Пропорції — як у місць на сторінці; ширини — вимоги до банера й плиток з дорожньої карти. */
 export const PHOTO_SPECS = {
-  hero: { desktop: { aspect: 2, minWidth: 1920, maxWidth: 2560 }, phone: { aspect: 584 / 251, minWidth: 1080, maxWidth: 1600 } },
+  hero: bannerSpec(1448, 622),
+  svit: bannerSpec(1000, 724),
+  servis: bannerSpec(1100, 724),
   tile: { desktop: { aspect: 308 / 172, minWidth: 900, maxWidth: 1400 }, phone: { aspect: 308 / 172, minWidth: 480, maxWidth: 900 } },
   about: { desktop: { aspect: 5 / 4, minWidth: 1200, maxWidth: 1800 }, phone: { aspect: 5 / 4, minWidth: 900, maxWidth: 1400 } },
 } satisfies Record<string, PhotoSpec>
@@ -118,9 +126,20 @@ export default function HomePhotoField({ image, spec, onChange, note }: Props) {
     onChange({ ...image, [slot]: url ? { ...EMPTY, url } : EMPTY })
   }
 
+  const desktopOriginal = image.desktop.original_url || image.desktop.url
+  const bannerField = (slot: 'desktop' | 'mobile') => spec.banner ? {
+    photo: image[slot],
+    desktopOriginal,
+    onSave: (photo: HomePhoto) => {
+      const field = slot === 'desktop' ? desktopField : phoneField
+      field.touch()
+      onChange({ ...image, [slot]: photo })
+    },
+  } : undefined
+
   const loadDesktop = async () => {
     if (original.current?.url === image.desktop.url) return original.current.file
-    const res = await fetch(homePhotoSrc(image.desktop.url))
+    const res = await fetch(homePhotoSrc(desktopOriginal))
     if (!res.ok) throw new Error(String(res.status))
     const blob = await res.blob()
     return new File([blob], 'photo', { type: blob.type })
@@ -140,6 +159,7 @@ export default function HomePhotoField({ image, spec, onChange, note }: Props) {
           cropAspect={spec.desktop.aspect}
           maxBytes={6 * 1024 * 1024}
           size={spec.desktop}
+          banner={bannerField('desktop')}
           send={homeAdminApi.uploadPhoto}
           onFile={(file) => { picked.current = file }}
           inputId={desktopField.id}
@@ -159,6 +179,7 @@ export default function HomePhotoField({ image, spec, onChange, note }: Props) {
           cropAspect={spec.phone.aspect}
           maxBytes={6 * 1024 * 1024}
           size={spec.phone}
+          banner={bannerField('mobile')}
           send={homeAdminApi.uploadPhoto}
           cropFrom={image.desktop.url ? { label: 'Вирізати кадр із фото для компʼютера', load: loadDesktop } : undefined}
           inputId={phoneField.id}

@@ -127,11 +127,20 @@ func (b *Block) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
+type Crop struct {
+	X      int `json:"x"`
+	Y      int `json:"y"`
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
 // Photo — файл (ключ із медіасховища, шлях /images/… або https) і точка фокуса у відсотках.
 type Photo struct {
-	URL    string `json:"url"`
-	FocusX int    `json:"focus_x"`
-	FocusY int    `json:"focus_y"`
+	OriginalURL string `json:"original_url,omitempty"`
+	Crop        *Crop  `json:"crop,omitempty"`
+	URL         string `json:"url"`
+	FocusX      int    `json:"focus_x"`
+	FocusY      int    `json:"focus_y"`
 }
 
 func (p *Photo) UnmarshalJSON(raw []byte) error {

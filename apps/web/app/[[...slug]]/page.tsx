@@ -19,7 +19,7 @@ function isPrivatePath(pathname: string) {
 export default async function CatchAllPage({ params }: Props) {
   const { slug } = await params
   const pathname = pathnameFromSlug(slug)
-  const [meta, homeHero] = await Promise.all([fetchPageMeta(pathname), pathname === '/' ? fetchHomeHero() : null])
+  const [meta, homeHero] = await Promise.all([fetchPageMeta(pathname), fetchHomeHero(pathname)])
   const noIndex = meta.found === false || Boolean(meta.no_index) || isPrivatePath(pathname)
   const collapsibleFaq = pathname === '/vezu'
 

@@ -92,7 +92,7 @@ function HomePageLoading() {
     <>
       <Seo title={homeSeoTitle()} path="/" />
       <div
-        className="home-hero-v2 relative h-[40rem] animate-pulse min-[1023.02px]:h-[clamp(31.5rem,29vw,36rem)]"
+        className="home-hero-v2 relative h-[40rem] animate-pulse lg:h-[clamp(390px,34vw,502px)]"
         aria-busy="true"
         aria-label="Завантаження головної сторінки"
       />
@@ -226,13 +226,13 @@ export default function GuidesHomePage() {
         eyebrow={(content.hero_title ?? '').trim() || undefined}
         subtitle={(content.hero_subtitle ?? '').trim()}
         stats={excursionStats && guidesSummary?.total != null ? (
-          <div className="mt-6 grid w-full max-w-2xl grid-cols-3 gap-2 [text-shadow:none] sm:gap-8 md:mt-8" aria-label="Gaido UA у цифрах">
+          <div className="mt-6 grid w-full max-w-2xl grid-cols-3 gap-2 [text-shadow:none] sm:gap-6 lg:mt-4" aria-label="Gaido UA у цифрах">
             {[
               { value: guidesSummary.total, label: 'гідів', icon: UserGroupIcon },
               { value: excursionStats.cities, label: 'міст', icon: MapPinIcon },
               { value: directoryLoading ? '—' : countries.length >= 5 ? `${Math.floor(countries.length / 5) * 5}+` : String(countries.length), label: 'країн', icon: MapIcon },
             ].map(({ value, label, icon: Icon }) => (
-              <div key={label} className="min-w-0 rounded-2xl border border-frame bg-white px-2 py-2 sm:py-4 text-center sm:px-4 sm:py-3">
+              <div key={label} className="min-w-0 rounded-2xl border border-frame bg-white px-2 py-2 text-center sm:px-4">
                 <div className="flex items-center justify-center gap-2">
                   <Icon className="h-5 w-5 shrink-0 text-teal sm:h-6 sm:w-6" aria-hidden />
                   <span className="text-2xl font-semibold leading-tight tabular-nums text-ink sm:text-3xl">{typeof value === 'number' ? roundedCount(value) : value}</span>

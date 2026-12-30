@@ -29,8 +29,8 @@ const (
 )
 
 var (
-	errHomeInvalid  = apperrors.New("HOME_INVALID", "Перевірте виділені поля головної сторінки", 422)
-	errHomeConflict = apperrors.New("REVISION_CONFLICT", "Головну сторінку вже змінив інший редактор. Оновіть сторінку, щоб побачити його правки", 409)
+	errHomeInvalid  = apperrors.New("HOME_INVALID", "Перевірте виділені поля сторінки", 422)
+	errHomeConflict = apperrors.New("REVISION_CONFLICT", "Сторінку вже змінив інший редактор. Оновіть сторінку, щоб побачити його правки", 409)
 	errHomeNoDraft  = apperrors.New("HOME_NO_DRAFT", "Немає змін для публікації", 409)
 )
 
@@ -119,13 +119,27 @@ func (h *Handlers) homeMediaExists(key string) bool {
 	return err == nil
 }
 
+func (h *Handlers) GetBanner(w http.ResponseWriter, r *http.Request) {
+	page := chi.URLParam(r, "page")
+	version, err := h.HomePage.ForPage(page).Published(r.Context())
+	if err != nil {
+		h.serverError(w, r, "banner load failed", err)
+		return
+	}
+	content := homepage.DefaultForPage(page)
+	if version != nil {
+		content = version.Content
+	}
+	h.writeHomeJSON(w, r, content.Public().Blocks[0].Data.(*homepage.Hero).Image)
+}
+
 func (h *Handlers) writeHomeDraft(w http.ResponseWriter, r *http.Request, v *homepage.Version) {
-	out := homeDraftPayload{Status: "default", Content: homepage.Default()}
+	out := homeDraftPayload{Status: "default", Content: homepage.DefaultForPage(chi.URLParam(r, "page"))}
 	if v != nil {
 		out = homeDraftPayload{Status: v.Status, Revision: v.Revision, Author: v.Author, UpdatedAt: &v.UpdatedAt, Content: v.Content}
 	}
 	out.Preview = out.Content.Public()
-	out.Problems = out.Content.Ready(h.homeMediaExists)
+	out.Problems = out.Content.ReadyForPage(chi.URLParam(r, "page"), h.homeMediaExists)
 	if out.Problems == nil {
 		out.Problems = []homepage.FieldError{}
 	}
@@ -134,7 +148,7 @@ func (h *Handlers) writeHomeDraft(w http.ResponseWriter, r *http.Request, v *hom
 }
 
 func (h *Handlers) AdminGetHomeDraft(w http.ResponseWriter, r *http.Request) {
-	v, err := h.HomePage.Current(r.Context())
+	v, err := h.HomePage.ForPage(chi.URLParam(r, "page")).Current(r.Context())
 	if err != nil {
 		h.serverError(w, r, "home draft load failed", err)
 		return
@@ -163,7 +177,7 @@ func (h *Handlers) homeEditError(w http.ResponseWriter, r *http.Request, msg str
 		response.Error(w, r, invalid)
 	case errors.Is(err, homepage.ErrConflict):
 		// Хто й коли змінив — підказка редактору; без неї конфлікт лишається конфліктом.
-		if cur, curErr := h.HomePage.Current(r.Context()); curErr == nil && cur != nil {
+		if cur, curErr := h.HomePage.ForPage(chi.URLParam(r, "page")).Current(r.Context()); curErr == nil && cur != nil {
 			response.Error(w, r, errHomeConflict.WithDetails(map[string]any{
 				"revision": cur.Revision, "author": cur.Author, "updated_at": cur.UpdatedAt,
 			}))
@@ -193,11 +207,11 @@ func (h *Handlers) AdminSaveHomeDraft(w http.ResponseWriter, r *http.Request) {
 	if !decodeHomeBody(w, r, &req, &req.Revision) {
 		return
 	}
-	if errs := req.Content.Clean(); len(errs) > 0 {
+	if errs := req.Content.CleanForPage(chi.URLParam(r, "page")); len(errs) > 0 {
 		response.Error(w, r, homeInvalid(errs))
 		return
 	}
-	v, err := h.HomePage.SaveDraft(r.Context(), middleware.UserIDFromContext(r.Context()), *req.Revision, req.Content)
+	v, err := h.HomePage.ForPage(chi.URLParam(r, "page")).SaveDraft(r.Context(), middleware.UserIDFromContext(r.Context()), *req.Revision, req.Content)
 	if err != nil {
 		h.homeEditError(w, r, "home draft save failed", err)
 		return
@@ -214,12 +228,16 @@ func (h *Handlers) AdminPublishHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	check := func(c homepage.Content) error {
-		if errs := append(c.Clean(), c.Ready(h.homeMediaExists)...); len(errs) > 0 {
+		page := chi.URLParam(r, "page")
+		if errs := c.CleanForPage(page); len(errs) > 0 {
+			return homeInvalid(errs)
+		}
+		if errs := c.ReadyForPage(page, h.homeMediaExists); len(errs) > 0 {
 			return homeInvalid(errs)
 		}
 		return nil
 	}
-	v, err := h.HomePage.Publish(r.Context(), middleware.UserIDFromContext(r.Context()), *req.Revision, check)
+	v, err := h.HomePage.ForPage(chi.URLParam(r, "page")).Publish(r.Context(), middleware.UserIDFromContext(r.Context()), *req.Revision, check)
 	if err != nil {
 		h.homeEditError(w, r, "home publish failed", err)
 		return
@@ -229,7 +247,7 @@ func (h *Handlers) AdminPublishHome(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) AdminListHomeVersions(w http.ResponseWriter, r *http.Request) {
-	items, err := h.HomePage.Versions(r.Context(), homeVersionLimit)
+	items, err := h.HomePage.ForPage(chi.URLParam(r, "page")).Versions(r.Context(), homeVersionLimit)
 	if err != nil {
 		h.serverError(w, r, "home versions load failed", err)
 		return
@@ -249,7 +267,7 @@ func (h *Handlers) AdminRestoreHomeVersion(w http.ResponseWriter, r *http.Reques
 	if !decodeHomeBody(w, r, &req, &req.Revision) {
 		return
 	}
-	v, err := h.HomePage.Restore(r.Context(), middleware.UserIDFromContext(r.Context()), *req.Revision, id)
+	v, err := h.HomePage.ForPage(chi.URLParam(r, "page")).Restore(r.Context(), middleware.UserIDFromContext(r.Context()), *req.Revision, id)
 	if err != nil {
 		h.homeEditError(w, r, "home restore failed", err)
 		return
@@ -292,7 +310,7 @@ func (h *Handlers) AdminUploadHomePhoto(w http.ResponseWriter, r *http.Request) 
 	r.Body = http.MaxBytesReader(w, r.Body, h.Cfg.MediaMaxUploadBytes+homeBodyLimit)
 	file, header, err := r.FormFile("file")
 	if err != nil {
-		response.Error(w, r, apperrors.New("VALIDATION_ERROR", "upload failed", 400))
+		response.Error(w, r, apperrors.New("VALIDATION_ERROR", "Не вдалося завантажити фото", 400))
 		return
 	}
 	defer file.Close()

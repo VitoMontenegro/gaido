@@ -9,7 +9,8 @@ export const queryKeys = {
   homeFeed: ['home', 'feed'] as const,
   /** Дані редактора головної: не під 'home', щоб публікація їх не скидала. */
   adminHomeFeed: (revision: number) => ['admin-home', 'feed', revision] as const,
-  adminHomeVersions: ['admin-home', 'versions'] as const,
+  adminHomeVersions: (page: string) => ['admin-home', 'versions', page] as const,
+  banner: (page: string) => ['banner', page] as const,
   adminHomeSettings: ['admin-home', 'settings'] as const,
   favorites: ['favorites'] as const,
   reviews: (params: Record<string, string>) => ['reviews', params] as const,

@@ -4,6 +4,8 @@ import { PlacePagesEditor } from './PlacePagesEditor'
 
 const PAGES = [
   { id: 'home', label: 'Головна' },
+  { id: 'svit', label: 'Світ' },
+  { id: 'servis', label: 'Сервіси' },
   { id: 'places', label: 'Країни та міста' },
 ] as const
 
@@ -26,7 +28,7 @@ export default function AdminSitePages() {
           </button>
         ))}
       </nav>
-      {page === 'home' ? <HomeEditor /> : <PlacePagesEditor />}
+      {page === 'places' ? <PlacePagesEditor /> : <HomeEditor key={page} page={page} />}
     </div>
   )
 }

@@ -90,6 +90,7 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 
 		api.Get("/site", h.GetSite)
 		api.Get("/home", h.GetHomePage)
+		api.Get("/home/banners/{page:svit|servis}", h.GetBanner)
 		api.Get("/home/feed", h.GetHomeFeed)
 		api.Get("/seo/page-meta", h.GetSpaPageMetaJSON)
 		api.Get("/seo/profile-alias", h.ProfileAliasLookup)
@@ -417,6 +418,13 @@ func NewRouter(cfg config.Config, log *slog.Logger, h *handlers.Handlers) http.H
 			ar.Post("/admin/auth/clear-rate-limit", h.AdminClearLoginRateLimit)
 			ar.Get("/admin/site-content", h.AdminGetSiteContent)
 			ar.Put("/admin/site-content", h.AdminSetSiteContent)
+			ar.Route("/admin/home/banners/{page:svit|servis}", func(b chi.Router) {
+				b.Get("/draft", h.AdminGetHomeDraft)
+				b.Put("/draft", h.AdminSaveHomeDraft)
+				b.Post("/publish", h.AdminPublishHome)
+				b.Get("/versions", h.AdminListHomeVersions)
+				b.Post("/versions/{id}/restore", h.AdminRestoreHomeVersion)
+			})
 			ar.Get("/admin/home/draft", h.AdminGetHomeDraft)
 			ar.Put("/admin/home/draft", h.AdminSaveHomeDraft)
 			ar.Post("/admin/home/publish", h.AdminPublishHome)

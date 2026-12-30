@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { userDisplayName } from '@gaido/api-client/api/auth'
+import { getAccessToken } from '@gaido/api-client/api/http'
 import { useMe, useHasRole } from '@gaido/api-client/hooks/useAuth'
+import { MobileMenuButton, MobileMenuPanel } from '@gaido/ui-primitives/MobileMenu'
 import { cn } from '@gaido/ui-primitives/cn'
-import { SectionTopNav } from '@gaido/ui-primitives/SectionTopNav'
+import { useSectionHeader } from '@gaido/ui-primitives/useSectionHeader'
+import { SectionTopNav, sectionLinksExcept } from '@gaido/ui-primitives/SectionTopNav'
+import UserAvatar from '@gaido/ui-primitives/UserAvatar'
+import AccountExitButton from '@gaido/ui-primitives/AccountExitButton'
 import BrandLogo from './BrandLogo'
 
 const VEZU_NAV = [
@@ -30,46 +36,24 @@ function navActive(pathname: string, to: string): boolean {
   return pathname === to || pathname.startsWith(`${to}/`)
 }
 
-function MenuIcon({ open }: { open: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      {open ? (
-        <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
-      ) : (
-        <>
-          <path strokeLinecap="round" d="M4 7h16" />
-          <path strokeLinecap="round" d="M4 12h16" />
-          <path strokeLinecap="round" d="M4 17h16" />
-        </>
-      )}
-    </svg>
-  )
-}
-
 export default function TransportHeader() {
-  const { data: me } = useMe()
+  const { data: me, isLoading } = useMe()
   const isAdmin = useHasRole('ROLE_ADMIN')
   const isModerator = useHasRole('ROLE_MODERATOR')
   const isStaff = isAdmin || isModerator
+  const authPending = isLoading && !!getAccessToken()
+  const cabinetHref = me ? accountHref(me.roles) : '/login'
+  const profileName = me ? userDisplayName(me) : ''
   const location = useLocation()
   const ride = addRideTarget(me)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const homeOverlay = location.pathname === '/'
-  const solidHeader = !homeOverlay || scrolled
+  const { mobile, showSections, solidHeader } = useSectionHeader(homeOverlay, 851)
 
   useEffect(() => {
     setMenuOpen(false)
   }, [location.pathname])
-
-  useEffect(() => {
-    if (!homeOverlay) return
-    const onScroll = () => setScrolled(window.scrollY > 16)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [homeOverlay])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -94,15 +78,17 @@ export default function TransportHeader() {
       <header
         className={cn(
           'site-header fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300',
-          solidHeader
-            ? 'border-b border-divider/80 bg-page/95 shadow-sm backdrop-blur-md'
-            : 'border-b border-transparent bg-transparent',
+          mobile
+            ? 'border-b border-divider/80 bg-surface shadow-sm'
+            : solidHeader
+              ? 'border-b border-divider/80 bg-page/95 shadow-sm backdrop-blur-md'
+              : 'border-b border-transparent bg-transparent',
         )}
       >
         <div className="container-site">
-          {!solidHeader && (
+          {showSections && (
             // Від'ємний відступ: посилання мають 44px для натискання, а рядок меню лишається на місці.
-            <SectionTopNav current="transport" className="relative z-10 -mb-1.5 h-11 md:-mb-3" linkClassName="inline-flex min-h-11 min-w-11 items-center justify-center" />
+            <SectionTopNav lightBackground={mobile} current="transport" className="relative z-10 -mb-1.5 hidden h-11 sm:flex md:-mb-3" linkClassName="inline-flex min-h-11 min-w-11 items-center justify-center" />
           )}
           <div className="flex h-14 items-center gap-3 md:h-18 min-[961px]:gap-6">
             <BrandLogo compactOnMobile className="min-h-11" homeTo="/" variant={solidHeader ? 'default' : 'inverse'} />
@@ -139,13 +125,33 @@ export default function TransportHeader() {
                   Додати рейс
                 </Link>
               )}
-              {me ? (
-                <Link
-                  to={accountHref(me.roles)}
-                  className={cn('hidden min-h-11 py-2 sm:inline-flex', solidHeader ? 'btn-secondary' : 'btn-ghost text-white hover:bg-white/10')}
-                >
-                  {isStaff ? 'Адмін' : 'Кабінет'}
-                </Link>
+              {authPending ? (
+                <div
+                  className={cn(
+                    'h-9 w-9 animate-pulse rounded-full sm:w-24 sm:rounded-xl',
+                    solidHeader ? 'bg-sand-100/80' : 'bg-white/15',
+                  )}
+                  aria-hidden
+                />
+              ) : me ? (
+                <>
+                  <Link
+                    to={cabinetHref}
+                    className={cn(
+                      'inline-flex shrink-0 sm:hidden',
+                      !solidHeader && 'rounded-full ring-1 ring-white/30',
+                    )}
+                    aria-label={isStaff ? 'Панель адміністратора' : 'Особистий кабінет'}
+                  >
+                    <UserAvatar avatar={me.avatar_url} name={profileName} className="h-9 w-9" />
+                  </Link>
+                  <Link
+                    to={cabinetHref}
+                    className={cn('hidden min-h-11 py-2 sm:inline-flex', solidHeader ? 'btn-secondary' : 'btn-ghost text-white hover:bg-white/10')}
+                  >
+                    {isStaff ? 'Адмін' : 'Кабінет'}
+                  </Link>
+                </>
               ) : (
                 <Link
                   to="/login"
@@ -157,31 +163,18 @@ export default function TransportHeader() {
                   Вхід
                 </Link>
               )}
-              <button
-                ref={menuButtonRef}
-                type="button"
-                className={cn(
-                  'inline-flex h-11 w-11 items-center justify-center rounded-xl border transition min-[851px]:hidden',
-                  solidHeader
-                    ? 'border-border bg-surface text-ink hover:bg-tint'
-                    : 'border-white/25 bg-white/10 text-white hover:bg-white/20',
-                )}
-                aria-expanded={menuOpen}
-                aria-controls="mobile-nav"
-                aria-label={menuOpen ? 'Закрити меню' : 'Відкрити меню'}
-                onClick={() => setMenuOpen((v) => !v)}
-              >
-                <MenuIcon open={menuOpen} />
-              </button>
+              <MobileMenuButton ref={menuButtonRef} open={menuOpen} onToggle={() => setMenuOpen((v) => !v)} className="min-[851px]:hidden" />
             </div>
           </div>
         </div>
       </header>
-      {!homeOverlay && <div className="site-header-spacer h-14 shrink-0 md:h-18" aria-hidden />}
+      {(!homeOverlay || mobile) && (
+        <div className={cn('site-header-spacer h-14 shrink-0 md:h-18', homeOverlay && 'sm:h-[94px] md:h-26')} aria-hidden />
+      )}
       {menuOpen && (
         <div className="fixed inset-0 z-40 min-[851px]:hidden" role="presentation">
           <button type="button" className="absolute inset-0 bg-ink/25 backdrop-blur-[2px]" aria-label="Закрити меню" onClick={() => setMenuOpen(false)} />
-          <nav id="mobile-nav" className={cn('absolute inset-x-0 overflow-y-auto border-b border-divider bg-page px-5 py-4 shadow-[0_16px_40px_rgba(0,0,0,0.08)]', solidHeader ? 'top-14 max-h-[calc(100dvh-3.5rem)]' : 'top-[94px] max-h-[calc(100dvh-94px)] md:top-[104px] md:max-h-[calc(100dvh-104px)]')} aria-label="Мобільна навігація">
+          <MobileMenuPanel sections={showSections ? 'sm' : undefined}>
             <ul className="space-y-1">
               {VEZU_NAV.map((item) => (
                 <li key={item.to}>
@@ -189,7 +182,7 @@ export default function TransportHeader() {
                     to={item.to}
                     className={cn(
                       'flex min-h-11 items-center rounded-xl px-3 text-base font-medium transition',
-                      navActive(location.pathname, item.to) ? 'bg-teal-deep text-white' : 'text-ink hover:bg-tint',
+                      navActive(location.pathname, item.to) ? 'text-teal-deep' : 'text-ink hover:bg-tint',
                     )}
                   >
                     {item.label}
@@ -204,18 +197,35 @@ export default function TransportHeader() {
                 </li>
               )}
             </ul>
+            <div className={cn('mt-4 flex flex-wrap gap-4 border-t border-divider pt-4', showSections && 'sm:hidden')}>
+              {sectionLinksExcept('transport').map((item) => (
+                <a key={item.id} href={item.href()} className="py-2 font-medium text-ink">
+                  {item.label}
+                </a>
+              ))}
+            </div>
             <div className="mt-4 space-y-1 border-t border-divider pt-4">
-              {me ? (
-                <Link to={accountHref(me.roles)} className="flex min-h-11 items-center rounded-xl px-3 text-base font-medium text-ink transition hover:bg-tint">
-                  {isStaff ? 'Адмін' : 'Особистий кабінет'}
-                </Link>
+              {authPending ? (
+                <div className="h-11 animate-pulse rounded-xl bg-sand-100/80" aria-hidden />
+              ) : me ? (
+                <>
+                  <Link
+                    to={cabinetHref}
+                    className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-base font-medium text-ink transition hover:bg-tint"
+                  >
+                    <UserAvatar avatar={me.avatar_url} name={profileName} className="h-8 w-8 shrink-0" />
+                    <span>{isStaff ? 'Адмін' : 'Особистий кабінет'}</span>
+                  </Link>
+                  <p className="px-3 text-xs text-muted-light">{profileName}</p>
+                  <AccountExitButton onExit={() => setMenuOpen(false)} />
+                </>
               ) : (
                 <Link to="/login" className="flex min-h-11 items-center rounded-xl px-3 text-base font-medium text-ink transition hover:bg-tint">
                   Вхід
                 </Link>
               )}
             </div>
-          </nav>
+          </MobileMenuPanel>
         </div>
       )}
     </>

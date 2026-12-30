@@ -7,8 +7,10 @@ import { getAccessToken } from '@gaido/api-client/api/http'
 import { useMe, useHasRole } from '@gaido/api-client/hooks/useAuth'
 import BrandLogo from './BrandLogo'
 import UserAvatar from './UserAvatar'
+import { MobileMenuButton, MobileMenuPanel } from '@gaido/ui-primitives/MobileMenu'
 import { cn } from '@gaido/ui-primitives/cn'
-import { SectionTopNav } from '@gaido/ui-primitives/SectionTopNav'
+import { useSectionHeader } from '@gaido/ui-primitives/useSectionHeader'
+import { SectionTopNav, sectionLinksExcept } from '@gaido/ui-primitives/SectionTopNav'
 import { BellIcon as BellOutline } from '@heroicons/react/24/outline'
 import { useFavorites, useSyncGuestFavorites } from '@gaido/api-client/hooks/useFavorites'
 import NotificationBell from './NotificationBell'
@@ -26,22 +28,6 @@ const GUIDES_NAV = [
 
 const GUIDES_FORUM_NAV = { to: '/forums/gidam', label: 'Форум гідів' } as const
 
-function MenuIcon({ open }: { open: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      {open ? (
-        <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
-      ) : (
-        <>
-          <path strokeLinecap="round" d="M4 7h16" />
-          <path strokeLinecap="round" d="M4 12h16" />
-          <path strokeLinecap="round" d="M4 17h16" />
-        </>
-      )}
-    </svg>
-  )
-}
-
 function navActive(pathname: string, to: string): boolean {
   if (to === '/') {
     return pathname === '/' || pathname === '/guides' || pathname.startsWith('/guides/') || pathname.startsWith('/guide/')
@@ -57,7 +43,6 @@ export default function GuidesHeader() {
   const { data: me, isLoading } = useMe()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
   useSyncGuestFavorites()
   const { count } = useFavorites()
   const authPending = isLoading && !!getAccessToken()
@@ -74,19 +59,11 @@ export default function GuidesHeader() {
   const profileName = me ? (isGuide && guideDashboard?.display_name) || userDisplayName(me) : ''
   const profileAvatar = (isGuide ? guideDashboard?.avatar_url : undefined) || me?.avatar_url
   const homeOverlay = location.pathname === '/'
-  const solidHeader = !homeOverlay || scrolled
+  const { mobile, showSections, solidHeader } = useSectionHeader(homeOverlay, 1024)
 
   useEffect(() => {
     setMenuOpen(false)
   }, [location.pathname])
-
-  useEffect(() => {
-    if (!homeOverlay) return
-    const onScroll = () => setScrolled(window.scrollY > 16)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [homeOverlay])
 
   useEffect(() => {
     document.body.style.overflow = menuOpen ? 'hidden' : ''
@@ -100,13 +77,15 @@ export default function GuidesHeader() {
       <header
         className={cn(
           'site-header fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300',
-          solidHeader
-            ? 'border-b border-divider/80 bg-page/95 shadow-sm backdrop-blur-md'
-            : 'site-header--overlay border-b border-transparent bg-transparent',
+          mobile
+            ? 'border-b border-divider/80 bg-surface shadow-sm'
+            : solidHeader
+              ? 'border-b border-divider/80 bg-page/95 shadow-sm backdrop-blur-md'
+              : 'site-header--overlay border-b border-transparent bg-transparent banner-nav',
         )}
       >
         <div className="container-site">
-          {!solidHeader && <SectionTopNav current="guides" />}
+          {showSections && <SectionTopNav lightBackground={mobile} current="guides" className="relative z-10 -mb-1.5 hidden h-11 sm:flex md:-mb-3" />}
           <div className="flex h-14 min-w-0 items-center gap-2 md:h-18 md:gap-6">
             <BrandLogo compactOnMobile className="min-w-0" homeTo="/" variant={solidHeader ? 'default' : 'inverse'} />
             <nav className="ml-auto hidden items-center gap-1 lg:flex" aria-label="Головна навігація">
@@ -187,30 +166,18 @@ export default function GuidesHeader() {
                   Вхід
                 </Link>
               )}
-              <button
-                type="button"
-                className={cn(
-                  'inline-flex h-9 w-9 items-center justify-center rounded-xl border transition lg:hidden',
-                  solidHeader
-                    ? 'border-border bg-surface text-ink hover:bg-tint'
-                    : 'border-white/25 bg-white/10 text-white drop-shadow-[0_1px_3px_rgba(15,26,40,0.65)] hover:bg-white/20',
-                )}
-                aria-expanded={menuOpen}
-                aria-controls="mobile-nav"
-                aria-label={menuOpen ? 'Закрити меню' : 'Відкрити меню'}
-                onClick={() => setMenuOpen((v) => !v)}
-              >
-                <MenuIcon open={menuOpen} />
-              </button>
+              <MobileMenuButton open={menuOpen} onToggle={() => setMenuOpen((v) => !v)} className="lg:hidden" />
             </div>
           </div>
         </div>
       </header>
-      {!homeOverlay && <div className="site-header-spacer h-14 shrink-0 md:h-18" aria-hidden />}
+      {(!homeOverlay || mobile) && (
+        <div className={cn('site-header-spacer h-14 shrink-0 md:h-18', homeOverlay && 'sm:h-[94px] md:h-26')} aria-hidden />
+      )}
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="presentation">
           <button type="button" className="absolute inset-0 bg-ink/25 backdrop-blur-[2px]" aria-label="Закрити меню" onClick={() => setMenuOpen(false)} />
-          <nav id="mobile-nav" className={cn('absolute inset-x-0 overflow-y-auto border-b border-divider bg-page px-5 py-4 shadow-[0_16px_40px_rgba(0,0,0,0.08)]', solidHeader ? 'top-14 max-h-[calc(100dvh-3.5rem)] md:top-18 md:max-h-[calc(100dvh-4.5rem)]' : 'top-22 max-h-[calc(100dvh-5.5rem)] md:top-26 md:max-h-[calc(100dvh-6.5rem)]')} aria-label="Мобільна навігація">
+          <MobileMenuPanel sections={showSections ? 'sm' : undefined}>
             <ul className="space-y-1">
               {navItems.map((item) => (
                 <li key={item.to}>
@@ -218,7 +185,7 @@ export default function GuidesHeader() {
                     to={item.to}
                     className={cn(
                       'flex min-h-11 items-center rounded-xl px-3 text-base font-medium transition',
-                      navActive(location.pathname, item.to) ? 'bg-teal-deep text-white' : 'text-ink hover:bg-tint',
+                      navActive(location.pathname, item.to) ? 'text-teal-deep' : 'text-ink hover:bg-tint',
                     )}
                   >
                     {item.label}
@@ -226,11 +193,18 @@ export default function GuidesHeader() {
                 </li>
               ))}
               <li>
-                <Link to="/favorites" className={cn('flex min-h-11 items-center rounded-xl px-3 text-base font-medium transition', navActive(location.pathname, '/favorites') ? 'bg-teal-deep text-white' : 'text-ink hover:bg-tint')}>
+                <Link to="/favorites" className={cn('flex min-h-11 items-center rounded-xl px-3 text-base font-medium transition', navActive(location.pathname, '/favorites') ? 'text-teal-deep' : 'text-ink hover:bg-tint')}>
                   Обране{count > 0 ? ` (${count})` : ''}
                 </Link>
               </li>
             </ul>
+            {homeOverlay && (
+              <div className="mt-4 flex flex-wrap gap-4 border-t border-divider pt-4 sm:hidden">
+                {sectionLinksExcept('guides').map((item) => (
+                  <a key={item.id} href={item.href()} className="py-2 font-medium text-ink">{item.label}</a>
+                ))}
+              </div>
+            )}
             <div className="mt-4 space-y-1 border-t border-divider pt-4">
               {authPending ? (
                 <div className="h-11 animate-pulse rounded-xl bg-sand-100/80" aria-hidden />
@@ -252,7 +226,7 @@ export default function GuidesHeader() {
                 </Link>
               )}
             </div>
-          </nav>
+          </MobileMenuPanel>
         </div>
       )}
     </>

@@ -6,7 +6,7 @@ export default function HomeSkeleton() {
   return (
     <div role="status" aria-label="Завантаження">
       <div className="portal-hero portal-hero--first portal-hero--overlapped">
-        <div className="portal-hero__media" />
+        <div className="banner-media" />
         <div className="container-site">
           <div className="portal-hero__copy">
             <div className="flow-root text-sm lg:text-[17px]"><div className={`${LINE} w-52`} /></div>

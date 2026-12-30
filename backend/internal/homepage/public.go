@@ -69,7 +69,12 @@ func keep[T any](items []T, ok func(T) bool) []T {
 	return out
 }
 
-func (d *Hero) public(map[string]bool) (BlockData, bool)    { return d, true }
+func (d *Hero) public(map[string]bool) (BlockData, bool) {
+	out := *d
+	out.Image.Desktop.OriginalURL, out.Image.Desktop.Crop = "", nil
+	out.Image.Mobile.OriginalURL, out.Image.Mobile.Crop = "", nil
+	return &out, true
+}
 func (d *About) public(map[string]bool) (BlockData, bool)   { return d, true }
 func (d *Quote) public(map[string]bool) (BlockData, bool)   { return d, true }
 func (d *Reviews) public(map[string]bool) (BlockData, bool) { return d, true }

@@ -35,9 +35,20 @@ type Version struct {
 	Content     Content    `json:"-"`
 }
 
-type Repo struct{ pool *pgxpool.Pool }
+type Repo struct {
+	pool *pgxpool.Pool
+	page string
+}
 
-func NewRepo(pool *pgxpool.Pool) *Repo { return &Repo{pool: pool} }
+func NewRepo(pool *pgxpool.Pool) *Repo { return &Repo{pool: pool, page: "home"} }
+
+// ForPage повертає окремий екземпляр для запиту, не змінюючи спільний репозиторій.
+func (r Repo) ForPage(page string) *Repo {
+	if page != "" {
+		r.page = page
+	}
+	return &r
+}
 
 type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
@@ -71,24 +82,24 @@ func one(ctx context.Context, q querier, where string, args ...any) (*Version, e
 
 // Published повертає nil, якщо ще нічого не опубліковано.
 func (r *Repo) Published(ctx context.Context) (*Version, error) {
-	return one(ctx, r.pool, `WHERE v.status = 'published'`)
+	return one(ctx, r.pool, `WHERE v.page_key = $1 AND v.status = 'published'`, r.page)
 }
 
 // Current — те, з чого починає редактор: чернетка, а без неї опублікована версія. nil — немає жодної.
-func (r *Repo) Current(ctx context.Context) (*Version, error) { return current(ctx, r.pool) }
+func (r *Repo) Current(ctx context.Context) (*Version, error) { return r.current(ctx, r.pool) }
 
-func current(ctx context.Context, q querier) (*Version, error) {
-	return one(ctx, q, `WHERE v.status IN ('draft', 'published') ORDER BY v.status = 'draft' DESC LIMIT 1`)
+func (r *Repo) current(ctx context.Context, q querier) (*Version, error) {
+	return one(ctx, q, `WHERE v.page_key = $1 AND v.status IN ('draft', 'published') ORDER BY v.status = 'draft' DESC LIMIT 1`, r.page)
 }
 
 // edit виконує зміну, якщо редактор бачив останню revision. Блокування робить перевірку й запис одним цілим.
 func (r *Repo) edit(ctx context.Context, revision int, fn func(tx pgx.Tx, cur *Version) error) (*Version, error) {
 	var out *Version
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('home_page_versions'))`); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('home_page_versions:' || $1::text))`, r.page); err != nil {
 			return err
 		}
-		cur, err := current(ctx, tx)
+		cur, err := r.current(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -98,7 +109,7 @@ func (r *Repo) edit(ctx context.Context, revision int, fn func(tx pgx.Tx, cur *V
 		if err := fn(tx, cur); err != nil {
 			return err
 		}
-		out, err = current(ctx, tx)
+		out, err = r.current(ctx, tx)
 		return err
 	})
 	if err != nil {
@@ -107,36 +118,36 @@ func (r *Repo) edit(ctx context.Context, revision int, fn func(tx pgx.Tx, cur *V
 	return out, nil
 }
 
-func saveDraft(ctx context.Context, tx pgx.Tx, actor int64, c Content) error {
+func (r *Repo) saveDraft(ctx context.Context, tx pgx.Tx, actor int64, c Content) error {
 	raw, err := json.Marshal(c)
 	if err != nil {
 		return err
 	}
 	_, err = tx.Exec(ctx, `
-		INSERT INTO home_page_versions (status, content, revision, created_by, updated_by)
-		VALUES ('draft', $1::jsonb, (SELECT COALESCE(MAX(revision), 0) + 1 FROM home_page_versions), $2, $2)
-		ON CONFLICT (status) WHERE status IN ('draft', 'published')
+		INSERT INTO home_page_versions (status, content, revision, created_by, updated_by, page_key)
+		VALUES ('draft', $1::jsonb, (SELECT COALESCE(MAX(revision), 0) + 1 FROM home_page_versions WHERE page_key = $3), $2, $2, $3)
+		ON CONFLICT (page_key, status) WHERE status IN ('draft', 'published')
 		DO UPDATE SET content = EXCLUDED.content, revision = EXCLUDED.revision,
-			updated_by = EXCLUDED.updated_by, updated_at = NOW()`, raw, actor)
+			updated_by = EXCLUDED.updated_by, updated_at = NOW()`, raw, actor, r.page)
 	return err
 }
 
 // SaveDraft створює або замінює чернетку.
 func (r *Repo) SaveDraft(ctx context.Context, actor int64, revision int, c Content) (*Version, error) {
-	return r.edit(ctx, revision, func(tx pgx.Tx, _ *Version) error { return saveDraft(ctx, tx, actor, c) })
+	return r.edit(ctx, revision, func(tx pgx.Tx, _ *Version) error { return r.saveDraft(ctx, tx, actor, c) })
 }
 
 // Restore копіює попередню версію в чернетку. Сайт зміниться лише після публікації.
 func (r *Repo) Restore(ctx context.Context, actor int64, revision int, id int64) (*Version, error) {
 	return r.edit(ctx, revision, func(tx pgx.Tx, _ *Version) error {
-		old, err := one(ctx, tx, `WHERE v.id = $1 AND v.status <> 'draft'`, id)
+		old, err := one(ctx, tx, `WHERE v.id = $1 AND v.page_key = $2 AND v.status <> 'draft'`, id, r.page)
 		if err != nil {
 			return err
 		}
 		if old == nil {
 			return ErrNotFound
 		}
-		return saveDraft(ctx, tx, actor, old.Content)
+		return r.saveDraft(ctx, tx, actor, old.Content)
 	})
 }
 
@@ -150,11 +161,11 @@ func (r *Repo) Publish(ctx context.Context, actor int64, revision int, check fun
 		if err := check(cur.Content); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE home_page_versions SET status = 'archived' WHERE status = 'published'`); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE home_page_versions SET status = 'archived' WHERE page_key = $1 AND status = 'published'`, r.page); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE home_page_versions
-			SET status = 'published', published_at = NOW(), published_by = $2 WHERE id = $1`, cur.ID, actor)
+			SET status = 'published', published_at = NOW(), published_by = $2 WHERE id = $1 AND page_key = $3`, cur.ID, actor, r.page)
 		return err
 	})
 }
@@ -162,7 +173,7 @@ func (r *Repo) Publish(ctx context.Context, actor int64, revision int, check fun
 // Versions — опубліковані версії від нових до старих.
 func (r *Repo) Versions(ctx context.Context, limit int) ([]Version, error) {
 	rows, err := r.pool.Query(ctx, `SELECT `+versionColumns+versionFrom+`
-		WHERE v.status <> 'draft' ORDER BY v.published_at DESC, v.id DESC LIMIT $1`, limit)
+		WHERE v.page_key = $2 AND v.status <> 'draft' ORDER BY v.published_at DESC, v.id DESC LIMIT $1`, limit, r.page)
 	if err != nil {
 		return nil, err
 	}

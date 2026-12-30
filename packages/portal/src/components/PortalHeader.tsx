@@ -4,6 +4,7 @@ import { getAccessToken } from '@gaido/api-client/api/http'
 import type { HomeLink, HomePageContent } from '@gaido/api-client/api/types/home'
 import { useMe } from '@gaido/api-client/hooks/useAuth'
 import { useLogout } from '@gaido/api-client/hooks/useLogout'
+import { MobileMenuButton, MobileMenuPanel } from '@gaido/ui-primitives/MobileMenu'
 import { cn } from '@gaido/ui-primitives/cn'
 import BrandLogo from './BrandLogo'
 import HomeLinkTo from './home/HomeLinkTo'
@@ -14,22 +15,6 @@ import { guidesUrl } from '@gaido/site-urls/site'
 /** Пункт «Увійти»: для того, хто увійшов, замість нього кабінет. */
 const LOGIN_ID = 'login'
 const DESKTOP = '(min-width: 1024px)'
-
-function MenuIcon({ open }: { open: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      {open ? (
-        <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
-      ) : (
-        <>
-          <path strokeLinecap="round" d="M4 7h16" />
-          <path strokeLinecap="round" d="M4 12h16" />
-          <path strokeLinecap="round" d="M4 17h16" />
-        </>
-      )}
-    </svg>
-  )
-}
 
 function UserIcon({ className }: { className?: string }) {
   return (
@@ -66,12 +51,13 @@ export default function PortalHeader({ preview }: { preview?: HomePageContent } 
   const authPending = !preview && isLoading && !!getAccessToken()
   // Поки меню вантажиться, місце порожнє: висота шапки від нього не залежить.
   const links = home?.header.links ?? (homePending ? [] : PORTAL_FALLBACK_LINKS)
-  const navLinks = links.filter((link) => link.id !== LOGIN_ID)
+  const isHome = Boolean(preview) || pathname === '/'
+  const navLinks = links.filter((link) => link.id !== LOGIN_ID && !(isHome && link.id === 'forum'))
   const login = links.find((link) => link.id === LOGIN_ID)
   const account = me ? accountLink(me.roles) : login
 
   // Прозора шапка лише над темним банером. Заглушка завантаження теж темна.
-  const overHero = (preview || pathname === '/') && (home ? home.blocks[0]?.type === 'hero' : homePending)
+  const overHero = isHome && (home ? home.blocks[0]?.type === 'hero' : homePending)
   const clear = overHero && !scrolled
 
   useEffect(() => {
@@ -151,17 +137,7 @@ export default function PortalHeader({ preview }: { preview?: HomePageContent } 
                 Вийти
               </button>
             )}
-            <button
-              ref={menuButtonRef}
-              type="button"
-              className={cn('-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-xl text-ink transition-colors hover:bg-tint lg:hidden', focus)}
-              aria-expanded={menuOpen}
-              aria-controls="mobile-nav"
-              aria-label={menuOpen ? 'Закрити меню' : 'Відкрити меню'}
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              <MenuIcon open={menuOpen} />
-            </button>
+            <MobileMenuButton ref={menuButtonRef} open={menuOpen} onToggle={() => setMenuOpen((v) => !v)} className="lg:hidden" />
           </div>
         </div>
       </header>
@@ -169,11 +145,7 @@ export default function PortalHeader({ preview }: { preview?: HomePageContent } 
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="presentation">
           <button type="button" tabIndex={-1} className="absolute inset-0 bg-ink/25 backdrop-blur-[2px]" aria-label="Закрити меню" onClick={() => setMenuOpen(false)} />
-          <nav
-            id="mobile-nav"
-            className="absolute inset-x-0 top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-divider bg-surface px-5 py-4 shadow-[0_16px_40px_rgba(0,0,0,0.08)] md:top-18 md:max-h-[calc(100dvh-4.5rem)]"
-            aria-label="Мобільна навігація"
-          >
+          <MobileMenuPanel>
             <ul className="space-y-1">
               {navLinks.map((link) => {
                 const current = isCurrent(link, pathname)
@@ -193,7 +165,7 @@ export default function PortalHeader({ preview }: { preview?: HomePageContent } 
                 </button>
               </div>
             )}
-          </nav>
+          </MobileMenuPanel>
         </div>
       )}
     </>

@@ -5,7 +5,15 @@ export type HomeTileState = 'hidden' | 'soon' | 'active'
 export type HomeCollectionSource = 'excursions' | 'tours' | 'routes' | 'specialists'
 
 /** url — ключ медіасховища, шлях /images/… або https. Фокус — відсотки від лівого верхнього кута. */
-export type HomePhoto = { url: string; focus_x: number; focus_y: number }
+export type BannerPage = 'home' | 'svit' | 'servis'
+export type PhotoCrop = { x: number; y: number; width: number; height: number }
+export type HomePhoto = {
+  url: string
+  focus_x: number
+  focus_y: number
+  original_url?: string
+  crop?: PhotoCrop
+}
 /** Порожній mobile.url означає «те саме фото, що й для компʼютера». */
 export type HomeImage = { desktop: HomePhoto; mobile: HomePhoto; alt: string }
 

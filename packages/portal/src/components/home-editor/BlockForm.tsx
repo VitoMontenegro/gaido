@@ -53,7 +53,7 @@ function HeroForm({ data, set }: FormProps<'hero'>) {
       <HomePhotoField
         image={data.image}
         spec={PHOTO_SPECS.hero}
-        note="На компʼютері лівий край фото розчиняється в темному тлі під текстом: головне тримайте праворуч і вище від низу, який закривають плитки."
+        note="На компʼютері текст розташований ліворуч. Для телефона додайте окремий кадр."
         onChange={(image) => set({ image })}
       />
     </>
